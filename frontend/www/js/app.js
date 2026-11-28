@@ -1840,10 +1840,6 @@
       btn.addEventListener('click', () => {
         const target = btn.getAttribute('data-screen');
         if (target === 'profile') state.continueToInputAfterSave = false;
-        if (target === 'input') {
-          ensurePatientBeforeInput();
-          return;
-        }
         navigate(target);
       });
     });
@@ -1851,7 +1847,8 @@
     // 3. Home Dashboard tiles
     $('btn-home-describe').addEventListener('click', () => {
       state.currentEntry = null;
-      ensurePatientBeforeInput();
+      state.pendingFollowUpAnswers = [];
+      navigate('input');
     });
     $('tile-language').addEventListener('click', () => navigate('language'));
     $('tile-profile').addEventListener('click', () => {
@@ -1872,7 +1869,7 @@
       });
     });
 
-    $('btn-lang-continue').addEventListener('click', () => ensurePatientBeforeInput());
+    $('btn-lang-continue').addEventListener('click', () => navigate('input'));
 
     $('btn-input-change-patient')?.addEventListener('click', () => {
       state.continueToInputAfterSave = true;
@@ -2281,7 +2278,8 @@
     $('btn-doctor-timeline')?.addEventListener('click', () => navigate('timeline'));
     $('btn-doctor-new')?.addEventListener('click', () => {
       state.currentEntry = null;
-      ensurePatientBeforeInput();
+      state.pendingFollowUpAnswers = [];
+      navigate('input');
     });
 
     $('doctor-list')?.addEventListener('click', (event) => {

@@ -332,10 +332,9 @@
     }
     $('home-history-count').textContent = `${history.length} saved visit${history.length === 1 ? '' : 's'}`;
 
-    const reviewed = history.filter((item) => item.reviewedAt).length;
     const doctorCount = $('home-doctor-count');
     if (doctorCount) {
-      doctorCount.textContent = `${history.length} visit${history.length === 1 ? '' : 's'} · ${reviewed} reviewed`;
+      doctorCount.textContent = `${patientCount} patient${patientCount === 1 ? '' : 's'} · ${history.length} visit${history.length === 1 ? '' : 's'}`;
     }
     const timelineMeta = $('home-timeline-meta');
     if (timelineMeta) {
@@ -1243,10 +1242,40 @@
     });
   }
 
+  function removePatientFromStorageAndCloud(id) {
+    if (!id) return;
+    window.VOICECARE_STORAGE.deletePatient(id);
+    if (state.editingPatientId === id) closePatientForm();
+    if (state.user?.mode === 'supabase') {
+      const remainingActive = window.VOICECARE_STORAGE.getActivePatient();
+      window.VOICECARE_SUPABASE
+        ?.syncProfileToCloud?.(state.user, remainingActive ? window.VOICECARE_STORAGE.getProfile() : null)
+        ?.catch?.(() => {});
+    }
+  }
+
+  function findPatientForEntry(entry) {
+    if (!entry) return null;
+    const patients = window.VOICECARE_STORAGE.getPatients();
+    if (entry.patientId) {
+      const byId = patients.find((p) => p.id === entry.patientId);
+      if (byId) return byId;
+    }
+    const targetName = String(entry.quickInfo?.name || entry.patientName || '').trim().toLowerCase();
+    if (!targetName) return null;
+    return patients.find((p) => String(p.name || '').trim().toLowerCase() === targetName) || null;
+  }
+
   function renderDoctorView() {
     const container = $('doctor-list');
     if (!container) return;
     const list = sortVisitsNewestFirst(window.VOICECARE_STORAGE.getHistory());
+    const patients = window.VOICECARE_STORAGE.getPatients();
+    const reviewedCount = list.filter((item) => item.reviewedAt).length;
+    const statsBar = $('doctor-patient-count');
+    if (statsBar) {
+      statsBar.innerHTML = `<span class="doctor-stats-pill">${patients.length} patient${patients.length === 1 ? '' : 's'}</span><span class="doctor-stats-meta">${list.length} consultation${list.length === 1 ? '' : 's'} · ${reviewedCount} reviewed</span>`;
+    }
 
     if (!list.length) {
       container.innerHTML = `<div class="empty-state">No visits yet. Describe a health concern and the summary will appear here for your doctor.</div>`;
@@ -1298,10 +1327,45 @@
     const entry = window.VOICECARE_STORAGE.getHistory().find((item) => item.id === id);
     if (!entry) return;
     const reviewed = !entry.reviewedAt;
-    updateEntry(id, { reviewedAt: reviewed ? new Date().toISOString() : null });
+
+    if (reviewed) {
+      const patient = findPatientForEntry(entry);
+      // Keep the patient's quick-info snapshot on the consultation so Doctor View
+      // stays intact while deleting the patient record from the Patients page.
+      const quickInfoSnapshot =
+        entry.quickInfo ||
+        (patient
+          ? {
+              id: patient.id,
+              name: patient.name || '',
+              age: patient.age || '',
+              gender: patient.gender || '',
+              bloodGroup: patient.bloodGroup || '',
+              allergies: patient.allergies || '',
+              emergencyContact: patient.emergencyContact || ''
+            }
+          : null);
+      updateEntry(id, {
+        reviewedAt: new Date().toISOString(),
+        ...(quickInfoSnapshot ? { quickInfo: quickInfoSnapshot } : {})
+      });
+      if (patient) removePatientFromStorageAndCloud(patient.id);
+      renderDoctorView();
+      renderPatientScreen();
+      renderHomeStats();
+      renderInputPatientBar();
+      showToast(
+        patient
+          ? `Marked as reviewed. ${patient.name || 'Patient'} removed from Patients.`
+          : 'Marked as reviewed.'
+      );
+      return;
+    }
+
+    updateEntry(id, { reviewedAt: null });
     renderDoctorView();
     renderHomeStats();
-    showToast(reviewed ? 'Marked as reviewed.' : 'Marked as not reviewed.');
+    showToast('Marked as not reviewed.');
   }
 
   function openNotesScreen(entryId) {
@@ -2071,8 +2135,7 @@
         });
         if (!confirmed) return;
 
-        window.VOICECARE_STORAGE.deletePatient(id);
-        if (state.editingPatientId === id) closePatientForm();
+        removePatientFromStorageAndCloud(id);
 
         // Remove deleted patient's identity from existing visits so opening an old
         // summary never shows or revives the deleted patient record.
@@ -2091,13 +2154,6 @@
           window.VOICECARE_STORAGE.saveHistoryEntry(cleaned);
           if (state.currentEntry?.id === item.id) state.currentEntry = cleaned;
           persistEntryToCloud(cleaned);
-        }
-
-        if (state.user?.mode === 'supabase') {
-          const remainingActive = window.VOICECARE_STORAGE.getActivePatient();
-          window.VOICECARE_SUPABASE
-            ?.syncProfileToCloud?.(state.user, remainingActive ? window.VOICECARE_STORAGE.getProfile() : null)
-            ?.catch?.(() => {});
         }
 
         renderPatientScreen();

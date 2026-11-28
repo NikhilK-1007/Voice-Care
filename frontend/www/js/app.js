@@ -393,12 +393,57 @@
       .join(' · ');
   }
 
+  function patientVisitSymptomsLine(visit) {
+    const sections = englishSummarySections(visit) || visit?.summary || {};
+    const symptoms = (Array.isArray(sections.symptoms) ? sections.symptoms : [])
+      .map((s) => String(s || '').trim())
+      .filter((s) => s && !/^not mentioned/i.test(s));
+    return symptoms.slice(0, 4).join(', ');
+  }
+
+  function patientHistorySummaryHtml(patient, sortedHistory) {
+    const cleanName = String(patient?.name || '').trim().toLowerCase();
+    const visits = (sortedHistory || []).filter(
+      (entry) =>
+        entry &&
+        (entry.patientId === patient.id ||
+          (!entry.patientId && cleanName && String(entry.quickInfo?.name || '').trim().toLowerCase() === cleanName))
+    );
+    if (!visits.length) return '';
+
+    const rows = visits
+      .slice(0, 3)
+      .map((visit) => {
+        const concern = entryConcern(visit);
+        const symLine = patientVisitSymptomsLine(visit);
+        return `
+          <button class="patient-visit-row" type="button" data-patient-open-visit="${escapeHtml(visit.id)}">
+            <span class="patient-visit-head">${escapeHtml(formatEntryDate(visit))} · ${escapeHtml(concern)}</span>
+            ${symLine ? `<span class="patient-visit-symptoms">Symptoms: ${escapeHtml(symLine)}</span>` : ''}
+          </button>`;
+      })
+      .join('');
+
+    const more =
+      visits.length > 3
+        ? `<p class="patient-history-more">+${visits.length - 3} earlier visit${visits.length - 3 === 1 ? '' : 's'} in History</p>`
+        : '';
+
+    return `
+      <div class="patient-history-box">
+        <p class="patient-history-title">History &amp; symptoms (${visits.length})</p>
+        <div class="patient-history-list">${rows}</div>
+        ${more}
+      </div>`;
+  }
+
   /** Saved patient records, newest last, with the active one highlighted. */
   function renderPatientScreen() {
     const container = $('patient-list');
     if (!container) return;
     const patients = window.VOICECARE_STORAGE.getPatients();
     const activeId = window.VOICECARE_STORAGE.getActivePatientId();
+    const sortedHistory = sortVisitsNewestFirst(window.VOICECARE_STORAGE.getHistory());
     $('patient-empty')?.classList.toggle('hidden', patients.length > 0);
 
     container.innerHTML = patients
@@ -413,6 +458,7 @@
               : `<span class="rx-doc-chip">PDF</span>`
           )
           .join('');
+        const historyHtml = patientHistorySummaryHtml(patient, sortedHistory);
         return `
           <article class="patient-card${active ? ' is-active' : ''}">
             <div class="patient-head">
@@ -427,6 +473,7 @@
                 ? `<div class="photo-strip">${thumbs}${files.length > 4 ? `<span class="rx-doc-chip">+${files.length - 4}</span>` : ''}</div>`
                 : '<p class="panel-sub">No prescription attached.</p>'
             }
+            ${historyHtml}
             <div class="item-actions">
               <button class="btn btn-secondary btn-sm" data-patient-edit="${escapeHtml(patient.id)}" type="button">Edit</button>
               ${active ? '' : `<button class="btn btn-quiet btn-sm" data-patient-use="${escapeHtml(patient.id)}" type="button">Use</button>`}
@@ -1985,6 +2032,17 @@
     });
 
     $('patient-list')?.addEventListener('click', async (event) => {
+      const visitBtn = event.target.closest('[data-patient-open-visit]');
+      if (visitBtn) {
+        const visitId = visitBtn.getAttribute('data-patient-open-visit');
+        const found = window.VOICECARE_STORAGE.getHistory().find((item) => item.id === visitId);
+        if (found) {
+          state.currentEntry = found;
+          renderSummaryScreen();
+          navigate('summary');
+        }
+        return;
+      }
       const editBtn = event.target.closest('[data-patient-edit]');
       if (editBtn) {
         const patient = window.VOICECARE_STORAGE.getPatients().find(

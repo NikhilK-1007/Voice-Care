@@ -2081,3 +2081,53 @@ svg.icon-sm { width: 16px; height: 16px; stroke-width: 1.9; }
   justify-content: flex-end;
   gap: 10px;
 }
+
+.patient-history-box {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-sunk, #f7f4ec);
+  border: 1px solid var(--line, #e2ddd0);
+}
+.patient-history-title {
+  margin: 0 0 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-3, #64748b);
+}
+.patient-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.patient-visit-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line, #e2ddd0);
+  border-radius: 10px;
+  background: var(--surface, #ffffff);
+  text-align: left;
+  cursor: pointer;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+.patient-visit-head {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink, #142823);
+}
+.patient-visit-symptoms {
+  font-size: 0.8rem;
+  color: var(--ink-2, #475569);
+  line-height: 1.35;
+}
+.patient-history-more {
+  margin: 6px 0 0;
+  font-size: 0.78rem;
+  color: var(--ink-3, #64748b);
+}

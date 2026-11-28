@@ -43,16 +43,17 @@ flowchart LR
 | Category | What VoiceCare Delivers |
 | --- | --- |
 | 👩‍⚕️ **Built for doctors** | Intake, summary, patient records and PDFs are all written and laid out for the clinician, not the patient. |
-| 🎙️ **In-App Voice Input** | Built-in `MediaRecorder` (`32 kbps` mono Opus, up to 60s) posts to `/api/transcribe` over HTTPS; raw audio buffers are cleared immediately after transcription and never saved to disk. |
+| 🎙️ **In-App Voice Input** | Built-in `MediaRecorder` (`32 kbps` mono Opus, up to 60s) posts to `/api/transcribe` over HTTPS; preserves the selected **regional language script** (e.g. Kannada, Hindi, Tamil, Telugu) before summarizing to English, and clears raw audio buffers immediately. |
 | 🌐 **Any Language → English Summary** | UI in **English, हिन्दी, ಕನ್ನಡ** + automatic detection of any Indian language or transliteration. Exactly one English summary is shown, stored for display and printed — never a second-language version. |
 | 📋 **8-Section Clinical Summary** | *Main Concern, Symptoms, Duration, Severity, Medical History, Current Medications, Observations, Questions to Ask*. |
 | 🔎 **Possible Symptoms (AI)** | Up to 6 common companion symptoms for the complaint (e.g. fever → chills, body ache, tiredness) shown in a separate amber panel, labelled as AI suggestions to confirm with the patient — also printed as their own PDF block. |
 | 🛡️ **Strict Healthcare Safety** | Never diagnoses or prescribes. Unmentioned fields stay `"Not mentioned by patient"`. Red-flag words the patient actually said surface clickable **108 / 112** helplines. |
-| 🗂️ **Patient Records** | Add patients one at a time; saving shows the saved card instead of the empty form. Switch the **active patient**, edit, delete, and use the active patient's details on every summary and PDF. |
+| 🗂️ **Patient Records & Symptoms History** | Add patients one at a time; shows a tappable **`History & symptoms`** summary directly on each patient card. Switch the **active patient**, edit or cleanly delete records (without cloud revival), and attach the active patient to real summaries and PDFs. |
+| 🧪 **Isolated Demo Sample Mode** | Tapping **Sample** loads a demo complaint without tying it to any patient record, saving to History/Doctor view, or triggering cloud sync. |
 | 📎 **Prescription Intake** | Attach prescriptions from **Photos**, **Camera** or **Document** (PDF/image), WhatsApp-style. Images are shrunk to 900 px; up to 6 files per patient, stored on the phone only. |
 | ✏️ **Edit & Confirm Gate** | The doctor reviews and edits every English section and confirms accuracy before sharing. |
 | 📄 **Offline PDF & Sharing** | Client-side `jsPDF` (`v4.2+`) report, Android native Share sheet (`@capacitor/share`), and one-tap clipboard copy. |
-| 🕒 **Doctor View, Notes & Timeline** | Consultation list with review state, per-visit notes (advice, medicines, next visit), and a month-grouped timeline. |
+| 🕒 **Doctor View, Count & Review Queue** | Shows cumulative **patient count**, consultations, and reviewed count. Tapping **Mark reviewed** keeps the consultation card visible in Doctor view (`Reviewed ✓`) while auto-removing that patient's record from **Patients** without reducing the cumulative count. |
 | 🔐 **Guest Mode + Cloud Auth** | Zero-setup Guest Mode, or Supabase Email/Password + Google OAuth with password recovery and cross-device sync of summaries and the active patient card. Patient records and prescriptions stay device-local. |
 | ♿ **Accessibility & UX** | Warm cream & forest-teal editorial design, 3-way *Text Size*, *High Contrast*, *Calm Display*, and native Android back-button exit from Home. |
 | 📴 **Offline-safe** | Offline banner, draft protection for the recorded complaint, and local records usable without a connection. |
@@ -64,11 +65,22 @@ flowchart LR
 ## 📲 Doctor Workflow
 
 1. **Welcome & Mode** — Start in **Guest Mode** or sign in with **Email / Google**.
-2. **Patients** — Tap **Add patient**, fill name, age, gender, blood group, allergies and emergency contact.
-3. **Prescription** — Attach the prescription with **Photos**, **Camera** or **Document**, then **Save information**. The saved patient card replaces the form and becomes the active patient.
-4. **Record** — Open a new consultation and record the patient's complaint in any language (or type it).
-5. **AI Summary** — VoiceCare writes one English 8-section summary and a separate list of possible symptoms to ask about.
-6. **Review & Confirm** — Correct any section, confirm, and share the PDF or plain text.
+2. **Patients (Step 1)** — Tap **New consultation** or **Record**; if no active patient exists yet, VoiceCare guides you straight to **New patient** first (name, age, gender, blood group, allergies, emergency contact, and prescription photos/PDF) and then routes automatically to recording once saved.
+3. **Record / Demo Sample (Step 2)** — Dictate or type the patient's complaint in their regional language (or tap **Sample** for an isolated demo preview that does not modify any patient record).
+4. **AI Summary (Step 3)** — VoiceCare generates one doctor-ready English 8-section summary plus possible symptoms to ask about.
+5. **Edit, Confirm & Share** — Correct any section, confirm, and export via PDF or Share sheet.
+6. **Doctor View Queue** — Track cumulative patient count and consultations in one place; tap **Mark reviewed** when finished to keep the summary on record in Doctor view while auto-removing the patient's record from **Patients**.
+
+---
+
+## 🆕 Recent Updates
+
+- **Guided Intake Order & Button Reliability:** Fixed **New consultation**, **Record**, and **Continue** navigation when an active patient already exists, while still enforcing **Patient Details → Voice Input → Summary** when no active patient is selected.
+- **Regional Script Preservation:** `/api/transcribe` keeps spoken input in the selected regional language script rather than converting non-Hindi regional audio into Hindi, while still producing English summaries downstream.
+- **Doctor View Count & Auto-Cleanup on Review:** Added a live cumulative patient/consultation/reviewed banner in **Doctor view**; tapping **Mark reviewed** keeps the reviewed consultation card visible in Doctor view (`Reviewed ✓`) while auto-deleting that patient's record from **Patients** without reducing the cumulative patient count.
+- **Isolated Demo Sample Mode:** Clicking **Sample** runs in Demo mode (`patientId: null`) so sample runs never pollute real patient cards, History, Doctor view, or cloud sync.
+- **Patient Cards & Clean Deletes:** Added **`History & symptoms`** summaries onto patient cards and ensured deleted patient records never come back via History clicks or cloud sync.
+- **Unified Branding & APK Naming:** Standardized the heart-and-soundwaves VoiceCare icon across the splash screen, favicon, and Android launcher icons, removed the Gemini model footer text, and configured Gradle to output `VoiceCare.apk`.
 
 ---
 

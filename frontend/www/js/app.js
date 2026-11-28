@@ -334,7 +334,8 @@
 
     const doctorCount = $('home-doctor-count');
     if (doctorCount) {
-      doctorCount.textContent = `${patientCount} patient${patientCount === 1 ? '' : 's'} · ${history.length} visit${history.length === 1 ? '' : 's'}`;
+      const totalDoctorPatients = countDoctorViewPatients(window.VOICECARE_STORAGE.getPatients(), history);
+      doctorCount.textContent = `${totalDoctorPatients} patient${totalDoctorPatients === 1 ? '' : 's'} · ${history.length} visit${history.length === 1 ? '' : 's'}`;
     }
     const timelineMeta = $('home-timeline-meta');
     if (timelineMeta) {
@@ -1266,15 +1267,39 @@
     return patients.find((p) => String(p.name || '').trim().toLowerCase() === targetName) || null;
   }
 
+  /** Cumulative patient count across active records and saved/reviewed consultations. */
+  function countDoctorViewPatients(patients, history) {
+    const keys = new Set();
+    const activeByName = new Set();
+    (Array.isArray(patients) ? patients : []).forEach((p) => {
+      if (!p) return;
+      if (p.id) keys.add(`id:${p.id}`);
+      const norm = String(p.name || '').trim().toLowerCase();
+      if (norm) activeByName.add(norm);
+      if (!p.id && norm) keys.add(`name:${norm}`);
+    });
+    (Array.isArray(history) ? history : []).forEach((entry) => {
+      if (!entry) return;
+      if (entry.patientId) {
+        keys.add(`id:${entry.patientId}`);
+        return;
+      }
+      const norm = String(entry.quickInfo?.name || entry.patientName || '').trim().toLowerCase();
+      if (norm && !activeByName.has(norm)) keys.add(`name:${norm}`);
+    });
+    return keys.size;
+  }
+
   function renderDoctorView() {
     const container = $('doctor-list');
     if (!container) return;
     const list = sortVisitsNewestFirst(window.VOICECARE_STORAGE.getHistory());
     const patients = window.VOICECARE_STORAGE.getPatients();
+    const totalPatients = countDoctorViewPatients(patients, list);
     const reviewedCount = list.filter((item) => item.reviewedAt).length;
     const statsBar = $('doctor-patient-count');
     if (statsBar) {
-      statsBar.innerHTML = `<span class="doctor-stats-pill">${patients.length} patient${patients.length === 1 ? '' : 's'}</span><span class="doctor-stats-meta">${list.length} consultation${list.length === 1 ? '' : 's'} · ${reviewedCount} reviewed</span>`;
+      statsBar.innerHTML = `<span class="doctor-stats-pill">${totalPatients} patient${totalPatients === 1 ? '' : 's'}</span><span class="doctor-stats-meta">${list.length} consultation${list.length === 1 ? '' : 's'} · ${reviewedCount} reviewed</span>`;
     }
 
     if (!list.length) {
@@ -1347,6 +1372,7 @@
           : null);
       updateEntry(id, {
         reviewedAt: new Date().toISOString(),
+        ...(patient?.id && !entry.patientId ? { patientId: patient.id } : {}),
         ...(quickInfoSnapshot ? { quickInfo: quickInfoSnapshot } : {})
       });
       if (patient) removePatientFromStorageAndCloud(patient.id);

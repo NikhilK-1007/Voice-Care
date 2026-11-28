@@ -116,7 +116,7 @@ window.VOICECARE_API = {
    * Sends a recorded voice clip to the backend for speech-to-text.
    * Resolves to { text, model }; `text` is empty when nothing was said.
    */
-  async transcribe({ audioBase64, mimeType, signal }) {
+  async transcribe({ audioBase64, mimeType, language = 'auto', signal }) {
     const baseUrl = window.VOICECARE_CONFIG.getApiBaseUrl();
     const res = await this.fetchWithTimeout(
       `${baseUrl}/api/transcribe`,
@@ -126,7 +126,7 @@ window.VOICECARE_API = {
           'Content-Type': 'application/json',
           Accept: 'application/json'
         },
-        body: JSON.stringify({ audioBase64, mimeType }),
+        body: JSON.stringify({ audioBase64, mimeType, language }),
         signal
       },
       45000

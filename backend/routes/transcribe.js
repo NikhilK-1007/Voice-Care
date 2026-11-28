@@ -27,7 +27,8 @@ function normaliseMime(raw) {
 
 router.post('/transcribe', async (req, res) => {
   try {
-    const { audioBase64, mimeType } = req.body || {};
+    const { audioBase64, mimeType, language } = req.body || {};
+    const safeLanguage = typeof language === 'string' && language.trim() ? language.trim().slice(0, 20) : 'auto';
 
     if (typeof audioBase64 !== 'string' || audioBase64.length < MIN_BASE64_CHARS) {
       return res.status(400).json({
@@ -60,7 +61,8 @@ router.post('/transcribe', async (req, res) => {
 
     const result = await transcribeAudio({
       audioBase64: audioBase64.replace(/\s+/g, ''),
-      mimeType: safeMime
+      mimeType: safeMime,
+      language: safeLanguage
     });
 
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');

@@ -154,9 +154,11 @@ window.VOICECARE_VOICE = (() => {
       }
 
       audioBase64 = await blobToBase64(blob);
+      const language = window.VOICECARE_STORAGE?.getLanguage?.() || 'auto';
       const data = await window.VOICECARE_API.transcribe({
         audioBase64,
-        mimeType: blob.type || 'audio/webm'
+        mimeType: blob.type || 'audio/webm',
+        language
       });
       const text = String(data?.text || '').trim();
       if (!text) {

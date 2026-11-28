@@ -832,16 +832,46 @@ function getTranscribeChain() {
   ];
 }
 
-const TRANSCRIBE_INSTRUCTION = [
-  'You are the speech engine of a healthcare app used in India.',
-  'Transcribe the attached recording exactly as the speaker said it, in the same language and script the speaker used.',
-  'Never translate, never summarise, never add, remove or reorder words.',
-  'Keep medicine names, numbers and units as spoken.',
-  'If the recording is silent, only noise, or impossible to understand, return an empty string and nothing else.',
-  'Otherwise return only the transcript — no quotes, no labels, no commentary.'
-].join(' ');
+function buildTranscribeInstruction(language = 'auto') {
+  const code = String(language || 'auto').trim().toLowerCase();
+  const baseRules = [
+    'You are the speech-to-text engine of a healthcare app used across all regions of India.',
+    'Transcribe the attached recording verbatim in the exact language and native script the speaker actually used.',
+    'Never translate into English or another Indian language, never summarise, and never convert non-Hindi speech (such as Kannada, Tamil, Telugu, Malayalam, Marathi, Gujarati, Bengali, Punjabi, or Urdu) into Hindi/Devanagari.',
+    'Keep English medicine names, numbers and units as spoken.',
+    'If the recording is silent, only noise, or impossible to understand, return an empty string and nothing else.',
+    'Otherwise return only the transcript — no quotes, no labels, no commentary.'
+  ];
 
-function buildTranscribePayload(audioBase64, mimeType, withThinking) {
+  if (code === 'kn') {
+    baseRules.unshift(
+      'Selected intake language: Kannada (ಕನ್ನಡ). Write Kannada speech strictly in Kannada script (ಕನ್ನಡ ಲಿಪಿ) — NEVER output Hindi/Devanagari or English translation.'
+    );
+  } else if (code === 'hi') {
+    baseRules.unshift(
+      'Selected intake language: Hindi (हिन्दी). Write Hindi speech strictly in Devanagari script (हिन्दी).'
+    );
+  } else if (code === 'en') {
+    baseRules.unshift(
+      'App UI is English, though the patient may speak English or any Indian regional language. If English is spoken write English; if a regional Indian language (such as Kannada, Tamil, Telugu, Malayalam, Bengali, Marathi, Gujarati, Hindi) is spoken, write strictly in THAT spoken language native script — never default to Hindi unless Hindi was spoken.'
+    );
+  } else {
+    baseRules.unshift(
+      'Detect whether the speaker is speaking Kannada (ಕನ್ನಡ), Tamil (தமிழ்), Telugu (తెలుగు), Malayalam (മലയാളം), Marathi/Hindi (देवनागरी), Bengali (বাংলা), Gujarati (ગુજરાતી), Punjabi (ગੁਰਮੁਖੀ/ਗੁਰಮುਖੀ), Urdu (اردو), or English, and output ONLY in that exact language script.'
+    );
+  }
+
+  return baseRules.join(' ');
+}
+
+function buildTranscribePromptText(language = 'auto') {
+  const code = String(language || 'auto').trim().toLowerCase();
+  if (code === 'kn') return 'Transcribe this Kannada recording verbatim in Kannada script (ಕನ್ನಡ). Do not use Hindi or English translation.';
+  if (code === 'hi') return 'Transcribe this Hindi recording verbatim in Hindi Devanagari script (हिन्दी). Do not translate.';
+  return 'Transcribe this recording verbatim in the exact spoken language and its native script. Do not convert regional languages into Hindi or translate into English.';
+}
+
+function buildTranscribePayload(audioBase64, mimeType, withThinking, language = 'auto') {
   const generationConfig = { temperature: 0, maxOutputTokens: 1024 };
   // Reasoning adds nothing to a verbatim transcript, but it did add 10-20 s of
   // silence before the first word. Keep it at the cheapest setting.
@@ -850,13 +880,13 @@ function buildTranscribePayload(audioBase64, mimeType, withThinking) {
   }
 
   return {
-    systemInstruction: { parts: [{ text: TRANSCRIBE_INSTRUCTION }] },
+    systemInstruction: { parts: [{ text: buildTranscribeInstruction(language) }] },
     contents: [
       {
         role: 'user',
         parts: [
           { inlineData: { mimeType, data: audioBase64 } },
-          { text: 'Transcribe this recording.' }
+          { text: buildTranscribePromptText(language) }
         ]
       }
     ],
@@ -868,7 +898,7 @@ function buildTranscribePayload(audioBase64, mimeType, withThinking) {
  * One transcription attempt. Unlike the summary call, an empty transcript is a
  * valid answer (the patient said nothing), so it is not treated as a failure.
  */
-async function callTranscribeModel({ model, apiKey, audioBase64, mimeType, withThinking }) {
+async function callTranscribeModel({ model, apiKey, audioBase64, mimeType, withThinking, language }) {
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     model
   )}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -880,7 +910,7 @@ async function callTranscribeModel({ model, apiKey, audioBase64, mimeType, withT
     const response = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(buildTranscribePayload(audioBase64, mimeType, withThinking)),
+      body: JSON.stringify(buildTranscribePayload(audioBase64, mimeType, withThinking, language)),
       signal: controller.signal
     });
 
@@ -909,10 +939,10 @@ async function callTranscribeModel({ model, apiKey, audioBase64, mimeType, withT
 
 /**
  * Turns a recorded voice note into text, in whatever language was spoken.
- * @param {{ audioBase64: string, mimeType: string }} params
+ * @param {{ audioBase64: string, mimeType: string, language?: string }} params
  * @returns {Promise<{ text: string, model: string }>}
  */
-async function transcribeAudio({ audioBase64, mimeType }) {
+async function transcribeAudio({ audioBase64, mimeType, language = 'auto' }) {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   const isKeyConfigured =
     Boolean(apiKey) &&
@@ -939,7 +969,8 @@ async function transcribeAudio({ audioBase64, mimeType }) {
         apiKey,
         audioBase64,
         mimeType,
-        withThinking
+        withThinking,
+        language
       });
 
       if (result.ok) {

@@ -370,20 +370,22 @@ svg.icon-sm { width: 16px; height: 16px; stroke-width: 1.9; }
 .splash-mark {
   width: 88px;
   height: 88px;
-  border-radius: 22px;
-  background: #faf8f3;
+  border-radius: 20px;
+  background: #0f5c52;
+  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   margin-bottom: 22px;
   position: relative;
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.28);
 }
 
 .splash-logo {
-  width: 88px;
-  height: 88px;
-  border-radius: 22px;
+  width: 100%;
+  height: 100%;
+  transform: scale(1.03);
   display: block;
 }
 

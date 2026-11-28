@@ -163,7 +163,7 @@ The backend serves `frontend/www` at **`http://localhost:3000`**. Press `F12` â†
 
 ## ðŸ¤– Android APK Download & Build
 
-- **Download Pre-Built APK:** Get `VoiceCare-debug.apk` directly from [GitHub Releases](https://github.com/NikhilK-1007/Voice-Care/releases).
+- **Download Pre-Built APK:** Get `VoiceCare.apk` directly from [GitHub Releases](https://github.com/NikhilK-1007/Voice-Care/releases).
 
 ### Build from Source
 
@@ -181,11 +181,11 @@ cd android
 export JAVA_HOME="$LOCALAPPDATA/VoiceCareTools/jdk21"
 ./gradlew.bat assembleDebug
 ```
-The built APK is generated at `frontend/android/app/build/outputs/apk/debug/app-debug.apk`.
+The built APK is generated at `frontend/android/app/build/outputs/apk/debug/VoiceCare.apk`.
 
 To install on a USB-connected phone:
 ```bash
-adb install -r path/to/app-debug.apk
+adb install -r path/to/VoiceCare.apk
 ```
 
 ---

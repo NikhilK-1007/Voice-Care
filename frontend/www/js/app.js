@@ -48,7 +48,10 @@
     // Step 1 routes straight into voice/text recording (Step 2).
     continueToInputAfterSave: false,
     // Prescription files attached while the patient form is open.
-    pendingRx: []
+    pendingRx: [],
+    // True when the Sample button filled the input box so it stays a demo preview
+    // and never gets written into any real patient's record or history.
+    isSampleDemo: false
   };
 
   // DOM helpers
@@ -185,6 +188,11 @@
     const barText = $('input-patient-text');
     const barBtn = $('btn-input-change-patient');
     if (!barText) return;
+    if (state.isSampleDemo) {
+      barText.textContent = 'Demo sample · Will not be added to any patient';
+      if (barBtn) barBtn.textContent = 'Change';
+      return;
+    }
     const patient = window.VOICECARE_STORAGE.getActivePatient();
     if (!patient) {
       barText.textContent = 'Step 1 · No patient added yet';
@@ -736,6 +744,11 @@
 
   function renderQuickInfoStrip(entry) {
     const strip = $('summary-quickinfo-strip');
+    if (entry?.isDemo) {
+      strip.classList.remove('hidden');
+      strip.innerHTML = `<svg class="icon icon-sm" aria-hidden="true"><use href="#i-sparkles"></use></svg><span>Demo sample · Not attached to any patient record</span>`;
+      return;
+    }
     const profile = entryQuickInfo(entry);
     const line = quickInfoLine(profile);
     if (!line) {
@@ -869,7 +882,13 @@
     }
   }
 
-  async function runAiSummarization({ patientText, extraNotes = '', endpoint = 'summarize' }) {
+  function saveNonDemoEntry(entry) {
+    if (!entry || entry.isDemo) return;
+    window.VOICECARE_STORAGE.saveHistoryEntry(entry);
+    persistEntryToCloud(entry);
+  }
+
+  async function runAiSummarization({ patientText, extraNotes = '', endpoint = 'summarize', isDemo = false }) {
     abortActiveSummaryRequest();
     const requestId = state.activeRequestId;
     const controller = new AbortController();
@@ -902,13 +921,15 @@
 
       const langObj = window.VOICECARE_I18N[state.language] || window.VOICECARE_I18N.en;
       const now = new Date().toISOString();
+      const demoMode = Boolean(isDemo || state.currentEntry?.isDemo);
 
       const entry = {
         id: state.currentEntry?.id || `vc_${Date.now()}`,
-        patientName: state.user?.name || '',
+        patientName: demoMode ? 'Demo sample' : state.user?.name || '',
         patientText,
-        // Ties the visit to a patient record so later corrections show here.
-        patientId: window.VOICECARE_STORAGE.getActivePatientId(),
+        // Ties the visit to a patient record so later corrections show here (never for demo samples).
+        patientId: demoMode ? null : window.VOICECARE_STORAGE.getActivePatientId(),
+        isDemo: demoMode,
         language: state.language,
         // Follow the words the patient actually used, not the menu language: a
         // patient can type Hindi while the app itself is in English.
@@ -923,7 +944,7 @@
         followUpAnswers: state.pendingFollowUpAnswers,
         // Snapshot the quick-info card so an old summary keeps the details it
         // was created with, even if the patient edits the card later.
-        quickInfo: window.VOICECARE_STORAGE.getProfile(),
+        quickInfo: demoMode ? null : window.VOICECARE_STORAGE.getProfile(),
         metadata: result.metadata,
         confirmed: false,
         synced: false,
@@ -932,9 +953,8 @@
       };
 
       state.currentEntry = entry;
-      window.VOICECARE_STORAGE.saveHistoryEntry(entry);
-      const saveError = window.VOICECARE_STORAGE.consumeLastWriteError?.();
-      persistEntryToCloud(entry);
+      saveNonDemoEntry(entry);
+      const saveError = demoMode ? '' : window.VOICECARE_STORAGE.consumeLastWriteError?.();
 
       renderSummaryScreen();
       navigate('summary');
@@ -1974,6 +1994,11 @@
           event.stopImmediatePropagation();
           event.preventDefault();
           ensurePatientBeforeInput();
+          return;
+        }
+        if (state.isSampleDemo) {
+          state.isSampleDemo = false;
+          renderInputPatientBar();
         }
       },
       true
@@ -1984,7 +2009,13 @@
     inputBox.value = window.VOICECARE_STORAGE.getDraftText();
     updateInputMeta();
 
-    inputBox.addEventListener('input', updateInputMeta);
+    inputBox.addEventListener('input', () => {
+      if (state.isSampleDemo && !inputBox.value.trim()) {
+        state.isSampleDemo = false;
+        renderInputPatientBar();
+      }
+      updateInputMeta();
+    });
     inputBox.addEventListener('compositionend', updateInputMeta);
 
     // The on-screen keyboard opens over the page on phones. Keep the box (and the
@@ -1996,20 +2027,25 @@
     });
 
     $('btn-clear-input').addEventListener('click', () => {
+      state.isSampleDemo = false;
       inputBox.value = '';
+      renderInputPatientBar();
       updateInputMeta();
       inputBox.focus();
     });
 
     $('btn-fill-sample').addEventListener('click', () => {
       const t = window.VOICECARE_I18N[state.language] || window.VOICECARE_I18N.en;
+      state.isSampleDemo = true;
       inputBox.value = t.sampleText;
+      renderInputPatientBar();
       updateInputMeta();
-      showToast('Sample description loaded. You can edit it or tap Generate.');
+      showToast('Demo sample loaded — it will not be added to any patient record.');
     });
 
     $('btn-generate-summary').addEventListener('click', () => {
-      if (!ensurePatientBeforeInput()) return;
+      const isDemo = Boolean(state.isSampleDemo);
+      if (!isDemo && !ensurePatientBeforeInput()) return;
       if (window.VOICECARE_VOICE?.isRecording?.()) {
         showToast('Tap the microphone to finish your recording first.');
         return;
@@ -2039,7 +2075,9 @@
 
       state.currentEntry = null;
       state.pendingFollowUpAnswers = [];
-      runAiSummarization({ patientText: text, endpoint: 'summarize' });
+      state.isSampleDemo = false;
+      renderInputPatientBar();
+      runAiSummarization({ patientText: text, endpoint: 'summarize', isDemo });
     });
 
     // 5b. Patient records — add or edit one patient, with their prescription.
@@ -2287,13 +2325,16 @@
         updatedAt: new Date().toISOString()
       };
 
-      window.VOICECARE_STORAGE.saveHistoryEntry(state.currentEntry);
-      persistEntryToCloud(state.currentEntry);
+      saveNonDemoEntry(state.currentEntry);
 
       renderSummaryScreen();
       renderPdfPreview();
       navigate('pdf');
-      showToast(window.VOICECARE_STORAGE.consumeLastWriteError?.() || 'Summary updated!');
+      showToast(
+        state.currentEntry.isDemo
+          ? 'Demo summary updated (not saved to patient data).'
+          : window.VOICECARE_STORAGE.consumeLastWriteError?.() || 'Summary updated!'
+      );
     });
 
     // 9. PDF Preview & Share
@@ -2302,10 +2343,13 @@
       state.currentEntry.confirmed = true;
       state.currentEntry.synced = false;
       state.currentEntry.updatedAt = new Date().toISOString();
-      window.VOICECARE_STORAGE.saveHistoryEntry(state.currentEntry);
-      persistEntryToCloud(state.currentEntry);
+      saveNonDemoEntry(state.currentEntry);
       renderPdfPreview();
-      showToast('Summary confirmed for sharing.');
+      showToast(
+        state.currentEntry.isDemo
+          ? 'Demo summary ready to preview (not saved to patient data).'
+          : 'Summary confirmed for sharing.'
+      );
     });
 
     $('btn-download-pdf').addEventListener('click', async () => {

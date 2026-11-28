@@ -59,6 +59,7 @@ window.VOICECARE_PDF = (() => {
 
   /** Live patient record when the visit is linked to one (later edits show). */
   function entryPatient(entry) {
+    if (entry?.isDemo) return { name: 'Demo Sample' };
     return window.VOICECARE_STORAGE?.getPatientById?.(entry?.patientId) || entry?.quickInfo || {};
   }
 

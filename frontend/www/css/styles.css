@@ -1891,8 +1891,45 @@ svg.icon-sm { width: 16px; height: 16px; stroke-width: 1.9; }
   box-shadow: 0 1px 2px rgba(19, 34, 31, 0.04);
 }
 .doctor-card.is-reviewed { border-color: var(--accent-soft); background: #fbfdfc; }
-.doctor-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.doctor-badges { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.doctor-card-toggle {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.doctor-card-main { min-width: 0; flex: 1; }
+.doctor-badges { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; flex-shrink: 0; }
+.doctor-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--surface-sunk);
+  color: var(--ink-2);
+  transition: transform 0.18s ease, background-color 0.18s ease;
+}
+.doctor-chevron .icon {
+  transform: rotate(90deg);
+  transition: transform 0.18s ease;
+}
+.doctor-card.is-expanded .doctor-chevron {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.doctor-card.is-expanded .doctor-chevron .icon {
+  transform: rotate(-90deg);
+}
 .doctor-visit-count { background: #fef3c7; color: #92400e; border-color: #fde68a; font-weight: 700; }
 .doctor-name { margin: 0; font-size: 1.02rem; font-weight: 700; color: var(--ink); }
 .doctor-meta { margin: 4px 0 0; font-size: 0.82rem; color: var(--ink-3); line-height: 1.45; }
@@ -1900,6 +1937,7 @@ svg.icon-sm { width: 16px; height: 16px; stroke-width: 1.9; }
 .doctor-note { margin: 8px 0 0; font-size: 0.9rem; color: var(--ink-2); line-height: 1.5; }
 .doctor-card .urgent-flag-list { margin: 10px 0 0; }
 .doctor-visits-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.doctor-visits-list.hidden { display: none; }
 .doctor-visit-item {
   border-top: 1px solid var(--line);
   padding-top: 10px;

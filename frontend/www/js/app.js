@@ -51,7 +51,9 @@
     pendingRx: [],
     // True when the Sample button filled the input box so it stays a demo preview
     // and never gets written into any real patient's record or history.
-    isSampleDemo: false
+    isSampleDemo: false,
+    // Patient keys whose visit dropdown is expanded in Doctor view.
+    expandedDoctorPatients: new Set()
   };
 
   // DOM helpers
@@ -1369,6 +1371,7 @@
           .join(' · ');
         const allReviewed = group.visits.every((v) => Boolean(v.reviewedAt));
         const visitCount = group.visits.length;
+        const expanded = state.expandedDoctorPatients.has(group.key);
 
         const visitsHtml = group.visits
           .map((entry, idx) => {
@@ -1400,18 +1403,26 @@
           .join('');
 
         return `
-          <article class="doctor-card${allReviewed ? ' is-reviewed' : ''}">
-            <div class="doctor-card-head">
-              <div>
+          <article class="doctor-card${allReviewed ? ' is-reviewed' : ''}${expanded ? ' is-expanded' : ''}">
+            <button
+              class="doctor-card-toggle"
+              data-doctor-toggle="${escapeHtml(group.key)}"
+              type="button"
+              aria-expanded="${expanded ? 'true' : 'false'}"
+            >
+              <div class="doctor-card-main">
                 <p class="doctor-name">${escapeHtml((info.name || latest.quickInfo?.name || latest.patientName) || 'Patient')}</p>
                 <p class="doctor-meta">${escapeHtml(quick || 'Quick-Info Card not filled')}</p>
               </div>
               <div class="doctor-badges">
                 <span class="badge doctor-visit-count">${visitCount} visit${visitCount === 1 ? '' : 's'}</span>
                 <span class="badge${allReviewed ? ' badge-ok' : ''}">${allReviewed ? 'Reviewed' : 'New'}</span>
+                <span class="doctor-chevron" aria-hidden="true">
+                  <svg class="icon icon-sm"><use href="#i-chevron"></use></svg>
+                </span>
               </div>
-            </div>
-            <div class="doctor-visits-list">${visitsHtml}</div>
+            </button>
+            <div class="doctor-visits-list${expanded ? '' : ' hidden'}">${visitsHtml}</div>
           </article>`;
       })
       .join('');
@@ -2546,6 +2557,22 @@
     });
 
     $('doctor-list')?.addEventListener('click', (event) => {
+      const toggleBtn = event.target.closest('[data-doctor-toggle]');
+      if (toggleBtn) {
+        const key = toggleBtn.getAttribute('data-doctor-toggle');
+        if (state.expandedDoctorPatients.has(key)) {
+          state.expandedDoctorPatients.delete(key);
+        } else {
+          state.expandedDoctorPatients.add(key);
+        }
+        const card = toggleBtn.closest('.doctor-card');
+        const listEl = card?.querySelector('.doctor-visits-list');
+        const expanded = state.expandedDoctorPatients.has(key);
+        toggleBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+        card?.classList.toggle('is-expanded', expanded);
+        listEl?.classList.toggle('hidden', !expanded);
+        return;
+      }
       const openBtn = event.target.closest('[data-doctor-open]');
       if (openBtn) {
         const id = openBtn.getAttribute('data-doctor-open');

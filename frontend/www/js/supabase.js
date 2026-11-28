@@ -451,8 +451,16 @@ window.VOICECARE_SUPABASE = (() => {
     const sb = await getClient();
     if (!sb) return { ok: false, error: 'Offline or Supabase unavailable.' };
     try {
+      const hasProfileData =
+        profile &&
+        typeof profile === 'object' &&
+        Boolean(profile.name || profile.age || profile.bloodGroup || profile.allergies || profile.emergencyContact);
       const { error } = await sb.auth.updateUser({
-        data: { voicecare_profile: { ...(profile || {}), updatedAt: new Date().toISOString() } }
+        data: {
+          voicecare_profile: hasProfileData
+            ? { ...profile, updatedAt: new Date().toISOString() }
+            : null
+        }
       });
       if (error) return { ok: false, error: error.message };
       return { ok: true };

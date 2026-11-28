@@ -487,6 +487,14 @@
           </p>
         </div>
 
+        <div id="input-patient-bar" class="input-patient-bar">
+          <div class="input-patient-info">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-user"></use></svg>
+            <span id="input-patient-text">Step 1 · No patient selected</span>
+          </div>
+          <button id="btn-input-change-patient" class="btn btn-quiet btn-sm" type="button">Change</button>
+        </div>
+
         <section class="voice-hero-card">
           <button id="btn-voice" class="voice-center-btn" type="button" aria-pressed="false" aria-label="Tap to speak">
             <span class="voice-core">
@@ -1096,6 +1104,17 @@
         <span id="nav-label-about">Settings</span>
       </button>
     </nav>
+
+    <div id="confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+      <div class="modal-card">
+        <h3 id="confirm-modal-title" class="modal-title">Confirm</h3>
+        <p id="confirm-modal-body" class="modal-body"></p>
+        <div class="modal-actions">
+          <button id="confirm-modal-cancel" class="btn btn-quiet btn-sm" type="button">Cancel</button>
+          <button id="confirm-modal-ok" class="btn btn-danger btn-sm" type="button">Delete</button>
+        </div>
+      </div>
+    </div>
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
   </div>

@@ -44,6 +44,9 @@
     notesEntryId: null,
     // Patient record currently open in the form (null = adding a new patient).
     editingPatientId: null,
+    // Set when doctor tried to record with no patient added yet, so saving
+    // Step 1 routes straight into voice/text recording (Step 2).
+    continueToInputAfterSave: false,
     // Prescription files attached while the patient form is open.
     pendingRx: []
   };
@@ -178,9 +181,72 @@
     });
   }
 
+  function renderInputPatientBar() {
+    const barText = $('input-patient-text');
+    const barBtn = $('btn-input-change-patient');
+    if (!barText) return;
+    const patient = window.VOICECARE_STORAGE.getActivePatient();
+    if (!patient) {
+      barText.textContent = 'Step 1 · No patient added yet';
+      if (barBtn) barBtn.textContent = 'Add patient';
+      return;
+    }
+    barText.textContent = `Patient: ${quickInfoLine(patient) || patient.name || 'Active patient'}`;
+    if (barBtn) barBtn.textContent = 'Change';
+  }
+
+  function ensurePatientBeforeInput() {
+    const patient = window.VOICECARE_STORAGE.getActivePatient();
+    if (patient) return true;
+    state.continueToInputAfterSave = true;
+    showToast('Step 1: Enter the patient details first, then record.');
+    navigate('profile');
+    openPatientForm(null);
+    return false;
+  }
+
+  function openConfirmModal({ title = 'Confirm', body = '', confirmLabel = 'Delete' } = {}) {
+    const modal = $('confirm-modal');
+    const okBtn = $('confirm-modal-ok');
+    const cancelBtn = $('confirm-modal-cancel');
+    if (!modal || !okBtn || !cancelBtn) {
+      return Promise.resolve(window.confirm(body || title));
+    }
+    $('confirm-modal-title').textContent = title;
+    $('confirm-modal-body').textContent = body;
+    okBtn.textContent = confirmLabel;
+    modal.classList.remove('hidden');
+
+    return new Promise((resolve) => {
+      const cleanup = (answer) => {
+        modal.classList.add('hidden');
+        okBtn.removeEventListener('click', onOk);
+        cancelBtn.removeEventListener('click', onCancel);
+        modal.removeEventListener('click', onBackdrop);
+        resolve(answer);
+      };
+      const onOk = () => cleanup(true);
+      const onCancel = () => cleanup(false);
+      const onBackdrop = (e) => {
+        if (e.target === modal) cleanup(false);
+      };
+      okBtn.addEventListener('click', onOk);
+      cancelBtn.addEventListener('click', onCancel);
+      modal.addEventListener('click', onBackdrop);
+    });
+  }
+
   function navigate(screenName, { pushHistory = true } = {}) {
     if (!SCREENS[screenName]) return;
 
+    if (screenName === 'input' && !window.VOICECARE_STORAGE.getActivePatient()) {
+      ensurePatientBeforeInput();
+      return;
+    }
+
+    if (screenName === 'input') {
+      renderInputPatientBar();
+    }
     if (screenName === 'home') {
       state.historyStack = [];
     } else if (pushHistory && state.currentScreen && state.currentScreen !== screenName) {
@@ -213,6 +279,9 @@
       btn.classList.toggle('active', btn.getAttribute('data-screen') === screenName);
     });
 
+    if (screenName === 'input') {
+      renderInputPatientBar();
+    }
     if (screenName === 'home') {
       renderHomeStats();
       if (!state.healthWarmed) {
@@ -527,10 +596,17 @@
     $('summary-lang-badge').textContent = 'English';
 
     const meta = entry.metadata || {};
-    $('summary-source-badge').textContent =
-      meta.source === 'gemini'
-        ? `Organised with Gemini AI${meta.model ? ` · ${meta.model}` : ''}`
-        : `Basic local extractor used — the AI model was unavailable. Tap Regenerate to try again.`;
+    const sourceBadge = $('summary-source-badge');
+    if (sourceBadge) {
+      if (meta.source === 'gemini') {
+        sourceBadge.textContent = '';
+        sourceBadge.classList.add('hidden');
+      } else {
+        sourceBadge.textContent =
+          'Basic local extractor used — the AI model was unavailable. Tap Regenerate to try again.';
+        sourceBadge.classList.remove('hidden');
+      }
+    }
 
     // English only. The patient's own words are still one tap away in the
     // "Patient's words" tab, but no second-language summary is ever shown.
@@ -600,8 +676,15 @@
    * too instead of the short details captured when the visit was created.
    */
   function entryQuickInfo(entry) {
-    const live = window.VOICECARE_STORAGE.getPatientById(entry?.patientId);
-    return live || entry?.quickInfo || window.VOICECARE_STORAGE.getProfile();
+    if (entry?.patientId) {
+      const live = window.VOICECARE_STORAGE.getPatientById(entry.patientId);
+      if (live) return live;
+      return entry?.quickInfo || {};
+    }
+    if (entry && Object.prototype.hasOwnProperty.call(entry, 'quickInfo')) {
+      return entry.quickInfo || {};
+    }
+    return window.VOICECARE_STORAGE.getProfile();
   }
 
   function renderQuickInfoStrip(entry) {
@@ -891,12 +974,20 @@
       // The quick-info card follows the account, but only fills a blank card:
       // details already saved on this phone always win.
       const cloudProfile = await window.VOICECARE_SUPABASE.loadCloudProfile?.(user)?.catch(() => null);
-      if (cloudProfile?.ok && cloudProfile.profile) {
+      if (
+        cloudProfile?.ok &&
+        cloudProfile.profile &&
+        !window.VOICECARE_STORAGE.isProfileCleared?.(user.uid)
+      ) {
+        const cp = cloudProfile.profile;
+        const hasCloud = Boolean(cp.name || cp.age || cp.bloodGroup || cp.allergies);
         const localProfile = window.VOICECARE_STORAGE.getProfile();
         const hasLocal = Boolean(
           localProfile.name || localProfile.age || localProfile.bloodGroup || localProfile.allergies
         );
-        if (!hasLocal) window.VOICECARE_STORAGE.saveProfile(cloudProfile.profile);
+        if (hasCloud && !hasLocal && window.VOICECARE_STORAGE.getPatients().length === 0) {
+          window.VOICECARE_STORAGE.saveProfile(cp);
+        }
       }
 
       // Immediately reflect any locally adopted summaries/reminders before network returns
@@ -1700,17 +1791,26 @@
     // Bottom Navigation
     document.querySelectorAll('#bottom-nav .tab').forEach((btn) => {
       btn.addEventListener('click', () => {
-        navigate(btn.getAttribute('data-screen'));
+        const target = btn.getAttribute('data-screen');
+        if (target === 'profile') state.continueToInputAfterSave = false;
+        if (target === 'input') {
+          ensurePatientBeforeInput();
+          return;
+        }
+        navigate(target);
       });
     });
 
     // 3. Home Dashboard tiles
     $('btn-home-describe').addEventListener('click', () => {
       state.currentEntry = null;
-      navigate('input');
+      ensurePatientBeforeInput();
     });
     $('tile-language').addEventListener('click', () => navigate('language'));
-    $('tile-profile').addEventListener('click', () => navigate('profile'));
+    $('tile-profile').addEventListener('click', () => {
+      state.continueToInputAfterSave = false;
+      navigate('profile');
+    });
     $('tile-history').addEventListener('click', () => navigate('history'));
     $('tile-doctor').addEventListener('click', () => navigate('doctor'));
     $('tile-timeline').addEventListener('click', () => navigate('timeline'));
@@ -1725,7 +1825,25 @@
       });
     });
 
-    $('btn-lang-continue').addEventListener('click', () => navigate('input'));
+    $('btn-lang-continue').addEventListener('click', () => ensurePatientBeforeInput());
+
+    $('btn-input-change-patient')?.addEventListener('click', () => {
+      state.continueToInputAfterSave = true;
+      navigate('profile');
+    });
+
+    // Enforce Step 1 (patient data) before Step 2 (voice recording).
+    $('btn-voice')?.addEventListener(
+      'click',
+      (event) => {
+        if (!window.VOICECARE_STORAGE.getActivePatient()) {
+          event.stopImmediatePropagation();
+          event.preventDefault();
+          ensurePatientBeforeInput();
+        }
+      },
+      true
+    );
 
     // 5. Patient Health Input (typed, or spoken with the in-app recorder)
     const inputBox = $('patient-input-box');
@@ -1757,6 +1875,7 @@
     });
 
     $('btn-generate-summary').addEventListener('click', () => {
+      if (!ensurePatientBeforeInput()) return;
       if (window.VOICECARE_VOICE?.isRecording?.()) {
         showToast('Tap the microphone to finish your recording first.');
         return;
@@ -1837,6 +1956,7 @@
 
       closePatientForm();
       renderHomeStats();
+      renderInputPatientBar();
       if (state.currentEntry && state.currentScreen === 'summary') renderSummaryScreen();
 
       // The active patient is account data, so keep a copy in Supabase too (never
@@ -1846,6 +1966,12 @@
       }
       const rxCount = window.VOICECARE_STORAGE.getPrescriptions(patient.id).length;
       const saveError = window.VOICECARE_STORAGE.consumeLastWriteError?.();
+      if (state.continueToInputAfterSave && !saveError) {
+        state.continueToInputAfterSave = false;
+        showToast(`${patient.name} saved. Step 2: Record or type the complaint.`);
+        navigate('input', { pushHistory: false });
+        return;
+      }
       showToast(
         saveError ||
           `${patient.name} saved as the active patient${rxCount ? ` · ${rxCount} prescription file${rxCount === 1 ? '' : 's'}` : ''}.`
@@ -1853,9 +1979,12 @@
     });
 
     $('btn-add-patient')?.addEventListener('click', () => openPatientForm(null));
-    $('btn-cancel-patient')?.addEventListener('click', () => closePatientForm());
+    $('btn-cancel-patient')?.addEventListener('click', () => {
+      state.continueToInputAfterSave = false;
+      closePatientForm();
+    });
 
-    $('patient-list')?.addEventListener('click', (event) => {
+    $('patient-list')?.addEventListener('click', async (event) => {
       const editBtn = event.target.closest('[data-patient-edit]');
       if (editBtn) {
         const patient = window.VOICECARE_STORAGE.getPatients().find(
@@ -1871,6 +2000,7 @@
         const patient = window.VOICECARE_STORAGE.getPatients().find((item) => item.id === id);
         renderPatientScreen();
         renderHomeStats();
+        renderInputPatientBar();
         showToast(`${patient?.name || 'Patient'} is now the active patient.`);
         return;
       }
@@ -1879,12 +2009,45 @@
         const id = deleteBtn.getAttribute('data-patient-delete');
         const patient = window.VOICECARE_STORAGE.getPatients().find((item) => item.id === id);
         if (!patient) return;
-        if (!window.confirm(`Delete ${patient.name || 'this patient'} and their prescription? This cannot be undone.`)) {
-          return;
-        }
+        const confirmed = await openConfirmModal({
+          title: `Delete ${patient.name || 'this patient'}?`,
+          body: 'This removes the patient record and their attached prescriptions from this phone.',
+          confirmLabel: 'Delete'
+        });
+        if (!confirmed) return;
+
         window.VOICECARE_STORAGE.deletePatient(id);
+        if (state.editingPatientId === id) closePatientForm();
+
+        // Remove deleted patient's identity from existing visits so opening an old
+        // summary never shows or revives the deleted patient record.
+        for (const item of window.VOICECARE_STORAGE.getHistory()) {
+          const matchesId = item.patientId === id;
+          const matchesName =
+            !item.patientId && patient.name && item.quickInfo?.name === patient.name;
+          if (!matchesId && !matchesName) continue;
+          const cleaned = {
+            ...item,
+            patientId: null,
+            quickInfo: null,
+            synced: false,
+            updatedAt: new Date().toISOString()
+          };
+          window.VOICECARE_STORAGE.saveHistoryEntry(cleaned);
+          if (state.currentEntry?.id === item.id) state.currentEntry = cleaned;
+          persistEntryToCloud(cleaned);
+        }
+
+        if (state.user?.mode === 'supabase') {
+          const remainingActive = window.VOICECARE_STORAGE.getActivePatient();
+          window.VOICECARE_SUPABASE
+            ?.syncProfileToCloud?.(state.user, remainingActive ? window.VOICECARE_STORAGE.getProfile() : null)
+            ?.catch?.(() => {});
+        }
+
         renderPatientScreen();
         renderHomeStats();
+        renderInputPatientBar();
         showToast('Patient record deleted.');
       }
     });
@@ -2060,7 +2223,7 @@
     $('btn-doctor-timeline')?.addEventListener('click', () => navigate('timeline'));
     $('btn-doctor-new')?.addEventListener('click', () => {
       state.currentEntry = null;
-      navigate('input');
+      ensurePatientBeforeInput();
     });
 
     $('doctor-list')?.addEventListener('click', (event) => {

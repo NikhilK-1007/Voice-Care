@@ -2022,3 +2022,62 @@ svg.icon-sm { width: 16px; height: 16px; stroke-width: 1.9; }
 }
 .possible-panel .summary-lang-label { color: #92400e; }
 .possible-panel .panel-sub { color: #78350f; }
+
+.input-patient-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: #1e3a8a;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.input-patient-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.45);
+}
+.modal-backdrop.hidden { display: none; }
+.modal-card {
+  width: 100%;
+  max-width: 360px;
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--line, #e2e8f0);
+  border-radius: 18px;
+  padding: 20px;
+  box-shadow: 0 20px 44px rgba(15, 23, 42, 0.22);
+}
+.modal-title {
+  margin: 0 0 8px;
+  font-size: 1.08rem;
+  color: var(--ink, #142823);
+}
+.modal-body {
+  margin: 0 0 18px;
+  font-size: 0.92rem;
+  color: var(--ink-2, #475569);
+  line-height: 1.45;
+}
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}

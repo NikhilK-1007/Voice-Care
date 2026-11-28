@@ -16,6 +16,7 @@ const KEYS = {
   PATIENTS: 'voicecare_patients',
   ACTIVE_PATIENT: 'voicecare_active_patient',
   PRESCRIPTIONS: 'voicecare_prescriptions',
+  PROFILE_CLEARED: 'voicecare_profile_cleared',
   DRAFT_TEXT: 'voicecare_draft_text',
   ONBOARDED: 'voicecare_onboarded'
 };
@@ -294,6 +295,7 @@ window.VOICECARE_STORAGE = {
       ? list.map((item) => (item.id === clean.id ? clean : item))
       : [...list, clean];
     safeWrite(scopedKey(KEYS.PATIENTS), next);
+    localStorage.removeItem(scopedKey(KEYS.PROFILE_CLEARED));
 
     if (!window.VOICECARE_STORAGE.getActivePatientId()) {
       safeSetRaw(scopedKey(KEYS.ACTIVE_PATIENT), clean.id);
@@ -316,16 +318,22 @@ window.VOICECARE_STORAGE = {
       safeWrite(scopedKey(KEYS.PRESCRIPTIONS), rxMap);
     }
 
-    if (localStorage.getItem(scopedKey(KEYS.ACTIVE_PATIENT)) === id) {
-      if (list[0]) {
-        safeSetRaw(scopedKey(KEYS.ACTIVE_PATIENT), list[0].id);
-        safeWrite(scopedKey(KEYS.PROFILE), list[0]);
-      } else {
-        localStorage.removeItem(scopedKey(KEYS.ACTIVE_PATIENT));
-        localStorage.removeItem(scopedKey(KEYS.PROFILE));
-      }
+    if (list.length === 0) {
+      localStorage.removeItem(scopedKey(KEYS.ACTIVE_PATIENT));
+      localStorage.removeItem(scopedKey(KEYS.PROFILE));
+      safeSetRaw(scopedKey(KEYS.PROFILE_CLEARED), String(Date.now()));
+    } else {
+      const currentActiveId = localStorage.getItem(scopedKey(KEYS.ACTIVE_PATIENT));
+      const activeStillExists = list.some((item) => item.id === currentActiveId);
+      const nextActive = activeStillExists ? list.find((item) => item.id === currentActiveId) : list[0];
+      safeSetRaw(scopedKey(KEYS.ACTIVE_PATIENT), nextActive.id);
+      safeWrite(scopedKey(KEYS.PROFILE), nextActive);
     }
     return list;
+  },
+
+  isProfileCleared(uid) {
+    return Boolean(localStorage.getItem(scopedKey(KEYS.PROFILE_CLEARED, uid)));
   },
 
   /**
@@ -404,12 +412,38 @@ window.VOICECARE_STORAGE = {
       safeWrite(KEYS.HISTORY, []);
     }
 
-    // The quick-info card follows the account too, but never overwrites details
-    // the signed-in patient already saved.
-    const guestProfile = safeRead(KEYS.PROFILE, null);
-    if (guestProfile && !safeRead(scopedKey(KEYS.PROFILE, uid), null)) {
-      safeWrite(scopedKey(KEYS.PROFILE, uid), guestProfile);
+    // Move guest patients & prescriptions to the signed-in account when empty,
+    // clearing guest copies so deleted records never migrate back later.
+    const guestPatients = safeRead(KEYS.PATIENTS, []);
+    const userPatients = safeRead(scopedKey(KEYS.PATIENTS, uid), []);
+    if (Array.isArray(guestPatients) && guestPatients.length && (!Array.isArray(userPatients) || !userPatients.length)) {
+      safeWrite(scopedKey(KEYS.PATIENTS, uid), guestPatients);
+      const guestActive = localStorage.getItem(KEYS.ACTIVE_PATIENT);
+      const nextActive = guestPatients.find((p) => p.id === guestActive) || guestPatients[0];
+      if (nextActive) {
+        safeSetRaw(scopedKey(KEYS.ACTIVE_PATIENT, uid), nextActive.id);
+        safeWrite(scopedKey(KEYS.PROFILE, uid), nextActive);
+      }
+      const guestRx = safeRead(KEYS.PRESCRIPTIONS, {});
+      if (guestRx && typeof guestRx === 'object' && Object.keys(guestRx).length) {
+        const userRx = safeRead(scopedKey(KEYS.PRESCRIPTIONS, uid), {});
+        safeWrite(scopedKey(KEYS.PRESCRIPTIONS, uid), { ...guestRx, ...(userRx || {}) });
+      }
+      localStorage.removeItem(scopedKey(KEYS.PROFILE_CLEARED, uid));
+    } else {
+      const guestProfile = safeRead(KEYS.PROFILE, null);
+      if (
+        guestProfile &&
+        !safeRead(scopedKey(KEYS.PROFILE, uid), null) &&
+        !localStorage.getItem(scopedKey(KEYS.PROFILE_CLEARED, uid))
+      ) {
+        safeWrite(scopedKey(KEYS.PROFILE, uid), guestProfile);
+      }
     }
+    localStorage.removeItem(KEYS.PATIENTS);
+    localStorage.removeItem(KEYS.ACTIVE_PATIENT);
+    localStorage.removeItem(KEYS.PROFILE);
+    localStorage.removeItem(KEYS.PRESCRIPTIONS);
 
     return { adoptedHistory };
   }

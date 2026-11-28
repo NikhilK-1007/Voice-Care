@@ -280,7 +280,7 @@ window.VOICECARE_STORAGE = {
     const existing = patient.id ? list.find((item) => item.id === patient.id) : null;
     const now = new Date().toISOString();
     const clean = {
-      id: existing?.id || `pat_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+      id: existing?.id || String(patient.id || '').trim() || `pat_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
       name: String(patient.name || '').trim().slice(0, 80),
       age: String(patient.age || '').trim().slice(0, 3),
       gender: String(patient.gender || '').trim().slice(0, 20),

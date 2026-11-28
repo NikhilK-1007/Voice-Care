@@ -1287,25 +1287,32 @@
     return patients.find((p) => String(p.name || '').trim().toLowerCase() === targetName) || null;
   }
 
+  /** Canonical key linking active patient records and historical visits without double-counting. */
+  function entryPatientKey(entry, activeByName = null) {
+    if (!entry) return '';
+    if (entry.patientId) return `id:${entry.patientId}`;
+    const norm = String(entry.quickInfo?.name || entry.patientName || '').trim().toLowerCase();
+    if (norm) {
+      if (activeByName && activeByName.has(norm)) return activeByName.get(norm);
+      return `name:${norm}`;
+    }
+    return `visit:${entry.id}`;
+  }
+
   /** Cumulative patient count across active records and saved/reviewed consultations. */
   function countDoctorViewPatients(patients, history) {
     const keys = new Set();
-    const activeByName = new Set();
+    const activeByName = new Map();
     (Array.isArray(patients) ? patients : []).forEach((p) => {
       if (!p) return;
-      if (p.id) keys.add(`id:${p.id}`);
       const norm = String(p.name || '').trim().toLowerCase();
-      if (norm) activeByName.add(norm);
-      if (!p.id && norm) keys.add(`name:${norm}`);
+      const key = p.id ? `id:${p.id}` : norm ? `name:${norm}` : '';
+      if (key) keys.add(key);
+      if (norm && key && !activeByName.has(norm)) activeByName.set(norm, key);
     });
     (Array.isArray(history) ? history : []).forEach((entry) => {
-      if (!entry) return;
-      if (entry.patientId) {
-        keys.add(`id:${entry.patientId}`);
-        return;
-      }
-      const norm = String(entry.quickInfo?.name || entry.patientName || '').trim().toLowerCase();
-      if (norm && !activeByName.has(norm)) keys.add(`name:${norm}`);
+      const key = entryPatientKey(entry, activeByName);
+      if (key) keys.add(key);
     });
     return keys.size;
   }
@@ -1319,7 +1326,7 @@
     const reviewedCount = list.filter((item) => item.reviewedAt).length;
     const statsBar = $('doctor-patient-count');
     if (statsBar) {
-      statsBar.innerHTML = `<span class="doctor-stats-pill">${totalPatients} patient${totalPatients === 1 ? '' : 's'}</span><span class="doctor-stats-meta">${list.length} consultation${list.length === 1 ? '' : 's'} · ${reviewedCount} reviewed</span>`;
+      statsBar.innerHTML = `<span class="doctor-stats-pill">${totalPatients} patient${totalPatients === 1 ? '' : 's'}</span><span class="doctor-stats-meta">${list.length} visit${list.length === 1 ? '' : 's'} · ${reviewedCount} reviewed</span>`;
     }
 
     if (!list.length) {
@@ -1327,10 +1334,31 @@
       return;
     }
 
-    container.innerHTML = list
-      .map((entry) => {
-        // The name is already the card title, so the meta line only adds the rest.
-        const info = entryQuickInfo(entry);
+    const activeByName = new Map();
+    patients.forEach((p) => {
+      const norm = String(p?.name || '').trim().toLowerCase();
+      if (norm && p?.id && !activeByName.has(norm)) activeByName.set(norm, `id:${p.id}`);
+    });
+
+    // Group visits by patient (preserving newest-patient-first order) so returning
+    // patients show one card with an incrementing visit count and every visit's problem.
+    const groups = [];
+    const groupMap = new Map();
+    list.forEach((entry) => {
+      const key = entryPatientKey(entry, activeByName);
+      let group = groupMap.get(key);
+      if (!group) {
+        group = { key, visits: [] };
+        groupMap.set(key, group);
+        groups.push(group);
+      }
+      group.visits.push(entry);
+    });
+
+    container.innerHTML = groups
+      .map((group) => {
+        const latest = group.visits[0];
+        const info = entryQuickInfo(latest);
         const quick = [
           info.age ? `${info.age} yrs` : '',
           info.gender || '',
@@ -1339,30 +1367,51 @@
         ]
           .filter(Boolean)
           .join(' · ');
-        const flags = (Array.isArray(entry.urgentFlags) ? entry.urgentFlags : []).filter(Boolean).slice(0, 4);
-        const photos = window.VOICECARE_STORAGE.getPhotos(entry.id);
-        const reviewed = Boolean(entry.reviewedAt);
+        const allReviewed = group.visits.every((v) => Boolean(v.reviewedAt));
+        const visitCount = group.visits.length;
+
+        const visitsHtml = group.visits
+          .map((entry, idx) => {
+            const visitNumber = visitCount - idx;
+            const flags = (Array.isArray(entry.urgentFlags) ? entry.urgentFlags : []).filter(Boolean).slice(0, 4);
+            const photos = window.VOICECARE_STORAGE.getPhotos(entry.id);
+            const symLine = patientVisitSymptomsLine(entry);
+            const reviewed = Boolean(entry.reviewedAt);
+            return `
+              <div class="doctor-visit-item${reviewed ? ' is-reviewed' : ''}">
+                <div class="doctor-visit-top">
+                  <span class="doctor-visit-label">Visit ${visitNumber} · ${escapeHtml(formatEntryDate(entry))}</span>
+                  <span class="badge badge-sm${reviewed ? ' badge-ok' : ''}">${reviewed ? 'Reviewed' : 'New'}</span>
+                </div>
+                <p class="doctor-concern">Problem: ${escapeHtml(entryConcern(entry))}</p>
+                ${symLine ? `<p class="doctor-meta">Symptoms: ${escapeHtml(symLine)}</p>` : ''}
+                ${flags.length ? `<ul class="urgent-flag-list">${flags.map((flag) => `<li>${escapeHtml(flag)}</li>`).join('')}</ul>` : ''}
+                ${entry.doctorNote ? `<p class="doctor-note"><strong>Doctor's note:</strong> ${escapeHtml(entry.doctorNote)}</p>` : ''}
+                ${entry.prescribedMeds ? `<p class="doctor-note"><strong>Medicines:</strong> ${escapeHtml(entry.prescribedMeds)}</p>` : ''}
+                ${entry.nextVisitAt ? `<p class="doctor-meta">Next visit: ${escapeHtml(entry.nextVisitAt)}</p>` : ''}
+                ${photos.length ? `<div class="photo-strip">${photos.map((photo) => `<img class="photo-thumb-sm" src="${escapeHtml(photo.dataUrl)}" alt="Attached report photo" />`).join('')}</div>` : ''}
+                <div class="item-actions">
+                  <button class="btn btn-secondary btn-sm" data-doctor-open="${escapeHtml(entry.id)}" type="button">Open summary</button>
+                  <button class="btn btn-quiet btn-sm" data-doctor-notes="${escapeHtml(entry.id)}" type="button">Visit notes</button>
+                  <button class="btn ${reviewed ? 'btn-quiet' : 'btn-primary'} btn-sm" data-doctor-review="${escapeHtml(entry.id)}" type="button">${reviewed ? 'Reviewed ✓' : 'Mark reviewed'}</button>
+                </div>
+              </div>`;
+          })
+          .join('');
+
         return `
-          <article class="doctor-card${reviewed ? ' is-reviewed' : ''}">
+          <article class="doctor-card${allReviewed ? ' is-reviewed' : ''}">
             <div class="doctor-card-head">
               <div>
-                <p class="doctor-name">${escapeHtml((entry.quickInfo?.name || entry.patientName) || 'Patient')}</p>
+                <p class="doctor-name">${escapeHtml((info.name || latest.quickInfo?.name || latest.patientName) || 'Patient')}</p>
                 <p class="doctor-meta">${escapeHtml(quick || 'Quick-Info Card not filled')}</p>
               </div>
-              <span class="badge${reviewed ? ' badge-ok' : ''}">${reviewed ? 'Reviewed' : 'New'}</span>
+              <div class="doctor-badges">
+                <span class="badge doctor-visit-count">${visitCount} visit${visitCount === 1 ? '' : 's'}</span>
+                <span class="badge${allReviewed ? ' badge-ok' : ''}">${allReviewed ? 'Reviewed' : 'New'}</span>
+              </div>
             </div>
-            <p class="doctor-concern">${escapeHtml(entryConcern(entry))}</p>
-            <p class="doctor-meta">${escapeHtml(formatEntryDate(entry))}</p>
-            ${flags.length ? `<ul class="urgent-flag-list">${flags.map((flag) => `<li>${escapeHtml(flag)}</li>`).join('')}</ul>` : ''}
-            ${entry.doctorNote ? `<p class="doctor-note"><strong>Doctor's note:</strong> ${escapeHtml(entry.doctorNote)}</p>` : ''}
-            ${entry.prescribedMeds ? `<p class="doctor-note"><strong>Medicines:</strong> ${escapeHtml(entry.prescribedMeds)}</p>` : ''}
-            ${entry.nextVisitAt ? `<p class="doctor-meta">Next visit: ${escapeHtml(entry.nextVisitAt)}</p>` : ''}
-            ${photos.length ? `<div class="photo-strip">${photos.map((photo) => `<img class="photo-thumb-sm" src="${escapeHtml(photo.dataUrl)}" alt="Attached report photo" />`).join('')}</div>` : ''}
-            <div class="item-actions">
-              <button class="btn btn-secondary btn-sm" data-doctor-open="${escapeHtml(entry.id)}" type="button">Open summary</button>
-              <button class="btn btn-quiet btn-sm" data-doctor-notes="${escapeHtml(entry.id)}" type="button">Visit notes</button>
-              <button class="btn ${reviewed ? 'btn-quiet' : 'btn-primary'} btn-sm" data-doctor-review="${escapeHtml(entry.id)}" type="button">${reviewed ? 'Reviewed ✓' : 'Mark reviewed'}</button>
-            </div>
+            <div class="doctor-visits-list">${visitsHtml}</div>
           </article>`;
       })
       .join('');
@@ -2090,29 +2139,111 @@
         return;
       }
 
-      const editingId = state.editingPatientId;
-      const previous = editingId ? window.VOICECARE_STORAGE.getPatientById(editingId) : null;
-      const patient = window.VOICECARE_STORAGE.savePatient({
-        id: editingId,
+      const mergeAllergies = (oldVal, newVal) => {
+        const items = [...String(oldVal || '').split(','), ...String(newVal || '').split(',')]
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const seen = new Set();
+        return items.filter((s) => {
+          const key = s.toLowerCase();
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        }).join(', ');
+      };
+
+      const isCompatiblePatient = (candidate, incoming) => {
+        if (!candidate) return false;
+        const cName = String(candidate.name || '').trim().toLowerCase();
+        const iName = String(incoming.name || '').trim().toLowerCase();
+        if (!cName || cName !== iName) return false;
+        const cGender = String(candidate.gender || '').trim().toLowerCase();
+        const iGender = String(incoming.gender || '').trim().toLowerCase();
+        if (cGender && iGender && cGender !== iGender) return false;
+        const cPhone = String(candidate.emergencyContact || '').replace(/\D/g, '');
+        const iPhone = String(incoming.emergencyContact || '').replace(/\D/g, '');
+        if (cPhone && iPhone && cPhone !== iPhone) return false;
+        return true;
+      };
+
+      const incomingFields = {
         name,
-        age: $('profile-age').value,
-        gender: $('profile-gender').value,
-        bloodGroup: $('profile-blood').value,
-        allergies: $('profile-allergies').value,
-        emergencyContact: $('profile-emergency').value
+        age: String($('profile-age').value || '').trim(),
+        gender: String($('profile-gender').value || '').trim(),
+        bloodGroup: String($('profile-blood').value || '').trim(),
+        allergies: String($('profile-allergies').value || '').trim(),
+        emergencyContact: String($('profile-emergency').value || '').trim()
+      };
+
+      let editingId = state.editingPatientId;
+      let previous = editingId ? window.VOICECARE_STORAGE.getPatientById(editingId) : null;
+      let returningMatch = null;
+      let returningSourceInfo = null;
+
+      if (!editingId) {
+        const activeMatch = window.VOICECARE_STORAGE.getPatients().find((p) =>
+          isCompatiblePatient(p, incomingFields)
+        );
+        if (activeMatch) {
+          editingId = activeMatch.id;
+          previous = activeMatch;
+          returningMatch = activeMatch;
+          returningSourceInfo = activeMatch;
+        } else {
+          const priorVisit = sortVisitsNewestFirst(window.VOICECARE_STORAGE.getHistory()).find((item) =>
+            isCompatiblePatient(
+              {
+                name: item?.quickInfo?.name || item?.patientName || '',
+                gender: item?.quickInfo?.gender || '',
+                emergencyContact: item?.quickInfo?.emergencyContact || ''
+              },
+              incomingFields
+            )
+          );
+          if (priorVisit) {
+            returningMatch = priorVisit;
+            returningSourceInfo = priorVisit.quickInfo || { name: priorVisit.patientName || '' };
+            editingId = priorVisit.patientId || null;
+          }
+        }
+      }
+
+      const mergedPayload = returningSourceInfo
+        ? {
+            id: editingId,
+            name: incomingFields.name || returningSourceInfo.name || '',
+            age: incomingFields.age || returningSourceInfo.age || '',
+            gender: incomingFields.gender || returningSourceInfo.gender || '',
+            bloodGroup: incomingFields.bloodGroup || returningSourceInfo.bloodGroup || '',
+            allergies: mergeAllergies(returningSourceInfo.allergies, incomingFields.allergies),
+            emergencyContact: incomingFields.emergencyContact || returningSourceInfo.emergencyContact || ''
+          }
+        : {
+            id: editingId,
+            ...incomingFields
+          };
+
+      const patient = window.VOICECARE_STORAGE.savePatient(mergedPayload);
+      const existingRx = returningMatch ? window.VOICECARE_STORAGE.getPrescriptions(patient.id) : [];
+      const combinedRx = [...existingRx];
+      const rxIds = new Set(existingRx.map((r) => r.id));
+      state.pendingRx.forEach((r) => {
+        if (r && !rxIds.has(r.id)) {
+          rxIds.add(r.id);
+          combinedRx.push(r);
+        }
       });
-      window.VOICECARE_STORAGE.savePrescriptions(patient.id, state.pendingRx);
+      window.VOICECARE_STORAGE.savePrescriptions(patient.id, combinedRx);
       window.VOICECARE_STORAGE.setActivePatient(patient.id);
       const profile = window.VOICECARE_STORAGE.getProfile();
 
-      // Keep every visit of this patient in step with the corrected details, so
-      // an old summary never keeps a short/outdated name or missing blood group.
+      // Keep every visit of this patient in step with the corrected/merged details, so
+      // old and new visits share the same patientId and never duplicate counts.
+      const matchName = String(previous?.name || returningSourceInfo?.name || patient.name || '').trim().toLowerCase();
       for (const item of window.VOICECARE_STORAGE.getHistory()) {
         const linked = item.patientId === patient.id;
-        const byOldName =
-          !item.patientId &&
-          previous?.name &&
-          item.quickInfo?.name === previous.name;
+        const itemName = String(item.quickInfo?.name || item.patientName || '').trim().toLowerCase();
+        const byOldName = !item.patientId && matchName && itemName === matchName;
         if (!linked && !byOldName) continue;
         const updated = {
           ...item,
@@ -2140,13 +2271,19 @@
       const saveError = window.VOICECARE_STORAGE.consumeLastWriteError?.();
       if (state.continueToInputAfterSave && !saveError) {
         state.continueToInputAfterSave = false;
-        showToast(`${patient.name} saved. Step 2: Record or type the complaint.`);
+        showToast(
+          returningMatch
+            ? `Welcome back, ${patient.name} — existing data merged. Step 2: Record the new complaint.`
+            : `${patient.name} saved. Step 2: Record or type the complaint.`
+        );
         navigate('input', { pushHistory: false });
         return;
       }
       showToast(
         saveError ||
-          `${patient.name} saved as the active patient${rxCount ? ` · ${rxCount} prescription file${rxCount === 1 ? '' : 's'}` : ''}.`
+          (returningMatch
+            ? `${patient.name} merged with existing record (${rxCount ? `${rxCount} Rx` : 'history linked'}).`
+            : `${patient.name} saved as the active patient${rxCount ? ` · ${rxCount} prescription file${rxCount === 1 ? '' : 's'}` : ''}.`)
       );
     });
 

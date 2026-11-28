@@ -114,6 +114,7 @@ Voice-Care/
 ├── Dockerfile                    # Lightweight Node 20 Alpine container image
 ├── docker-compose.yml            # One-command startup (no secret keys required)
 ├── .dockerignore
+├── .env.example                  # Root environment variable template (no keys required)
 └── README.md
 ```
 
@@ -141,7 +142,7 @@ npm test      # Runs automated validation & API tests (9 tests)
 ```
 *(On Windows PowerShell, use `npm.cmd` if `npm.ps1` is blocked by execution policy.)*
 
-*(Optional)* To run your own local Gemini key instead of demo fallback, copy `backend/.env.example` to `backend/.env`:
+*(Optional)* To run your own local Gemini key instead of demo fallback, copy `.env.example` (or `backend/.env.example`) to `backend/.env`:
 ```env
 PORT=3000
 GEMINI_API_KEY=your_actual_gemini_api_key

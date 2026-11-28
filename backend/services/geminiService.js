@@ -441,16 +441,20 @@ function buildLocalPossibleSymptoms(patientText) {
 function buildDemoFallbackSummary(patientText, language) {
   // Never echo unreadable text back to a doctor as if it were a symptom.
   if ((patientText.match(/\p{L}/gu) || []).length < 4) {
+    const emptySections = {
+      mainHealthConcern: NOT_MENTIONED,
+      symptoms: [NOT_MENTIONED],
+      duration: NOT_MENTIONED,
+      severity: NOT_MENTIONED,
+      relevantMedicalHistory: NOT_MENTIONED,
+      currentMedications: NOT_MENTIONED,
+      additionalObservations: NOT_MENTIONED,
+      questionsToAskDoctor: ['Could you please describe your health concern again?']
+    };
     return enforceSummarySchema(
       {
-        mainHealthConcern: NOT_MENTIONED,
-        symptoms: [NOT_MENTIONED],
-        duration: NOT_MENTIONED,
-        severity: NOT_MENTIONED,
-        relevantMedicalHistory: NOT_MENTIONED,
-        currentMedications: NOT_MENTIONED,
-        additionalObservations: NOT_MENTIONED,
-        questionsToAskDoctor: ['Could you please describe your health concern again?'],
+        ...emptySections,
+        englishSummary: { ...emptySections, questionsToAskDoctor: [...emptySections.questionsToAskDoctor] },
         possibleSymptoms: []
       },
       patientText,
@@ -556,6 +560,21 @@ function buildDemoFallbackSummary(patientText, language) {
     possibleSymptoms: buildLocalPossibleSymptoms(patientText),
     emergencyWarningDetected: false
   };
+
+  // Without AI, Latin-script input still gives the doctor a usable English
+  // summary; native-script input waits for AI translation instead.
+  if (!hasNonLatinInput) {
+    rawSummary.englishSummary = {
+      mainHealthConcern: rawSummary.mainHealthConcern,
+      symptoms: [...rawSummary.symptoms],
+      duration: rawSummary.duration,
+      severity: rawSummary.severity,
+      relevantMedicalHistory: rawSummary.relevantMedicalHistory,
+      currentMedications: rawSummary.currentMedications,
+      additionalObservations: rawSummary.additionalObservations,
+      questionsToAskDoctor: [...rawSummary.questionsToAskDoctor]
+    };
+  }
 
   return enforceSummarySchema(rawSummary, patientText, language, 'demo-fallback', {
     demoReason: 'The AI model could not be reached, so a basic local extractor was used.'

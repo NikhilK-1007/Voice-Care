@@ -5,7 +5,9 @@
 .freebuff
 node_modules
 **/node_modules
+.env
 backend/.env
+VoiceCare-Idea-Deck.pdf
 dist
 frontend/android
 frontend/node_modules

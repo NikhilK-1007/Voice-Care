@@ -803,10 +803,12 @@
 
       state.currentEntry = entry;
       window.VOICECARE_STORAGE.saveHistoryEntry(entry);
+      const saveError = window.VOICECARE_STORAGE.consumeLastWriteError?.();
       persistEntryToCloud(entry);
 
       renderSummaryScreen();
       navigate('summary');
+      if (saveError) showToast(saveError);
     } catch (err) {
       clearTimeout(t1);
       clearTimeout(t2);
@@ -1095,10 +1097,18 @@
   }
 
   /** Doctor view: one card per visit, with review state and visit notes. */
+  function sortVisitsNewestFirst(list) {
+    return [...(Array.isArray(list) ? list : [])].sort((a, b) => {
+      const tb = Date.parse(b?.createdAt || b?.updatedAt || 0) || 0;
+      const ta = Date.parse(a?.createdAt || a?.updatedAt || 0) || 0;
+      return tb - ta;
+    });
+  }
+
   function renderDoctorView() {
     const container = $('doctor-list');
     if (!container) return;
-    const list = window.VOICECARE_STORAGE.getHistory();
+    const list = sortVisitsNewestFirst(window.VOICECARE_STORAGE.getHistory());
 
     if (!list.length) {
       container.innerHTML = `<div class="empty-state">No visits yet. Describe a health concern and the summary will appear here for your doctor.</div>`;
@@ -1253,7 +1263,8 @@
       window.VOICECARE_STORAGE.savePhotos(entryId, [...existing, ...added]);
       updateEntry(entryId, { photosCount: window.VOICECARE_STORAGE.countPhotos(entryId) });
       renderPhotos();
-      showToast(`${added.length} photo${added.length === 1 ? '' : 's'} attached.`);
+      const saveError = window.VOICECARE_STORAGE.consumeLastWriteError?.();
+      showToast(saveError || `${added.length} photo${added.length === 1 ? '' : 's'} attached.`);
     }
   }
 
@@ -1261,7 +1272,7 @@
   function renderTimeline() {
     const container = $('timeline-list');
     if (!container) return;
-    const list = window.VOICECARE_STORAGE.getHistory();
+    const list = sortVisitsNewestFirst(window.VOICECARE_STORAGE.getHistory());
 
     if (!list.length) {
       container.innerHTML = `<div class="empty-state">No visits yet. Describe your first health concern to start your timeline.</div>`;
@@ -1271,7 +1282,7 @@
     const groups = [];
     const byMonth = new Map();
     for (const entry of list) {
-      const date = new Date(entry.updatedAt || entry.createdAt || Date.now());
+      const date = new Date(entry.createdAt || entry.updatedAt || Date.now());
       const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
       if (!byMonth.has(key)) {
         const group = {
@@ -1834,8 +1845,10 @@
         window.VOICECARE_SUPABASE?.syncProfileToCloud?.(state.user, profile)?.catch?.(() => {});
       }
       const rxCount = window.VOICECARE_STORAGE.getPrescriptions(patient.id).length;
+      const saveError = window.VOICECARE_STORAGE.consumeLastWriteError?.();
       showToast(
-        `${patient.name} saved as the active patient${rxCount ? ` · ${rxCount} prescription file${rxCount === 1 ? '' : 's'}` : ''}.`
+        saveError ||
+          `${patient.name} saved as the active patient${rxCount ? ` · ${rxCount} prescription file${rxCount === 1 ? '' : 's'}` : ''}.`
       );
     });
 
@@ -1980,7 +1993,7 @@
       renderSummaryScreen();
       renderPdfPreview();
       navigate('pdf');
-      showToast('Summary updated!');
+      showToast(window.VOICECARE_STORAGE.consumeLastWriteError?.() || 'Summary updated!');
     });
 
     // 9. PDF Preview & Share
@@ -2093,7 +2106,7 @@
         nextVisitAt: $('note-next-visit').value || null
       });
       renderHomeStats();
-      showToast('Visit notes saved.');
+      showToast(window.VOICECARE_STORAGE.consumeLastWriteError?.() || 'Visit notes saved.');
     });
 
     $('btn-add-photo')?.addEventListener('click', () => $('note-photo-input')?.click());
@@ -2196,6 +2209,12 @@
       maybeAutoSync();
     });
     window.addEventListener('offline', updateOfflineBanner);
+    window.addEventListener('voicecare:storage-error', (event) => {
+      showToast(
+        event?.detail?.message ||
+          'Phone storage is full. Delete old prescriptions, photos or visits so new data can save.'
+      );
+    });
 
     const isFirstInstall = !window.VOICECARE_STORAGE.hasOnboarded() && !state.user;
     const splashStartBtn = $('btn-splash-start');

@@ -16,17 +16,34 @@ window.VOICECARE_CONFIG = {
 
   /**
    * Resolves the backend API base URL automatically:
-   * 1. Same origin if served by the VoiceCare Express backend (e.g. http://localhost:3000)
-   * 2. http://10.0.2.2:3000 inside the Capacitor Android emulator
-   * 3. http://localhost:3000 otherwise
+   * 1. Same origin when served in a browser by the VoiceCare Express/Docker backend
+   * 2. Explicit API_BASE_URL (e.g. Render URL for the packaged Android APK, or custom override)
+   * 3. Emulator / localhost defaults as final fallback
    */
   getApiBaseUrl() {
+    const isNative = Boolean(
+      window.Capacitor &&
+        typeof window.Capacitor.isNativePlatform === 'function' &&
+        window.Capacitor.isNativePlatform()
+    );
     const configured = String(window.VOICECARE_CONFIG.API_BASE_URL || '')
       .trim()
       .replace(/\/+$/, '');
-    if (configured) return configured;
+    const defaultRemote = 'https://voice-care-t4gz.onrender.com';
 
     const { protocol, hostname, port } = window.location;
+    if (
+      !isNative &&
+      (protocol === 'http:' || protocol === 'https:') &&
+      port !== '5500' &&
+      port !== '5173' &&
+      (!configured || configured === defaultRemote)
+    ) {
+      return window.location.origin;
+    }
+
+    if (configured) return configured;
+
     if ((protocol === 'http:' || protocol === 'https:') && hostname !== 'localhost') {
       return window.location.origin;
     }
@@ -35,7 +52,7 @@ window.VOICECARE_CONFIG = {
     }
 
     // Inside Capacitor native Android WebView
-    if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
+    if (isNative) {
       return 'http://10.0.2.2:3000';
     }
 

@@ -29,12 +29,38 @@ function safeRead(key, fallback) {
   }
 }
 
-function safeWrite(key, value) {
+let lastWriteError = '';
+
+function isQuotaError(err) {
+  return Boolean(
+    err &&
+      (err.name === 'QuotaExceededError' ||
+        err.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+        err.code === 22 ||
+        err.code === 1014 ||
+        /quota/i.test(String(err.message || '')))
+  );
+}
+
+function safeSetRaw(key, rawValue) {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    localStorage.setItem(key, rawValue);
+    return true;
   } catch (err) {
     console.warn('[VoiceCare Storage] Write failed:', err);
+    const message = isQuotaError(err)
+      ? 'Phone storage is full. Delete old prescriptions, photos or visits so new data can save.'
+      : 'Could not save data on this device.';
+    lastWriteError = message;
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('voicecare:storage-error', { detail: { message, key, error: err } }));
+    }
+    return false;
   }
+}
+
+function safeWrite(key, value) {
+  return safeSetRaw(key, JSON.stringify(value));
 }
 
 function getActiveUid() {
@@ -50,19 +76,24 @@ function scopedKey(baseKey, uid = getActiveUid()) {
 }
 
 window.VOICECARE_STORAGE = {
+  consumeLastWriteError() {
+    const err = lastWriteError;
+    lastWriteError = '';
+    return err;
+  },
   hasOnboarded() {
     if (localStorage.getItem(KEYS.ONBOARDED) === '1') return true;
     // Existing installs upgrading to this version shouldn't re-see first-install prompt
     const hasExistingData =
       Boolean(safeRead(KEYS.USER, null)) || safeRead(KEYS.HISTORY, []).length > 0;
     if (hasExistingData) {
-      localStorage.setItem(KEYS.ONBOARDED, '1');
+      safeSetRaw(KEYS.ONBOARDED, '1');
       return true;
     }
     return false;
   },
   setOnboarded(value = true) {
-    if (value) localStorage.setItem(KEYS.ONBOARDED, '1');
+    if (value) safeSetRaw(KEYS.ONBOARDED, '1');
     else localStorage.removeItem(KEYS.ONBOARDED);
   },
 
@@ -77,7 +108,7 @@ window.VOICECARE_STORAGE = {
   },
   setUser(user, { rememberDays = 30 } = {}) {
     if (!user) return;
-    localStorage.setItem(KEYS.ONBOARDED, '1');
+    safeSetRaw(KEYS.ONBOARDED, '1');
     const expiresAt = Date.now() + rememberDays * 24 * 60 * 60 * 1000;
     safeWrite(KEYS.USER, { ...user, expiresAt });
   },
@@ -89,7 +120,7 @@ window.VOICECARE_STORAGE = {
     return localStorage.getItem(KEYS.LANGUAGE) || 'en';
   },
   setLanguage(lang) {
-    localStorage.setItem(KEYS.LANGUAGE, lang);
+    safeSetRaw(KEYS.LANGUAGE, lang);
   },
 
   getAccessibility() {
@@ -107,7 +138,7 @@ window.VOICECARE_STORAGE = {
     return localStorage.getItem(scopedKey(KEYS.DRAFT_TEXT)) || '';
   },
   setDraftText(text) {
-    localStorage.setItem(scopedKey(KEYS.DRAFT_TEXT), text);
+    safeSetRaw(scopedKey(KEYS.DRAFT_TEXT), text);
   },
 
   getHistory(uid) {
@@ -211,7 +242,7 @@ window.VOICECARE_STORAGE = {
         updatedAt: legacy.updatedAt || now
       };
       safeWrite(scopedKey(KEYS.PATIENTS), [migrated]);
-      localStorage.setItem(scopedKey(KEYS.ACTIVE_PATIENT), migrated.id);
+      safeSetRaw(scopedKey(KEYS.ACTIVE_PATIENT), migrated.id);
       return [migrated];
     }
     return [];
@@ -235,7 +266,7 @@ window.VOICECARE_STORAGE = {
 
   setActivePatient(id) {
     if (!id) return;
-    localStorage.setItem(scopedKey(KEYS.ACTIVE_PATIENT), id);
+    safeSetRaw(scopedKey(KEYS.ACTIVE_PATIENT), id);
   },
 
   /**
@@ -265,7 +296,7 @@ window.VOICECARE_STORAGE = {
     safeWrite(scopedKey(KEYS.PATIENTS), next);
 
     if (!window.VOICECARE_STORAGE.getActivePatientId()) {
-      localStorage.setItem(scopedKey(KEYS.ACTIVE_PATIENT), clean.id);
+      safeSetRaw(scopedKey(KEYS.ACTIVE_PATIENT), clean.id);
     }
     // Keep the plain profile key in step for older code and cloud metadata.
     const activeId = localStorage.getItem(scopedKey(KEYS.ACTIVE_PATIENT));
@@ -287,7 +318,7 @@ window.VOICECARE_STORAGE = {
 
     if (localStorage.getItem(scopedKey(KEYS.ACTIVE_PATIENT)) === id) {
       if (list[0]) {
-        localStorage.setItem(scopedKey(KEYS.ACTIVE_PATIENT), list[0].id);
+        safeSetRaw(scopedKey(KEYS.ACTIVE_PATIENT), list[0].id);
         safeWrite(scopedKey(KEYS.PROFILE), list[0]);
       } else {
         localStorage.removeItem(scopedKey(KEYS.ACTIVE_PATIENT));

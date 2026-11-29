@@ -2,7 +2,7 @@
   <img src="frontend/www/assets/logo.png" alt="VoiceCare Logo" width="96" height="96" />
   <h1>🩺 VoiceCare</h1>
   <p><strong>AI-Powered Clinical Intake Assistant for Indian Doctors</strong></p>
-  <p><em>"Record the complaint. Get an English summary and symptoms to ask about."</em></p>
+  <p><em>"Record the complaint. Get an English summary and symptoms you want to ask about."</em></p>
 
   ![Platform](https://img.shields.io/badge/Platform-Android%20(Capacitor)%20%7C%20Web-0F766E)
   ![Backend](https://img.shields.io/badge/Backend-Node.js%20%2B%20Express-14B8A6)

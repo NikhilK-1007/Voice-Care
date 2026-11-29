@@ -150,6 +150,9 @@ app.use((err, _req, res, _next) => {
   if (err && err.type === 'entity.parse.failed') {
     return res.status(400).json({ success: false, error: 'Invalid JSON request body.' });
   }
+  if (err && err.type === 'entity.too.large') {
+    return res.status(413).json({ success: false, error: 'Request body is too large.' });
+  }
   console.error('[VoiceCare Server Error]:', err?.message || 'Unknown error');
   return res.status(500).json({ success: false, error: 'Internal server error.' });
 });

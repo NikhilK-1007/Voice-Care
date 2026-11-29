@@ -1,0 +1,59 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: "en-US"
+
+reviews:
+  profile: "assertive"
+  high_level_summary: true
+  collapse_walkthrough: false
+  auto_review:
+    enabled: true
+    drafts: false
+    auto_incremental_review: true
+    base_branches:
+      - "main"
+
+  path_filters:
+    - "backend/**"
+    - "frontend/www/**"
+    - "supabase/**"
+    - "Dockerfile"
+    - "docker-compose.yml"
+    - ".github/**"
+    - "!**/node_modules/**"
+    - "!**/dist/**"
+    - "!frontend/android/app/build/**"
+    - "!frontend/www/vendor/**"
+    - "!**/*.apk"
+    - "!**/*.pdf"
+    - "!**/*.docx"
+    - "!**/*.png"
+    - "!**/*.jpg"
+
+  path_instructions:
+    - path: "backend/**/*.js"
+      instructions: |
+        This is the VoiceCare clinical communication Express backend. Review thoroughly for:
+        1. Healthcare safety guardrails: Never diagnose diseases or prescribe medicines; preserve unmentioned clinical fields as "Not mentioned by patient"; never invent red-flag symptoms not stated by the patient.
+        2. Security & privacy: Keep GEMINI_API_KEY strictly server-side, verify Helmet/CORS/rate-limiting protections, ensure audio/patient responses avoid caching (Cache-Control: no-store), and avoid logging sensitive patient text or audio payloads.
+        3. Reliability: Check input validation, async/await error handling, Gemini model fallback logic, abort/timeout handling, and HTTP status codes.
+    - path: "backend/tests/**/*.js"
+      instructions: |
+        Ensure tests use Node.js built-in test runner (`node:test` and `node:assert/strict`), pass without a live GEMINI_API_KEY via demo fallback or clean mocks, and verify edge cases, validation, and HTTP error responses.
+
+  finishing_touches:
+    docstrings:
+      enabled: true
+    unit_tests:
+      enabled: true
+
+code_generation:
+  unit_tests:
+    path_instructions:
+      - path: "backend/**/*.js"
+        instructions: |
+          Write unit and integration tests using Node.js built-in `node:test` and `node:assert/strict` matching `backend/tests/api.test.js`.
+          Tests must run with zero external test dependencies and pass without requiring a live `GEMINI_API_KEY` (using `ALLOW_DEMO_FALLBACK=true` or local stubs).
+          Cover `/api/health`, `/api/summarize`, `/api/regenerate`, `/api/transcribe`, and `safetyValidator.js` edge cases including invalid inputs, regional scripts, emergency flags, and schema enforcement.
+
+chat:
+  auto_reply: true

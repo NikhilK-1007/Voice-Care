@@ -716,6 +716,8 @@ async function callModel({ model, apiKey, payload }) {
       return { ok: false, status: 502, body: 'Model returned an empty response.' };
     }
 
+    // Gemini accepted the request: whatever failed before is no longer current.
+    lastGeminiFailure = null;
     return { ok: true, text, model };
   } catch (error) {
     if (error.name === 'AbortError') {
@@ -1008,6 +1010,7 @@ async function callTranscribeModel({ model, apiKey, audioBase64, mimeType, withT
       .join('')
       .trim();
 
+    lastGeminiFailure = null;
     return { ok: true, text, model };
   } catch (error) {
     if (error.name === 'AbortError') {

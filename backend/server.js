@@ -34,7 +34,7 @@ app.use(
           'https://jrszguszetsejyxpcncw.supabase.co',
           'wss://jrszguszetsejyxpcncw.supabase.co'
         ],
-        mediaSrc: ["'self'", 'blob:'],
+        mediaSrc: ["'self'", 'blob:', 'https://voice-care-v2-backend.onrender.com'],
         objectSrc: ["'none'"],
         frameAncestors: ["'none'"],
         baseUri: ["'self'"]

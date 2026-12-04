@@ -955,7 +955,9 @@
     );
   }
 
-  function speakText(text, langCode) {
+  let activeTtsAudio = null;
+
+  function speakWithBrowserTts(text, langCode) {
     if (!speechAvailable() || !text) return false;
     try {
       window.speechSynthesis.cancel();
@@ -969,13 +971,50 @@
     }
   }
 
+  function speakText(text, langCode) {
+    const clean = String(text || '').trim();
+    if (!clean) return false;
+
+    const baseUrl = window.VOICECARE_CONFIG?.getApiBaseUrl?.() || '';
+    const lang = String(langCode || 'en').trim().toLowerCase();
+
+    if (activeTtsAudio) {
+      try {
+        activeTtsAudio.pause();
+      } catch {
+        // ignore
+      }
+      activeTtsAudio = null;
+    }
+
+    if (baseUrl && typeof Audio !== 'undefined') {
+      try {
+        const ttsUrl = `${baseUrl}/api/tts?text=${encodeURIComponent(
+          clean.slice(0, 200)
+        )}&lang=${encodeURIComponent(lang)}`;
+        const audio = new Audio(ttsUrl);
+        activeTtsAudio = audio;
+        const playPromise = audio.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(() => {
+            speakWithBrowserTts(clean, lang);
+          });
+        }
+        return true;
+      } catch {
+        // fall through to browser speechSynthesis
+      }
+    }
+
+    return speakWithBrowserTts(clean, lang);
+  }
+
   function speakButton(turnIndex, part, langCode) {
-    if (!speechAvailable()) return '';
     return `<button class="speak-btn" type="button" data-speak-turn="${turnIndex}" data-speak-part="${escapeHtml(
       part
     )}" data-speak-lang="${escapeHtml(langCode)}">
       <svg class="icon icon-sm" aria-hidden="true"><use href="#i-speaker"></use></svg>
-      Tap to hear
+      Read aloud
     </button>`;
   }
 
@@ -1023,14 +1062,27 @@
   /** The patient may answer in their language; the doctor sees it in English. */
   async function translateAnswer(turn) {
     if (!needsEnglishTranslation(turn.answer)) {
+      turn.answerStatus = 'done';
       renderConversation();
       return;
     }
+    turn.answerStatus = 'loading';
+    renderConversation();
     try {
-      const data = await window.VOICECARE_API.translate({ text: turn.answer, target: 'en' });
-      if (data?.translated && data.text) turn.answerEnglish = data.text;
+      let data = await window.VOICECARE_API.translate({ text: turn.answer, target: 'en' });
+      if (!(data?.translated && data.text)) {
+        data = await window.VOICECARE_API.translate({ text: turn.answer, target: 'en' });
+      }
+      if (data?.translated && data.text) {
+        turn.answerEnglish = data.text;
+        turn.answerStatus = 'done';
+      } else {
+        turn.answerEnglish = '';
+        turn.answerStatus = 'unavailable';
+      }
     } catch {
       turn.answerEnglish = '';
+      turn.answerStatus = 'unavailable';
     }
     renderConversation();
   }
@@ -1083,6 +1135,7 @@
 
     last.answer = answer;
     last.answerEnglish = '';
+    last.answerStatus = needsEnglishTranslation(answer) ? 'loading' : 'done';
     $('conversation-answer').value = '';
     setConversationStatus('');
     renderConversation();
@@ -1156,8 +1209,14 @@
                <p>${escapeHtml(turn.answer)}</p>
                ${
                  turn.answerEnglish
-                   ? `<p class="chat-original">In English: ${escapeHtml(turn.answerEnglish)}</p>`
-                   : ''
+                   ? `<p class="chat-original"><strong>In English:</strong> ${escapeHtml(
+                       turn.answerEnglish
+                     )}</p>`
+                   : turn.answerStatus === 'loading'
+                     ? '<p class="chat-original">Translating to English…</p>'
+                     : turn.answerStatus === 'unavailable'
+                       ? '<p class="chat-original">English translation unavailable right now.</p>'
+                       : ''
                }
              </div>
            </div>`
@@ -2625,7 +2684,7 @@
 
     // 5a. Doctor follow-up conversation — the doctor asks, the patient answers,
     // and "End conversation" writes the summary from everything that was said.
-    $('btn-start-conversation').addEventListener('click', () => {
+    $('btn-start-conversation')?.addEventListener('click', () => {
       const isDemo = Boolean(state.isSampleDemo);
       if (!isDemo && !ensurePatientBeforeInput()) return;
       if (window.VOICECARE_VOICE?.isRecording?.()) {

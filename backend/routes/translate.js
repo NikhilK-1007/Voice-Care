@@ -92,4 +92,40 @@ router.post('/translate', async (req, res) => {
   }
 });
 
+/**
+ * GET /api/tts?text=...&lang=...
+ * Streams spoken audio (MP3) for the translated question so Android WebView
+ * can read regional languages aloud even when device speechSynthesis lacks voices.
+ */
+router.get('/tts', async (req, res) => {
+  const rawText = String(req.query.text || '').trim().slice(0, 200);
+  if (!rawText) {
+    return res.status(400).json({ success: false, error: 'Missing text parameter.' });
+  }
+  const lang = sanitizeTarget(req.query.lang);
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+  try {
+    const ttsUrl = `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(
+      rawText
+    )}&tl=${encodeURIComponent(lang)}&client=tw-ob`;
+    const response = await fetch(ttsUrl, {
+      headers: { 'User-Agent': 'Mozilla/5.0' },
+      signal: controller.signal
+    });
+    if (!response.ok) {
+      return res.status(502).json({ success: false, error: 'TTS provider unavailable.' });
+    }
+    const audioBuffer = Buffer.from(await response.arrayBuffer());
+    res.set('Content-Type', 'audio/mpeg');
+    res.set('Cache-Control', 'no-store');
+    return res.send(audioBuffer);
+  } catch {
+    return res.status(502).json({ success: false, error: 'TTS request failed.' });
+  } finally {
+    clearTimeout(timeoutId);
+  }
+});
+
 module.exports = router;

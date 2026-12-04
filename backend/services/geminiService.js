@@ -40,10 +40,10 @@ const RETRYABLE_STATUS = new Set([404, 408, 425, 429, 500, 502, 503, 504]);
 // model to eat the entire budget and push the request into the fallback before a
 // working model was ever tried, so the timeout is lower and the chain starts
 // with the fastest tier.
-const REQUEST_TIMEOUT_MS = 9000;
+const REQUEST_TIMEOUT_MS = 8000;
 const ATTEMPTS_PER_MODEL = 1;
 // Never keep a caller waiting indefinitely while we walk the model chain.
-const TOTAL_BUDGET_MS = 22000;
+const TOTAL_BUDGET_MS = 18000;
 
 const SUMMARY_SECTION_PROPERTIES = {
   mainHealthConcern: {
@@ -1284,8 +1284,8 @@ async function generateHealthSummary({ patientText, language = 'en', extraNotes 
 
 // Speech-to-text is a mechanical task: it never needs 45 s per attempt, and a
 // caller should not wait a minute to be told it failed.
-const TRANSCRIBE_TIMEOUT_MS = 20000;
-const TRANSCRIBE_BUDGET_MS = 25000;
+const TRANSCRIBE_TIMEOUT_MS = 10000;
+const TRANSCRIBE_BUDGET_MS = 18000;
 
 /**
  * Models for transcription, lite tier first. The summary chain is ordered for

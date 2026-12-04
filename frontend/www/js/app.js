@@ -3439,5 +3439,8 @@
     }
   }
 
-  document.addEventListener('DOMContentLoaded', init);
+  document.addEventListener('DOMContentLoaded', () => {
+    init();
+    window.VOICECARE_API?.checkHealth?.().catch(() => {});
+  });
 })();

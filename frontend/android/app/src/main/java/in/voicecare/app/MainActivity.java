@@ -3,6 +3,7 @@ package in.voicecare.app;
 import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebSettings;
 import com.getcapacitor.BridgeActivity;
 import java.util.Locale;
 
@@ -19,6 +20,10 @@ public class MainActivity extends BridgeActivity {
         });
 
         if (getBridge() != null && getBridge().getWebView() != null) {
+            WebSettings settings = getBridge().getWebView().getSettings();
+            settings.setSupportZoom(false);
+            settings.setBuiltInZoomControls(false);
+            settings.setDisplayZoomControls(false);
             getBridge().getWebView().addJavascriptInterface(new NativeTtsBridge(), "VoiceCareNativeTTS");
         }
     }

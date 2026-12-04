@@ -1001,10 +1001,11 @@
    * The doctor writes in English; the patient sees the same question in their
    * own language, with a button that speaks it out loud.
    */
-  async function translateQuestion(turn) {
+  async function translateQuestion(turn, { speak = false } = {}) {
     const lang = state.conversationLanguage || 'en';
     if (lang === 'en') {
       renderConversation();
+      if (speak) speakText(turn.question, 'en');
       return;
     }
     try {
@@ -1014,6 +1015,9 @@
       turn.questionLocal = '';
     }
     renderConversation();
+    if (speak) {
+      speakText(turn.questionLocal || turn.question, turn.questionLocal ? lang : 'en');
+    }
   }
 
   /** The patient may answer in their language; the doctor sees it in English. */
@@ -1058,7 +1062,7 @@
     $('conversation-question').value = '';
     setConversationStatus('');
     renderConversation();
-    translateQuestion(turn);
+    translateQuestion(turn, { speak: true });
     $('conversation-answer')?.focus();
   }
 
@@ -1116,19 +1120,6 @@
          </div>
        </div>`
     );
-
-    // What the patient sees on the same phone: their own language, read aloud.
-    if (lang !== 'en') {
-      bubbles.push(
-        `<div class="chat-row chat-row-patient">
-           <div class="chat-bubble chat-bubble-patient">
-             <span class="chat-who">Patient · ${escapeHtml(langLabel)}</span>
-             <p lang="${escapeHtml(lang)}">${escapeHtml(complaint)}</p>
-             ${speakButton(-1, 'complaint', lang)}
-           </div>
-         </div>`
-      );
-    }
 
     state.conversation.forEach((turn, index) => {
       if (turn.question) {

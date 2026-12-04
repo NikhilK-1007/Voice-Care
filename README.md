@@ -1,0 +1,221 @@
+<div align="center">
+  <img src="frontend/www/assets/logo.png" alt="VoiceCare Logo" width="96" height="96" />
+  <h1>🩺 VoiceCare</h1>
+  <p><strong>AI-Powered Clinical Intake Assistant for Indian Doctors</strong></p>
+  <p><em>"Record the complaint. Get an English summary and symptoms to ask about."</em></p>
+
+  ![Platform](https://img.shields.io/badge/Platform-Android%20(Capacitor)%20%7C%20Web-0F766E)
+  ![Backend](https://img.shields.io/badge/Backend-Node.js%20%2B%20Express-14B8A6)
+  ![AI](https://img.shields.io/badge/AI-Google%20Gemini-0D9488)
+  ![Auth & DB](https://img.shields.io/badge/Auth%20%26%20DB-Supabase%20PostgreSQL-0F766E)
+
+  <br /><br />
+  <a href="https://github.com/NikhilK-1007/Voice-Care/releases">
+    <img src="https://img.shields.io/badge/Download-Android%20APK%20(Releases)-0D5C50?style=for-the-badge&logo=android&logoColor=white" alt="Download Android APK" />
+  </a>
+</div>
+
+---
+
+## ✨ Why VoiceCare?
+
+In busy Indian clinics, a consultation starts with the patient explaining their complaint — often in Kannada, Hindi, or a mix of languages — while the doctor writes notes in English.
+
+**VoiceCare is a doctor's tool.** The clinician records what the patient says in any language, and VoiceCare turns it into a clean **English 8-section summary**, plus a short list of **possible symptoms to ask about**. It never diagnoses, never prescribes, and never mixes its suggestions into the patient's own words.
+
+---
+
+## 🧭 Architecture Overview
+
+```mermaid
+flowchart LR
+    A["📱 Doctor's Android App - Capacitor<br/>HTML · CSS · JS · MediaRecorder"] -->|"HTTPS Audio / Text"| B["⚙️ Express Backend - Render<br/>Safety Validator · Model Chain"]
+    B -->|"REST API - Key on Server"| C["🧠 Google Gemini AI<br/>Transcribe + 8-Section JSON + Suggestions"]
+    A -->|"Email / Google OAuth + RLS"| D["🗄️ Supabase<br/>Auth & PostgreSQL Sync"]
+    A -->|"Offline"| E["📄 jsPDF + Native Share<br/>Doctor-Ready PDF"]
+    A -->|"On device"| F["🗂️ Patient records & prescriptions<br/>localStorage only"]
+```
+
+---
+
+## 🚀 Key Features
+
+| Category | What VoiceCare Delivers |
+| --- | --- |
+| 👩‍⚕️ **Built for doctors** | Intake, summary, patient records and PDFs are all written and laid out for the clinician, not the patient. |
+| 🎙️ **In-App Voice Input** | Built-in `MediaRecorder` (`32 kbps` mono Opus, up to 60s) posts to `/api/transcribe` over HTTPS; preserves the selected **regional language script** (e.g. Kannada, Hindi, Tamil, Telugu) before summarizing to English, and clears raw audio buffers immediately. |
+| 🌐 **Any Language → English Summary** | UI in **English, हिन्दी, ಕನ್ನಡ** + automatic detection of any Indian language or transliteration. Exactly one English summary is shown, stored for display and printed — never a second-language version. |
+| 📋 **8-Section Clinical Summary** | *Main Concern, Symptoms, Duration, Severity, Medical History, Current Medications, Observations, Questions to Ask*. |
+| 🔎 **Possible Symptoms (AI)** | Up to 6 common companion symptoms for the complaint (e.g. fever → chills, body ache, tiredness) shown in a separate amber panel, labelled as AI suggestions to confirm with the patient — also printed as their own PDF block. |
+| 🛡️ **Strict Healthcare Safety** | Never diagnoses or prescribes. Unmentioned fields stay `"Not mentioned by patient"`. Red-flag words the patient actually said surface clickable **108 / 112** helplines. |
+| 🗂️ **Patient Records & Symptoms History** | Add patients one at a time; shows a tappable **`History & symptoms`** summary directly on each patient card. Switch the **active patient**, edit or cleanly delete records (without cloud revival), and attach the active patient to real summaries and PDFs. |
+| 🧪 **Isolated Demo Sample Mode** | Tapping **Sample** loads a demo complaint without tying it to any patient record, saving to History/Doctor view, or triggering cloud sync. |
+| 📎 **Prescription Intake** | Attach prescriptions from **Photos**, **Camera** or **Document** (PDF/image), WhatsApp-style. Images are shrunk to 900 px; up to 6 files per patient, stored on the phone only. |
+| ✏️ **Edit & Confirm Gate** | The doctor reviews and edits every English section and confirms accuracy before sharing. |
+| 📄 **Offline PDF & Sharing** | Client-side `jsPDF` (`v4.2+`) report, Android native Share sheet (`@capacitor/share`), and one-tap clipboard copy. |
+| 🕒 **Doctor View, Count & Review Queue** | Groups visits by patient with a cumulative **patient count**, per-patient **visit count** (`N visits`) listing each visit's problem, and one-tap **Mark reviewed** that keeps the consultation card while auto-removing finished patient data from **Patients**. |
+| 🔐 **Guest Mode + Cloud Auth** | Zero-setup Guest Mode, or Supabase Email/Password + Google OAuth with password recovery and cross-device sync of summaries and the active patient card. Patient records and prescriptions stay device-local. |
+| ♿ **Accessibility & UX** | Warm cream & forest-teal editorial design, 3-way *Text Size*, *High Contrast*, *Calm Display*, and native Android back-button exit from Home. |
+| 📴 **Offline-safe** | Offline banner, draft protection for the recorded complaint, and local records usable without a connection. |
+
+> **Removed by design:** the QR code and read-only doctor web page (`/api/share`, `/s/:token`), the medicine reminder feature, and dual-language summaries.
+
+---
+
+## 📲 Doctor Workflow
+
+1. **Welcome & Mode** — Start in **Guest Mode** or sign in with **Email / Google**.
+2. **Patients (Step 1)** — Tap **New consultation** or **Record**; if no active patient exists yet, VoiceCare guides you straight to **New patient** first (name, age, gender, blood group, allergies, emergency contact, and prescription photos/PDF) and then routes automatically to recording once saved.
+3. **Record / Demo Sample (Step 2)** — Dictate or type the patient's complaint in their regional language (or tap **Sample** for an isolated demo preview that does not modify any patient record).
+4. **Follow-up conversation (optional)** — Tap **Ask follow-up questions** to ask the patient what the complaint left out. Type each question and the patient's answer; VoiceCare suggests the questions still worth asking and skips the ones already answered. **End conversation** writes the summary from the complaint plus every answer.
+5. **AI Summary (Step 3)** — VoiceCare generates one doctor-ready English 8-section summary plus possible symptoms to ask about.
+6. **Edit, Confirm & Share** — Correct any section, confirm, and export via PDF or Share sheet.
+7. **Doctor View Queue** — Track cumulative patient count and consultations in one place; tap **Mark reviewed** when finished to keep the summary on record in Doctor view while auto-removing the patient's record from **Patients**.
+
+---
+
+## 🆕 Recent Updates
+
+- **Guided Intake Order & Button Reliability:** Fixed **New consultation**, **Record**, and **Continue** navigation when an active patient already exists, while still enforcing **Patient Details → Voice Input → Summary** when no active patient is selected.
+- **Regional Script Preservation:** `/api/transcribe` keeps spoken input in the selected regional language script rather than converting non-Hindi regional audio into Hindi, while still producing English summaries downstream.
+- **Doctor View Count & Auto-Cleanup on Review:** Added a live cumulative patient/visits/reviewed banner in **Doctor view**; grouped returning-patient consultations onto one card showing an incrementing **number of visits** badge and each visit's problem (`Visit 1`, `Visit 2`, …). Re-entering a returning patient merges old details/allergies/prescriptions instead of creating a duplicate patient or inflating patient count, while **Mark reviewed** preserves consultations in Doctor view and removes active records from **Patients**.
+- **Isolated Demo Sample Mode:** Clicking **Sample** runs in Demo mode (`patientId: null`) so sample runs never pollute real patient cards, History, Doctor view, or cloud sync.
+- **Patient Cards & Clean Deletes:** Added **`History & symptoms`** summaries onto patient cards and ensured deleted patient records never come back via History clicks or cloud sync.
+- **Unified Branding & APK Naming:** Standardized the heart-and-soundwaves VoiceCare icon across the splash screen, favicon, and Android launcher icons, removed the Gemini model footer text, and configured Gradle to output `VoiceCare.apk`.
+
+---
+
+## 📁 Project Folder Structure
+
+```text
+Voice-Care/
+├── backend/
+│   ├── package.json              # Express, CORS, Helmet, dotenv, rate-limit
+│   ├── .env.example              # Environment variable template (copy to .env)
+│   ├── server.js                 # Express server, middleware & static frontend hosting
+│   ├── routes/
+│   │   ├── summary.js            # POST /api/summarize & /api/regenerate
+│   │   ├── followup.js           # POST /api/follow-up & /api/consultation/questions
+│   │   └── transcribe.js         # POST /api/transcribe (base64 audio -> text)
+│   ├── services/
+│   │   ├── geminiService.js      # Gemini model chain, English pass, suggestions, demo fallback
+│   │   └── safetyValidator.js    # Schema enforcement, script detection, 108/112 checks
+│   └── tests/
+│       └── api.test.js           # Node built-in test suite (9/9 passing)
+├── frontend/
+│   ├── package.json              # Capacitor 6 Android + plugins + jsPDF
+│   ├── capacitor.config.json     # Capacitor config (appId: in.voicecare.app)
+│   ├── scripts/
+│   │   └── copy-vendor.js        # Copies jsPDF to www/vendor/ for offline PDFs
+│   ├── android/                  # Native Capacitor Android project
+│   └── www/
+│       ├── index.html            # Mobile screens: home, intake, patients, history, doctor view…
+│       ├── assets/               # App launcher logo (logo.svg, logo.png) & splash-mark.svg
+│       ├── css/styles.css        # Warm cream, forest-teal & saffron accessible UI system
+│       └── js/
+│           ├── config.js         # Backend API_BASE_URL & Supabase client config
+│           ├── i18n.js           # English, Hindi & Kannada UI translations
+│           ├── voice.js          # In-app MediaRecorder voice capture
+│           ├── api.js            # Fetch wrappers (/api/health, /summarize, /transcribe)
+│           ├── supabase.js       # Email + Google OAuth + PostgreSQL cloud sync
+│           ├── storage.js        # Patients, prescriptions, visit history & settings
+│           ├── pdf.js            # Offline jsPDF generation & Capacitor Share
+│           └── app.js            # Navigation & screen controllers
+├── supabase/schema.sql           # summaries table + RLS policies
+├── docs/SUPABASE-SETUP.md        # Step-by-step database setup
+├── PHASE1.md / PHASE2-3.md       # Build notes and demo script
+├── Dockerfile                    # Lightweight Node 20 Alpine container image
+├── docker-compose.yml            # One-command startup (no secret keys required)
+├── .dockerignore
+├── .env.example                  # Root environment variable template (no keys required)
+└── README.md
+```
+
+---
+
+## 🛠️ Local Setup & Running
+
+### Prerequisites
+- **Option A (Docker):** [Docker Desktop](https://www.docker.com/products/docker-desktop/) — starts in one command with zero secret keys.
+- **Option B (Local Node):** **Node.js v18+** ([nodejs.org](https://nodejs.org/))
+- *(Optional)* **Google Gemini API Key** ([aistudio.google.com/apikey](https://aistudio.google.com/apikey)) — **not required to run**: the app starts without any secret keys using the built-in demo fallback (which still produces English summaries and possible-symptom suggestions).
+
+### 1️⃣ Quick Start with Docker Compose (No Keys Required)
+```bash
+docker compose up --build
+```
+Open **`http://localhost:3000`** once started (or pass an optional key: `GEMINI_API_KEY=your_key docker compose up --build`).
+
+### 2️⃣ Or Start Backend Directly with Node.js (Zero-Config)
+```bash
+cd backend
+npm install
+npm start     # Starts immediately at http://localhost:3000 (no .env required)
+npm test      # Runs automated validation & API tests (9 tests)
+```
+*(On Windows PowerShell, use `npm.cmd` if `npm.ps1` is blocked by execution policy.)*
+
+*(Optional)* To run your own local Gemini key instead of demo fallback, copy `.env.example` (or `backend/.env.example`) to `backend/.env`:
+```env
+PORT=3000
+GEMINI_API_KEY=your_actual_gemini_api_key
+GEMINI_MODEL=gemini-3.8-flash
+ALLOW_DEMO_FALLBACK=true
+ALLOWED_ORIGINS=*
+```
+
+### 3️⃣ Prepare Frontend Assets & Preview in Browser
+```bash
+cd frontend
+npm install
+npm run prepare:vendor
+```
+The backend serves `frontend/www` at **`http://localhost:3000`**. Press `F12` → `Ctrl + Shift + M` to preview in mobile viewport mode.
+
+---
+
+## 🤖 Android APK Download & Build
+
+- **Download Pre-Built APK:** Get `VoiceCare.apk` directly from [GitHub Releases](https://github.com/NikhilK-1007/Voice-Care/releases).
+
+### Build from Source
+
+| Component | Version |
+| --- | --- |
+| **JDK** | Temurin 21 (`$LOCALAPPDATA/VoiceCareTools/jdk21`) |
+| **Gradle / AGP** | Gradle `8.7` · Android Gradle Plugin `8.2.1` |
+| **Android SDK** | `compileSdk` / `targetSdk 34` |
+
+```bash
+cd frontend
+npm run prepare:vendor
+npx cap sync android
+cd android
+export JAVA_HOME="$LOCALAPPDATA/VoiceCareTools/jdk21"
+./gradlew.bat assembleDebug
+```
+The built APK is generated at `frontend/android/app/build/outputs/apk/debug/VoiceCare.apk`.
+
+To install on a USB-connected phone:
+```bash
+adb install -r path/to/VoiceCare.apk
+```
+
+---
+
+## ☁️ Backend Deployment (Render), Security & Cloud Auth (Supabase)
+
+- **Backend Hosting:** Deployed on **Render** (`Root Directory: backend`, Region: `Singapore`, Build: `npm install`, Start: `npm start`, Env Var: `GEMINI_API_KEY`). Render redeploys from `main`. `API_BASE_URL` in `frontend/www/js/config.js` points to the live HTTPS backend.
+- **Database & Auth:** Uses **Supabase** (`public.summaries` table with `text` primary key and Row-Level Security `select`/`insert`/`update`/`delete` policies for `authenticated` users matching `auth.uid() = user_id`), supporting Email/Password sign-in & sign-up, password reset recovery, Google OAuth via `in.voicecare.app://auth-callback`, and live status/manual sync under **Settings → Cloud backup & sync**. Patient identity/records and prescriptions are not uploaded; only the active patient card is kept alongside the account.
+- **Security & Reliability Hardening:** Server-side `GEMINI_API_KEY`, Helmet CSP & security headers, strict CORS allow-list, per-IP rate limiting (`30 req/min` API, `15 req/min` `/api/transcribe`), `Cache-Control: no-store` on patient audio/summary responses, abortable client fetch timeouts with concurrent-request cancellation, non-blocking offline-first startup, and `0` production npm vulnerabilities.
+
+---
+
+## 🩺 Healthcare Safety Commitments
+
+- ❌ **Never** diagnoses diseases or medical conditions.
+- ❌ **Never** prescribes medicines or recommends dosages.
+- ❌ **Never** invents symptoms, timelines, or medical history (`"Not mentioned by patient"` is enforced when absent).
+- ✅ **Possible symptoms** are the single, clearly-labelled exception: they are shown apart from the patient's words, described as AI suggestions to confirm, and never folded into the summary or treated as findings.
+- ✅ **Always** labels summaries as communication aids—not verified medical records.
+- 🚨 **Always** surfaces India emergency numbers (**108 / 112**) when urgent red-flag words appear in what the patient said.

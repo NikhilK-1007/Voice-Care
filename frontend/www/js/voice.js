@@ -1,0 +1,391 @@
+/**
+ * VoiceCare built-in voice input.
+ *
+ * Records with the WebView's MediaRecorder, sends the clip to the VoiceCare
+ * backend, and inserts the transcript the AI returns. This replaces the old
+ * "install a dictation keyboard" instructions: no third-party app is needed,
+ * and any Indian language works because transcription happens on our server.
+ */
+window.VOICECARE_VOICE = (() => {
+  const MAX_RECORD_MS = 60000;
+  const MIN_RECORD_MS = 700;
+  const MIME_CANDIDATES = [
+    'audio/webm;codecs=opus',
+    'audio/webm',
+    'audio/mp4',
+    'audio/ogg;codecs=opus',
+    'audio/ogg'
+  ];
+
+  let recorder = null;
+  let stream = null;
+  let chunks = [];
+  let startedAt = 0;
+  let tickId = null;
+  let guardId = null;
+  let busy = false;
+  let bound = false;
+  // Which text field the transcript goes into. The main description box by
+  // default; the follow-up conversation switches it to the patient's answer.
+  let targetId = 'patient-input-box';
+
+  /**
+   * Each dictatable field brings its own button, timer, title and status line,
+   * so the recorder can be started from whichever screen the doctor is on.
+   */
+  const CONTROLS = {
+    'patient-input-box': {
+      buttonId: 'btn-voice',
+      statusId: 'voice-status',
+      timerId: 'voice-timer',
+      titleId: 'voice-title'
+    },
+    'conversation-answer': {
+      buttonId: 'btn-conversation-mic',
+      statusId: 'conversation-status',
+      timerId: 'conversation-timer',
+      titleId: 'conversation-mic-label',
+      doneText: 'Answer written down. Check it, then tap Add answer.'
+    },
+    'conversation-question': {
+      buttonId: 'btn-conversation-question-mic',
+      statusId: 'conversation-status',
+      timerId: 'conversation-question-timer',
+      titleId: 'conversation-question-mic-label',
+      doneText: 'Question written down. Check it, then add the answer.'
+    }
+  };
+
+  function controlFor(target) {
+    return CONTROLS[target] || CONTROLS['patient-input-box'];
+  }
+
+  function $(id) {
+    return document.getElementById(id);
+  }
+
+  function strings() {
+    const language = window.VOICECARE_STORAGE?.getLanguage?.() || 'en';
+    const active = window.VOICECARE_I18N?.[language] || {};
+    const english = window.VOICECARE_I18N?.en || {};
+    const pick = (key, fallback) => active[key] || english[key] || fallback;
+    return {
+      start: pick('voiceStart', 'Tap to speak'),
+      stop: pick('voiceStop', 'Tap to stop'),
+      listening: pick('voiceListening', 'Listening…'),
+      writing: pick('voiceWriting', 'Writing down what you said…'),
+      done: pick('voiceDone', 'Added to your description. Check the words, then create the summary.'),
+      empty: pick('voiceEmpty', 'We could not hear any words. Please try again.'),
+      tooShort: pick('voiceTooShort', 'That was too short. Please speak for a few seconds.'),
+      denied: pick(
+        'voiceDenied',
+        'Microphone permission is off. Allow the microphone for VoiceCare in your phone settings.'
+      ),
+      unsupported: pick('voiceUnsupported', 'This device cannot record audio here. Please type instead.'),
+      failed: pick('voiceUploadFailed', 'Could not write down the recording. Please try again.')
+    };
+  }
+
+  function setStatus(text, isError = false) {
+    const status = $(controlFor(targetId).statusId);
+    if (!status) return;
+    status.textContent = text || '';
+    status.classList.toggle('is-error', Boolean(isError));
+  }
+
+  /**
+   * Points the recorder at a different text field (the patient's answer in the
+   * follow-up conversation).
+   * @param {string} [inputId]
+   */
+  function setTarget(inputId) {
+    targetId = inputId || 'patient-input-box';
+  }
+
+  function setBusy(value) {
+    busy = value;
+    const button = $(controlFor(targetId).buttonId);
+    if (button) button.disabled = value;
+  }
+
+  function setRecording(value) {
+    const control = controlFor(targetId);
+    const button = $(control.buttonId);
+    const timer = $(control.timerId);
+    if (!button) return;
+    button.classList.toggle('is-recording', value);
+    button.setAttribute('aria-pressed', value ? 'true' : 'false');
+    const title = $(control.titleId);
+    if (title) title.textContent = value ? strings().listening : strings().start;
+    if (timer) timer.hidden = !value;
+  }
+
+  function updateTimer() {
+    const timer = $(controlFor(targetId).timerId);
+    if (!timer) return;
+    const totalSeconds = Math.floor((Date.now() - startedAt) / 1000);
+    const mins = String(Math.floor(totalSeconds / 60)).padStart(2, '0');
+    const secs = String(totalSeconds % 60).padStart(2, '0');
+    timer.textContent = `${mins}:${secs}`;
+  }
+
+  function releaseStream() {
+    if (stream) {
+      stream.getTracks().forEach((track) => track.stop());
+      stream = null;
+    }
+    if (tickId) {
+      clearInterval(tickId);
+      tickId = null;
+    }
+    if (guardId) {
+      clearTimeout(guardId);
+      guardId = null;
+    }
+  }
+
+  function pickMimeType() {
+    if (typeof MediaRecorder === 'undefined') return '';
+    return MIME_CANDIDATES.find((type) => MediaRecorder.isTypeSupported(type)) || '';
+  }
+
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = String(reader.result || '');
+        resolve(result.slice(result.indexOf(',') + 1));
+      };
+      reader.onerror = () => reject(new Error('The recording could not be read.'));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  function appendTranscript(text) {
+    const box = $(targetId);
+    if (!box) return;
+    const existing = box.value.trim();
+    box.value = existing ? `${existing} ${text}` : text;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  async function upload(blob) {
+    setBusy(true);
+    setStatus(strings().writing);
+    let audioBase64 = '';
+    try {
+      const baseUrl = window.VOICECARE_CONFIG?.getApiBaseUrl?.() || '';
+      if (
+        /^http:\/\//i.test(baseUrl) &&
+        !/^http:\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2|192\.168\.)/i.test(baseUrl)
+      ) {
+        throw new Error('Insecure connection blocked. Voice data requires HTTPS.');
+      }
+
+      audioBase64 = await blobToBase64(blob);
+      const language = window.VOICECARE_STORAGE?.getLanguage?.() || 'auto';
+      const data = await window.VOICECARE_API.transcribe({
+        audioBase64,
+        mimeType: blob.type || 'audio/webm',
+        language
+      });
+      const text = String(data?.text || '').trim();
+      if (!text) {
+        setStatus(strings().empty, true);
+        return;
+      }
+      appendTranscript(text);
+      setStatus(controlFor(targetId).doneText || strings().done);
+    } catch (error) {
+      setStatus(error.message || strings().failed, true);
+    } finally {
+      // Immediately clear raw audio data from memory after transcription
+      audioBase64 = '';
+      chunks = [];
+      setBusy(false);
+    }
+  }
+
+  async function start() {
+    if (busy || recorder) return;
+    const copy = strings();
+
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setStatus(copy.unsupported, true);
+      return;
+    }
+
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true }
+      });
+    } catch (error) {
+      const denied = error && (error.name === 'NotAllowedError' || error.name === 'SecurityError');
+      setStatus(denied ? copy.denied : copy.unsupported, true);
+      releaseStream();
+      return;
+    }
+
+    const mimeType = pickMimeType();
+    chunks = [];
+
+    // 32 kbps mono opus is plenty for speech, and a smaller clip uploads a lot
+    // faster on a phone's mobile data than the browser's default bitrate.
+    const optionCandidates = [];
+    if (mimeType) {
+      optionCandidates.push({ audioBitsPerSecond: 32000, mimeType });
+      optionCandidates.push({ mimeType });
+    } else {
+      optionCandidates.push({ audioBitsPerSecond: 32000 });
+    }
+    optionCandidates.push({});
+
+    recorder = null;
+    for (const opts of optionCandidates) {
+      try {
+        recorder = new MediaRecorder(stream, opts);
+        break;
+      } catch {
+        recorder = null;
+      }
+    }
+
+    if (!recorder) {
+      setStatus(copy.unsupported, true);
+      releaseStream();
+      return;
+    }
+
+    recorder.ondataavailable = (event) => {
+      if (event.data && event.data.size > 0) chunks.push(event.data);
+    };
+
+    recorder.onerror = () => {
+      recorder = null;
+      chunks = [];
+      releaseStream();
+      setRecording(false);
+      setStatus(strings().failed, true);
+    };
+
+    recorder.onstop = () => {
+      const durationMs = Date.now() - startedAt;
+      const type = recorder?.mimeType || mimeType || 'audio/webm';
+      recorder = null;
+      releaseStream();
+      setRecording(false);
+
+      const blob = new Blob(chunks, { type });
+      chunks = [];
+
+      if (durationMs < MIN_RECORD_MS || blob.size === 0) {
+        setStatus(strings().tooShort, true);
+        return;
+      }
+
+      upload(blob);
+    };
+
+    try {
+      startedAt = Date.now();
+      recorder.start();
+    } catch {
+      recorder = null;
+      chunks = [];
+      releaseStream();
+      setStatus(copy.unsupported, true);
+      return;
+    }
+    setRecording(true);
+    setStatus('');
+    updateTimer();
+    tickId = setInterval(updateTimer, 500);
+    guardId = setTimeout(stop, MAX_RECORD_MS);
+  }
+
+  function stop() {
+    if (!recorder) return;
+    try {
+      recorder.stop();
+    } catch {
+      /* already stopped */
+    }
+  }
+
+  /** Drops the current recording without transcribing (used when leaving the screen). */
+  function abort() {
+    if (!recorder) return;
+    recorder.ondataavailable = null;
+    recorder.onstop = null;
+    try {
+      recorder.stop();
+    } catch {
+      /* already stopped */
+    }
+    recorder = null;
+    chunks = [];
+    releaseStream();
+    setRecording(false);
+    setStatus('');
+  }
+
+  function toggle() {
+    if (recorder) stop();
+    else start();
+  }
+
+  function refreshLabels() {
+    if (recorder) return;
+    Object.values(CONTROLS).forEach((control) => {
+      const title = $(control.titleId);
+      if (title) title.textContent = strings().start;
+    });
+  }
+
+  /** Starts the same recorder from a screen's own microphone button. */
+  function bindButton(button, target, label) {
+    if (!button || button.dataset.voiceBound === '1') return false;
+    button.dataset.voiceBound = '1';
+    button.setAttribute('aria-label', label);
+    button.addEventListener('click', () => {
+      setTarget(target);
+      toggle();
+    });
+    return true;
+  }
+
+  function bind() {
+    if (bound) return;
+    const main = bindButton($('btn-voice'), 'patient-input-box', 'Tap to speak');
+    const conversation = bindButton(
+      $('btn-conversation-mic'),
+      'conversation-answer',
+      "Tap to speak the patient's answer"
+    );
+    const question = bindButton(
+      $('btn-conversation-question-mic'),
+      'conversation-question',
+      "Tap to speak the doctor's question"
+    );
+    if (!main && !conversation && !question) return;
+    bound = true;
+    refreshLabels();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bind);
+  } else {
+    bind();
+  }
+
+  return {
+    toggle,
+    start,
+    stop,
+    abort,
+    setTarget,
+    refreshLabels,
+    isRecording: () => Boolean(recorder),
+    isBusy: () => busy
+  };
+})();

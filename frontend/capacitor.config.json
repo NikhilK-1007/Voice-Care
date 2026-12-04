@@ -1,0 +1,19 @@
+{
+  "appId": "in.voicecare.app",
+  "appName": "VoiceCare",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_voicecare",
+      "iconColor": "#0D5C50"
+    }
+  }
+}

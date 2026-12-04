@@ -1,0 +1,1242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0D5C50" />
+  <meta name="color-scheme" content="light" />
+  <title>VoiceCare — Health summaries your doctor can read</title>
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
+  <link rel="apple-touch-icon" href="assets/logo.png" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="text-large">
+  <!-- Clean icon sprite -->
+  <svg class="svg-sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></symbol>
+    <symbol id="i-pill" viewBox="0 0 24 24"><rect x="3.5" y="8" width="17" height="8" rx="4" transform="rotate(-35 12 12)"/><path d="m9.7 8.7 4.6 6.6"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.79 1.01 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4.2 2.9 7.6 7 9 4.1-1.4 7-4.8 7-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.3 2.4 3.4 5.4 3.4 8.5s-1.1 6.1-3.4 8.5c-2.3-2.4-3.4-5.4-3.4-8.5S9.7 5.9 12 3.5z"/></symbol>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 19h14"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 16V4m0 0 4 4m-4-4L8 8"/><path d="M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h9"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20h4L20 8l-4-4L4 16z"/><path d="m14 6 4 4"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 13 4.5 4.5L19 7"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 3 20h18z"/><path d="M12 10v4M12 17.5v.5"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c0-3.6 3.1-5.5 7-5.5s7 1.9 7 5.5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8.5 10V7.5a3.5 3.5 0 0 1 7 0V10"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 1.8"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.4 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.8.8c0 1.7-2.3 2.2-2.3 3.7M12 17.2h.01"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="m12 3 1.8 4.8L18.5 9.5l-4.7 1.7L12 16l-1.8-4.8L5.5 9.5l4.7-1.7z"/><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></symbol>
+    <symbol id="i-accessibility" viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="1.5"/><path d="M5 8h14M12 8v6m0 0-3 6m3-6 3 6"/></symbol>
+  </svg>
+
+  <div class="app">
+    <div id="offline-banner" class="offline-banner hidden" role="status" aria-live="polite">
+      <svg class="icon icon-sm" aria-hidden="true"><use href="#i-info"></use></svg>
+      <span>You are offline. Your description is saved as a draft — generate the summary when the internet returns.</span>
+    </div>
+
+    <!-- Hidden topbar preserved for DOM safety -->
+    <header id="topbar" class="appbar hidden" aria-hidden="true">
+      <button id="btn-back" class="icon-button" type="button" aria-label="Go back">
+        <svg class="icon"><use href="#i-arrow-left"></use></svg>
+      </button>
+      <h1 id="topbar-title" class="appbar-title">VoiceCare</h1>
+      <button id="btn-lang-pill" class="appbar-action" type="button" aria-label="Change language">English</button>
+    </header>
+
+    <main id="main-content" class="content no-bottom-nav is-splash">
+      <!-- 1 · SPLASH (PDF Page 7) -->
+      <section id="screen-splash" class="screen active" aria-label="Welcome">
+        <div class="splash">
+          <div class="splash-center">
+            <div class="splash-mark">
+              <img src="assets/logo.png" alt="VoiceCare" class="splash-logo" />
+            </div>
+            <h2 class="splash-title">VoiceCare</h2>
+            <p class="splash-tagline" id="splash-tagline">
+              Speak naturally. Let AI organise. Help your doctor understand.
+            </p>
+          </div>
+          <div class="splash-actions">
+            <button id="btn-splash-start" class="btn btn-gold hidden" type="button">
+              Get started →
+            </button>
+            <p class="splash-note">Private by design. VoiceCare never diagnoses.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2 · AUTH (PDF Page 6 + Guest / Sign Up / Forgot / Reset) -->
+      <section id="screen-auth" class="screen" aria-label="Sign in">
+        <div class="segmented" role="tablist" aria-label="How to start">
+          <button
+            id="tab-guest"
+            class="segment is-active"
+            data-auth-tab="guest"
+            role="tab"
+            aria-selected="true"
+            aria-controls="auth-panel-guest"
+            type="button"
+          >
+            Guest mode
+          </button>
+          <button
+            id="tab-login"
+            class="segment"
+            data-auth-tab="login"
+            role="tab"
+            aria-selected="false"
+            aria-controls="auth-panel-login"
+            type="button"
+          >
+            Sign in
+          </button>
+        </div>
+
+        <!-- Guest mode -->
+        <div id="auth-panel-guest" class="auth-panel" role="tabpanel" aria-labelledby="tab-guest">
+          <section class="auth-card">
+            <div class="auth-card-head">
+              <p class="auth-eyebrow">No account needed</p>
+              <h2 class="auth-title">Guest mode</h2>
+              <p class="page-sub">Nothing to set up. Your summaries stay privately on this phone.</p>
+            </div>
+            <div class="panel">
+              <label class="field-label" for="guest-name-input">
+                Your name <span class="optional">optional</span>
+              </label>
+              <div class="input-wrap">
+                <span class="input-icon-left"><svg class="icon icon-sm"><use href="#i-user"></use></svg></span>
+                <input id="guest-name-input" class="input" type="text" maxlength="80" placeholder="e.g. Lakshmi Devi" autocomplete="name" />
+              </div>
+              <p class="panel-sub" style="margin-top: 8px;">Printed on the summary report you hand to your doctor.</p>
+              <button id="btn-guest-demo" class="btn btn-primary" type="button" style="margin-top: 16px;">
+                Continue as guest
+              </button>
+            </div>
+          </section>
+
+          <p class="footnote">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-lock"></use></svg>
+            Guest summaries are stored only on this device and never uploaded.
+          </p>
+        </div>
+
+        <!-- Sign in (matches PDF Page 6) -->
+        <div id="auth-panel-login" class="auth-panel hidden" role="tabpanel" aria-labelledby="tab-login">
+          <section class="auth-card">
+            <div class="auth-card-head">
+              <p class="auth-eyebrow">Please enter your details</p>
+              <h2 class="auth-title">Welcome back</h2>
+            </div>
+
+            <div id="login-error-box" class="auth-feedback hidden" role="alert"></div>
+
+            <form id="login-form" class="stack" novalidate>
+              <div class="field">
+                <label class="field-label" for="login-email">Email</label>
+                <div class="input-wrap">
+                  <span class="input-icon-left"><svg class="icon icon-sm"><use href="#i-mail"></use></svg></span>
+                  <input id="login-email" class="input" type="email" maxlength="120" placeholder="you@example.com" autocomplete="email" required />
+                </div>
+              </div>
+              <div class="field">
+                <label class="field-label" for="login-password">Password</label>
+                <div class="input-wrap">
+                  <span class="input-icon-left"><svg class="icon icon-sm"><use href="#i-lock"></use></svg></span>
+                  <input id="login-password" class="input has-right-btn" type="password" maxlength="128" placeholder="••••••••" autocomplete="current-password" required />
+                  <button class="input-eye-btn" data-toggle-pw="login-password" type="button" aria-label="Show password">
+                    <svg class="icon icon-sm"><use href="#i-eye"></use></svg>
+                  </button>
+                </div>
+              </div>
+
+              <div class="auth-row">
+                <label class="auth-check">
+                  <input id="login-remember" type="checkbox" checked />
+                  <span>Remember for 30 days</span>
+                </label>
+                <button id="btn-forgot-password" class="auth-link" type="button">Forgot password</button>
+              </div>
+
+              <button class="btn btn-primary" type="submit">Sign in</button>
+            </form>
+
+            <div class="divider" role="separator"><span>or</span></div>
+
+            <button id="btn-google-signin" class="btn btn-google" type="button">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.9h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.8 3-4.4 3-7.4z"/>
+                <path fill="#34A853" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.2H3.1v2.6A10 10 0 0 0 12 22z"/>
+                <path fill="#FBBC05" d="M6.4 13.9a6 6 0 0 1 0-3.8V7.5H3.1a10 10 0 0 0 0 9z"/>
+                <path fill="#EA4335" d="M12 6.1c1.5 0 2.8.5 3.8 1.5l2.8-2.8A10 10 0 0 0 3.1 7.5l3.3 2.6C7.2 7.9 9.4 6.1 12 6.1z"/>
+              </svg>
+              Sign in with Google
+            </button>
+
+            <p class="auth-switch-note">
+              Don't have an account?<br />
+              <button id="link-to-signup" class="auth-link" type="button">Sign up</button>
+            </p>
+          </section>
+        </div>
+
+        <!-- Sign up -->
+        <div id="auth-panel-signup" class="auth-panel hidden" role="tabpanel">
+          <section class="auth-card">
+            <div class="auth-card-head">
+              <p class="auth-eyebrow">Please enter your details</p>
+              <h2 class="auth-title">Create an account</h2>
+            </div>
+
+            <div id="signup-error-box" class="auth-feedback hidden" role="alert"></div>
+
+            <form id="signup-form" class="stack" novalidate>
+              <div class="field">
+                <label class="field-label" for="signup-name">Full name <span class="optional">optional</span></label>
+                <div class="input-wrap">
+                  <span class="input-icon-left"><svg class="icon icon-sm"><use href="#i-user"></use></svg></span>
+                  <input id="signup-name" class="input" type="text" maxlength="80" placeholder="e.g. Lakshmi Devi" autocomplete="name" />
+                </div>
+              </div>
+              <div class="field">
+                <label class="field-label" for="signup-email">Email</label>
+                <div class="input-wrap">
+                  <span class="input-icon-left"><svg class="icon icon-sm"><use href="#i-mail"></use></svg></span>
+                  <input id="signup-email" class="input" type="email" maxlength="120" placeholder="you@example.com" autocomplete="email" required />
+                </div>
+              </div>
+              <div class="field">
+                <label class="field-label" for="signup-password">Password</label>
+                <div class="input-wrap">
+                  <span class="input-icon-left"><svg class="icon icon-sm"><use href="#i-lock"></use></svg></span>
+                  <input id="signup-password" class="input has-right-btn" type="password" maxlength="128" placeholder="At least 6 characters" minlength="6" autocomplete="new-password" required />
+                  <button class="input-eye-btn" data-toggle-pw="signup-password" type="button" aria-label="Show password">
+                    <svg class="icon icon-sm"><use href="#i-eye"></use></svg>
+                  </button>
+                </div>
+              </div>
+              <button class="btn btn-primary" type="submit">Sign up</button>
+            </form>
+
+            <div class="divider" role="separator"><span>or</span></div>
+
+            <button id="btn-google-signup" class="btn btn-google" type="button">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.9h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.8 3-4.4 3-7.4z"/>
+                <path fill="#34A853" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.2H3.1v2.6A10 10 0 0 0 12 22z"/>
+                <path fill="#FBBC05" d="M6.4 13.9a6 6 0 0 1 0-3.8V7.5H3.1a10 10 0 0 0 0 9z"/>
+                <path fill="#EA4335" d="M12 6.1c1.5 0 2.8.5 3.8 1.5l2.8-2.8A10 10 0 0 0 3.1 7.5l3.3 2.6C7.2 7.9 9.4 6.1 12 6.1z"/>
+              </svg>
+              Sign up with Google
+            </button>
+
+            <p class="auth-switch-note">
+              Already have an account? <button id="link-to-login" class="auth-link" type="button">Sign in</button>
+            </p>
+          </section>
+        </div>
+
+        <!-- Forgot password -->
+        <div id="auth-panel-forgot" class="auth-panel hidden" role="tabpanel">
+          <section class="auth-card">
+            <div class="auth-card-head">
+              <p class="auth-eyebrow">Password recovery</p>
+              <h2 class="auth-title">Forgot password</h2>
+              <p class="page-sub">Enter your email address and we will send you a reset link.</p>
+            </div>
+
+            <div id="forgot-error-box" class="auth-feedback hidden" role="alert"></div>
+
+            <form id="forgot-form" class="stack" novalidate>
+              <div class="field">
+                <label class="field-label" for="forgot-email">Email</label>
+                <div class="input-wrap">
+                  <span class="input-icon-left"><svg class="icon icon-sm"><use href="#i-mail"></use></svg></span>
+                  <input id="forgot-email" class="input" type="email" maxlength="120" placeholder="you@example.com" autocomplete="email" required />
+                </div>
+              </div>
+              <button id="btn-send-reset" class="btn btn-primary" type="submit">Send reset link</button>
+            </form>
+
+            <p class="auth-switch-note">
+              Remembered your password? <button id="link-forgot-to-login" class="auth-link" type="button">Back to Sign in</button>
+            </p>
+          </section>
+        </div>
+
+        <!-- Set new password -->
+        <div id="auth-panel-reset" class="auth-panel hidden" role="tabpanel">
+          <section class="auth-card">
+            <div class="auth-card-head">
+              <p class="auth-eyebrow">Password recovery</p>
+              <h2 class="auth-title">Set new password</h2>
+              <p class="page-sub">Enter your new password below (at least 6 characters).</p>
+            </div>
+
+            <div id="reset-error-box" class="auth-feedback hidden" role="alert"></div>
+
+            <form id="reset-form" class="stack" novalidate>
+              <div class="field">
+                <label class="field-label" for="reset-password">New password</label>
+                <div class="input-wrap">
+                  <span class="input-icon-left"><svg class="icon icon-sm"><use href="#i-lock"></use></svg></span>
+                  <input id="reset-password" class="input has-right-btn" type="password" maxlength="128" placeholder="At least 6 characters" minlength="6" autocomplete="new-password" required />
+                  <button class="input-eye-btn" data-toggle-pw="reset-password" type="button" aria-label="Show password">
+                    <svg class="icon icon-sm"><use href="#i-eye"></use></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="field">
+                <label class="field-label" for="reset-password-confirm">Confirm new password</label>
+                <div class="input-wrap">
+                  <span class="input-icon-left"><svg class="icon icon-sm"><use href="#i-lock"></use></svg></span>
+                  <input id="reset-password-confirm" class="input has-right-btn" type="password" maxlength="128" placeholder="Confirm new password" minlength="6" autocomplete="new-password" required />
+                  <button class="input-eye-btn" data-toggle-pw="reset-password-confirm" type="button" aria-label="Show password">
+                    <svg class="icon icon-sm"><use href="#i-eye"></use></svg>
+                  </button>
+                </div>
+              </div>
+              <button id="btn-update-password" class="btn btn-primary" type="submit">Update password</button>
+            </form>
+
+            <p class="auth-switch-note">
+              <button id="link-reset-to-login" class="auth-link" type="button">Back to Sign in</button>
+            </p>
+          </section>
+        </div>
+      </section>
+
+      <!-- 3 · HOME (PDF Page 5) -->
+      <section id="screen-home" class="screen" aria-label="Home">
+        <div class="home-top">
+          <div>
+            <p class="home-time-label" id="home-time-label">Good day</p>
+            <h2 class="home-greeting-title" id="home-greeting">Namaste</h2>
+          </div>
+          <button id="home-avatar-btn" class="avatar-pill" type="button" aria-label="Profile settings">
+            VC
+          </button>
+        </div>
+
+        <div class="hero-card">
+          <p class="hero-kicker">Clinical intake, in seconds</p>
+          <h3 class="hero-title">Record the patient's complaint</h3>
+          <p class="hero-sub" id="home-subtitle">
+            Type or dictate what the patient says in any language. VoiceCare writes an English summary and suggests symptoms to ask about.
+          </p>
+          <button id="btn-home-describe" class="btn btn-gold" type="button">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-mic"></use></svg>
+            New consultation
+          </button>
+        </div>
+
+        <p class="section-label">Quick access</p>
+
+        <div class="quick-grid">
+          <button id="tile-language" class="quick-tile" type="button">
+            <span class="tile-badge-icon tile-icon-mint">
+              <svg class="icon" aria-hidden="true"><use href="#i-globe"></use></svg>
+            </span>
+            <span>
+              <span class="quick-tile-title">Language</span>
+              <span class="quick-tile-meta" id="home-active-lang-label">English · हिन्दी · ಕನ್ನಡ</span>
+            </span>
+          </button>
+
+          <button id="tile-profile" class="quick-tile" type="button">
+            <span class="tile-badge-icon tile-icon-gold">
+              <svg class="icon" aria-hidden="true"><use href="#i-user"></use></svg>
+            </span>
+            <span>
+              <span class="quick-tile-title">Patients</span>
+              <span class="quick-tile-meta" id="home-profile-summary">Add a patient record</span>
+            </span>
+          </button>
+
+          <button id="tile-history" class="quick-tile" type="button">
+            <span class="tile-badge-icon tile-icon-blue">
+              <svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg>
+            </span>
+            <span>
+              <span class="quick-tile-title">Saved Summaries</span>
+              <span class="quick-tile-meta" id="home-history-count">0 saved</span>
+            </span>
+          </button>
+
+          <button id="tile-doctor" class="quick-tile" type="button">
+            <span class="tile-badge-icon tile-icon-mint">
+              <svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>
+            </span>
+            <span>
+              <span class="quick-tile-title">Doctor view</span>
+              <span class="quick-tile-meta" id="home-doctor-count">0 visits · 0 reviewed</span>
+            </span>
+          </button>
+
+          <button id="tile-timeline" class="quick-tile" type="button">
+            <span class="tile-badge-icon tile-icon-blue">
+              <svg class="icon" aria-hidden="true"><use href="#i-history"></use></svg>
+            </span>
+            <span>
+              <span class="quick-tile-title">Visit timeline</span>
+              <span class="quick-tile-meta" id="home-timeline-meta">Your health over time</span>
+            </span>
+          </button>
+
+          <button id="tile-about" class="quick-tile" type="button">
+            <span class="tile-badge-icon tile-icon-rose">
+              <svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>
+            </span>
+            <span>
+              <span class="quick-tile-title">Safety &amp; Accessibility</span>
+              <span class="quick-tile-meta">Text size, 108 / 112</span>
+            </span>
+          </button>
+        </div>
+
+        <div class="disclaimer-banner">
+          <svg class="icon icon-sm" aria-hidden="true"><use href="#i-info"></use></svg>
+          <span>
+            <strong>VoiceCare does not diagnose.</strong> It records the complaint in English and flags possible symptoms for you to confirm.
+          </span>
+        </div>
+
+        <section class="panel panel-tint" style="margin-top: 12px;">
+          <p class="section-label" style="margin-top: 0;">During the consultation</p>
+          <ul class="checklist">
+            <li>Record the complaint in the patient's own words and language.</li>
+            <li>Check the suggested symptoms and confirm which ones apply.</li>
+            <li>Attach the prescription photo or document to the patient record.</li>
+          </ul>
+        </section>
+      </section>
+
+      <!-- 4 · LANGUAGE -->
+      <section id="screen-language" class="screen" aria-label="Language">
+        <div class="page-head">
+          <p class="eyebrow">Preferences</p>
+          <h2 class="page-title">App language</h2>
+          <p class="page-sub">
+            This changes VoiceCare's instructions. You can speak in any language — the AI writes an English summary for your doctor.
+          </p>
+        </div>
+
+        <div class="choice-list" role="radiogroup" aria-label="App language">
+          <button class="choice lang-card" data-lang="en" type="button" role="radio" aria-checked="true">
+            <span class="choice-body">
+              <span class="choice-title">English</span>
+              <span class="choice-sub">Simple English instructions</span>
+            </span>
+            <span class="badge" id="lang-check-en">Selected</span>
+          </button>
+
+          <button class="choice lang-card" data-lang="hi" type="button" role="radio" aria-checked="false">
+            <span class="choice-body">
+              <span class="choice-title">हिन्दी</span>
+              <span class="choice-sub">सरल हिन्दी निर्देश</span>
+            </span>
+            <span class="badge" id="lang-check-hi">Select</span>
+          </button>
+
+          <button class="choice lang-card" data-lang="kn" type="button" role="radio" aria-checked="false">
+            <span class="choice-body">
+              <span class="choice-title">ಕನ್ನಡ</span>
+              <span class="choice-sub">ಸರಳ ಕನ್ನಡ ಸೂಚನೆಗಳು</span>
+            </span>
+            <span class="badge" id="lang-check-kn">Select</span>
+          </button>
+
+          <button class="choice lang-card" data-lang="auto" type="button" role="radio" aria-checked="false">
+            <span class="choice-body">
+              <span class="choice-title">Any other language</span>
+              <span class="choice-sub">Tamil, Telugu, Bengali, Marathi, Malayalam, Urdu…</span>
+            </span>
+            <span class="badge" id="lang-check-auto">Select</span>
+          </button>
+        </div>
+
+        <button id="btn-lang-continue" class="btn btn-primary" type="button">
+          Continue to health description
+        </button>
+      </section>
+
+      <!-- 5 · HEALTH INPUT (PDF Page 1) -->
+      <section id="screen-input" class="screen" aria-label="Describe health concern">
+        <div class="page-head">
+          <h2 class="page-title">What is the patient saying?</h2>
+          <p class="page-sub" id="input-page-sub">
+            Tap the microphone and record the complaint in any language.
+          </p>
+        </div>
+
+        <div id="input-patient-bar" class="input-patient-bar">
+          <div class="input-patient-info">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-user"></use></svg>
+            <span id="input-patient-text">Step 1 · No patient selected</span>
+          </div>
+          <button id="btn-input-change-patient" class="btn btn-quiet btn-sm" type="button">Change</button>
+        </div>
+
+        <section class="voice-hero-card">
+          <button id="btn-voice" class="voice-center-btn" type="button" aria-pressed="false" aria-label="Tap to speak">
+            <span class="voice-core">
+              <svg class="icon" aria-hidden="true"><use href="#i-mic"></use></svg>
+            </span>
+          </button>
+          <div class="voice-bars" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <div class="voice-timer" id="voice-timer" hidden>00:00</div>
+          <div class="voice-title-label" id="voice-title">Tap to speak</div>
+          <p class="voice-status" id="voice-status" role="status" aria-live="polite"></p>
+          <p class="voice-privacy-note" id="voice-sub">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-lock"></use></svg>
+            The recording stays private and is never stored on disk.
+          </p>
+        </section>
+
+        <div class="review-head">
+          <span class="review-title">Review &amp; edit</span>
+          <div class="inline-pills">
+            <button id="btn-clear-input" class="btn btn-quiet btn-sm" type="button">Clear</button>
+            <button id="btn-fill-sample" class="btn btn-soft-gold btn-sm" type="button">Sample</button>
+          </div>
+        </div>
+
+        <textarea
+          id="patient-input-box"
+          class="textarea input-box"
+          lang="en"
+          maxlength="5000"
+          inputmode="text"
+          enterkeyhint="done"
+          autocapitalize="sentences"
+          spellcheck="true"
+          placeholder="Example: Patient has had fever and headache for 3 days…"
+        ></textarea>
+
+        <div class="meta-row">
+          <span id="input-lang-note">Type or edit in English, हिन्दी or ಕನ್ನಡ.</span>
+          <span id="input-char-count">0 characters</span>
+        </div>
+        <span id="input-lang-indicator" class="hidden">English</span>
+
+        <button id="btn-generate-summary" class="btn btn-gold" type="button">
+          <svg class="icon icon-sm" aria-hidden="true"><use href="#i-sparkles"></use></svg>
+          Generate Health Summary
+        </button>
+
+        <button id="btn-start-conversation" class="btn btn-secondary" type="button">
+          <svg class="icon icon-sm" aria-hidden="true"><use href="#i-help"></use></svg>
+          Ask follow-up questions
+        </button>
+
+        <p class="footnote" id="input-disclaimer">
+          For doctor communication only — not a medical diagnosis or prescription.
+        </p>
+      </section>
+
+      <!-- 5b · DOCTOR FOLLOW-UP CONVERSATION -->
+      <section id="screen-conversation" class="screen" aria-label="Doctor follow-up conversation">
+        <div class="page-head">
+          <p class="eyebrow">Ask the patient</p>
+          <h2 class="page-title">Follow-up conversation</h2>
+          <p class="page-sub" id="conversation-sub">
+            Ask what the complaint left out — how long, how bad, medicines — and add each answer.
+            End the conversation when you are done to get the summary.
+          </p>
+        </div>
+
+        <p id="conversation-demo-note" class="panel-sub hidden">
+          Demo sample · This conversation is not attached to any patient record.
+        </p>
+
+        <div id="conversation-thread" class="conversation-thread" aria-live="polite"></div>
+        <p id="conversation-turn-note" class="panel-sub" style="margin: 0 0 12px;"></p>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h3 class="panel-title">Ask a question</h3>
+            <p class="panel-sub">Type or dictate the question you asked out loud, then the patient's answer.</p>
+          </div>
+          <div class="field">
+            <label class="field-label" for="conversation-question">Doctor's question</label>
+            <textarea
+              id="conversation-question"
+              class="textarea"
+              rows="2"
+              maxlength="300"
+              placeholder="e.g. For how many days have you had this fever?"
+            ></textarea>
+            <div class="answer-mic-row">
+              <button
+                id="btn-conversation-question-mic"
+                class="mic-pill"
+                type="button"
+                aria-pressed="false"
+                aria-label="Tap to speak the doctor's question"
+              >
+                <svg class="icon icon-sm" aria-hidden="true"><use href="#i-mic"></use></svg>
+                <span id="conversation-question-mic-label">Tap to speak</span>
+              </button>
+              <span id="conversation-question-timer" class="mic-timer" hidden>00:00</span>
+            </div>
+            <p class="panel-sub" style="margin-top: 6px;">
+              The doctor can tap the mic and speak the question instead of typing it.
+            </p>
+          </div>
+          <div class="field" style="margin-top: 12px;">
+            <label class="field-label" for="conversation-answer">Patient's answer</label>
+            <textarea
+              id="conversation-answer"
+              class="textarea"
+              rows="2"
+              maxlength="1000"
+              placeholder="e.g. Four days now — it started on Sunday."
+            ></textarea>
+            <div class="answer-mic-row">
+              <button
+                id="btn-conversation-mic"
+                class="mic-pill"
+                type="button"
+                aria-pressed="false"
+                aria-label="Tap to speak the patient's answer"
+              >
+                <svg class="icon icon-sm" aria-hidden="true"><use href="#i-mic"></use></svg>
+                <span id="conversation-mic-label">Tap to speak</span>
+              </button>
+              <span id="conversation-timer" class="mic-timer" hidden>00:00</span>
+            </div>
+            <p class="panel-sub" style="margin-top: 6px;">
+              If the patient cannot type, tap the mic and speak the answer.
+            </p>
+          </div>
+          <p id="conversation-status" class="voice-status" role="status" aria-live="polite"></p>
+          <button id="btn-conversation-add" class="btn btn-secondary" type="button" style="margin-top: 10px;">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-plus"></use></svg>
+            Add answer
+          </button>
+        </section>
+
+        <section class="panel panel-tint">
+          <div class="panel-head">
+            <h3 class="panel-title">Suggested questions</h3>
+            <p class="panel-sub">AI suggestions for what is still missing — not the patient's words.</p>
+          </div>
+          <div id="conversation-suggestions"></div>
+        </section>
+
+        <button id="btn-conversation-end" class="btn btn-gold" type="button">
+          <svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"></use></svg>
+          <span id="conversation-end-label">End conversation</span>
+        </button>
+        <p class="footnote">
+          Ending the conversation writes the summary from the complaint and every answer above.
+        </p>
+      </section>
+
+      <!-- 6 · PROCESSING -->
+      <section id="screen-processing" class="screen" aria-label="Preparing summary">
+        <div class="processing">
+          <div class="spinner" aria-hidden="true"></div>
+          <h2 class="processing-title" id="processing-title">Preparing the clinical summary…</h2>
+          <p class="processing-sub" id="processing-subtitle">
+            VoiceCare is structuring the complaint in English without changing its meaning.
+          </p>
+
+          <ol class="progress-list">
+            <li class="step is-active" id="proc-step-1">Reading the complaint safely</li>
+            <li class="step" id="proc-step-2">Organising symptoms, duration and medicines</li>
+            <li class="step" id="proc-step-3">Suggesting symptoms to ask about</li>
+          </ol>
+
+          <button id="btn-cancel-processing" class="btn btn-quiet" type="button">Cancel</button>
+        </div>
+      </section>
+
+      <!-- 7 · SUMMARY (PDF Page 2) -->
+      <section id="screen-summary" class="screen" aria-label="Health summary">
+        <div id="summary-emergency-banner" class="alert alert-danger" style="display: none;">
+          <p class="alert-title">Urgent words in your description</p>
+          <ul id="summary-urgent-flags" class="urgent-flag-list"></ul>
+          <p id="summary-emergency-text" class="urgent-explainer"></p>
+          <p class="urgent-call-line">If this is an emergency, call 108.</p>
+          <div class="emergency-banner-links no-print">
+            <a class="emergency-banner-call" href="tel:108">
+              <svg class="icon icon-sm" aria-hidden="true"><use href="#i-phone"></use></svg>
+              Call 108 Ambulance
+            </a>
+            <a class="emergency-banner-call" href="tel:112">
+              <svg class="icon icon-sm" aria-hidden="true"><use href="#i-phone"></use></svg>
+              Call 112 Emergency
+            </a>
+          </div>
+        </div>
+
+        <div class="summary-header-row">
+          <h2 class="page-title">Consultation summary</h2>
+          <span class="pill-teal" id="summary-lang-badge">English</span>
+        </div>
+
+        <div class="disclaimer-banner">
+          <svg class="icon icon-sm" aria-hidden="true"><use href="#i-alert"></use></svg>
+          <span id="summary-disclaimer-text">
+            <strong>Not a diagnosis.</strong> Generated from the recorded complaint as a communication aid. Not medical advice.
+          </span>
+        </div>
+
+        <p class="page-sub" id="summary-source-badge" style="margin: 0 0 12px; font-size: 0.82rem;">
+          Organised with Gemini AI
+        </p>
+
+        <div class="quickinfo-strip hidden" id="summary-quickinfo-strip"></div>
+
+        <div class="segmented summary-toggle" role="tablist" aria-label="What to show">
+          <button
+            id="tab-summary-ai"
+            class="segment segment-teal is-active"
+            data-summary-view="ai"
+            role="tab"
+            aria-selected="true"
+            type="button"
+          >
+            AI summary
+          </button>
+          <button
+            id="tab-summary-original"
+            class="segment segment-teal"
+            data-summary-view="original"
+            role="tab"
+            aria-selected="false"
+            type="button"
+          >
+            Patient's words
+          </button>
+        </div>
+
+        <div id="summary-ai-pane" class="summary-dual">
+          <div class="summary-lang-block summary-lang-english">
+            <p class="summary-lang-label">Summary for the doctor · English</p>
+            <div id="summary-english-container"></div>
+            <div id="summary-possible-panel" class="possible-panel hidden">
+              <p class="summary-lang-label">Possible symptoms to mention</p>
+              <p class="panel-sub">
+                AI suggestions that often accompany this complaint. Not the patient's words —
+                confirm with the patient which ones apply.
+              </p>
+              <ul id="summary-possible-list" class="record-list"></ul>
+            </div>
+          </div>
+        </div>
+
+        <div id="summary-original-pane" class="hidden">
+          <section class="panel">
+            <p class="section-label" style="margin-top: 0;">What the patient said, word for word</p>
+            <p id="summary-original-text" class="original-text"></p>
+          </section>
+          <section id="summary-answers-panel" class="panel panel-tint hidden">
+            <p class="section-label" style="margin-top: 0;">Follow-up questions &amp; the patient's answers</p>
+            <ul id="summary-answers-list" class="record-list"></ul>
+          </section>
+          <p class="footnote">Nothing here is edited. The exact words are kept beside the AI summary for reference.</p>
+        </div>
+
+        <div class="stack" style="margin-top: 16px;">
+          <button id="btn-go-pdf" class="btn btn-primary" type="button">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-file"></use></svg>
+            Share PDF
+          </button>
+          <div class="btn-row">
+            <button id="btn-edit-summary" class="btn btn-secondary" type="button">
+              <svg class="icon icon-sm" aria-hidden="true"><use href="#i-pencil"></use></svg>
+              Edit
+            </button>
+            <button id="btn-regenerate-summary" class="btn btn-secondary" type="button">
+              <svg class="icon icon-sm" aria-hidden="true"><use href="#i-refresh"></use></svg>
+              Regenerate
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8 · EDIT -->
+      <section id="screen-edit" class="screen" aria-label="Edit summary">
+        <div class="page-head">
+          <p class="eyebrow">Review</p>
+          <h2 class="page-title">Check every detail</h2>
+          <p class="page-sub">Correct anything before sharing with your doctor.</p>
+        </div>
+
+        <form id="edit-summary-form" class="stack">
+          <div class="panel stack">
+            <div class="field">
+              <label class="field-label" for="edit-main-concern">Main health concern</label>
+              <textarea id="edit-main-concern" class="textarea" rows="2"></textarea>
+            </div>
+            <div class="field">
+              <label class="field-label" for="edit-symptoms">Symptoms — one per line</label>
+              <textarea id="edit-symptoms" class="textarea" rows="4"></textarea>
+            </div>
+            <div class="field-grid">
+              <div class="field">
+                <label class="field-label" for="edit-duration">Duration</label>
+                <input id="edit-duration" class="input" type="text" />
+              </div>
+              <div class="field">
+                <label class="field-label" for="edit-severity">Severity</label>
+                <input id="edit-severity" class="input" type="text" />
+              </div>
+            </div>
+            <div class="field">
+              <label class="field-label" for="edit-history">Relevant medical history</label>
+              <textarea id="edit-history" class="textarea" rows="2"></textarea>
+            </div>
+            <div class="field">
+              <label class="field-label" for="edit-meds">Current medications</label>
+              <textarea id="edit-meds" class="textarea" rows="2"></textarea>
+            </div>
+            <div class="field">
+              <label class="field-label" for="edit-observations">Additional observations</label>
+              <textarea id="edit-observations" class="textarea" rows="2"></textarea>
+            </div>
+            <div class="field">
+              <label class="field-label" for="edit-questions">Questions to ask the doctor — one per line</label>
+              <textarea id="edit-questions" class="textarea" rows="4"></textarea>
+            </div>
+          </div>
+
+          <section class="panel panel-tint">
+            <div class="panel-head">
+              <h3 class="panel-title">Missing something?</h3>
+              <p class="panel-sub">Add extra details and let the AI reorganise the whole summary.</p>
+            </div>
+            <label class="field-label" for="edit-extra-notes">Extra notes</label>
+            <textarea id="edit-extra-notes" class="textarea" rows="2" placeholder="Optional"></textarea>
+            <button id="btn-edit-regenerate" class="btn btn-secondary btn-sm" type="button" style="margin-top: 10px;">
+              Reorganise with AI
+            </button>
+          </section>
+
+          <label class="confirm">
+            <input id="edit-confirm-checkbox" type="checkbox" />
+            <span>
+              I have checked these details and confirm they describe what I want to tell my doctor.
+            </span>
+          </label>
+
+          <button class="btn btn-primary" type="submit">Save &amp; preview report</button>
+        </form>
+      </section>
+
+      <!-- 9 · REPORT -->
+      <section id="screen-pdf" class="screen" aria-label="Report preview">
+        <div class="page-head no-print">
+          <p class="eyebrow">Ready for the record</p>
+          <h2 class="page-title">PDF report &amp; share</h2>
+        </div>
+
+        <div id="pdf-unconfirmed-banner" class="alert alert-warning no-print" style="display: none;">
+          <p class="alert-title">Not confirmed yet</p>
+          <p>Confirming only marks this summary as checked — it does not create a new one. Sharing stays locked until you confirm.</p>
+          <button id="btn-quick-confirm" class="btn btn-secondary btn-sm" type="button" style="margin-top: 10px;">
+            Confirm summary
+          </button>
+        </div>
+
+        <article id="pdf-preview-sheet" class="sheet">
+          <header class="sheet-head">
+            <p class="sheet-brand">VoiceCare</p>
+            <h2 class="sheet-title">Doctor consultation summary</h2>
+            <p class="sheet-meta" id="pdf-meta-line"></p>
+          </header>
+          <div id="pdf-preview-body"></div>
+                      <footer class="sheet-foot">
+            Prepared with VoiceCare AI from the recorded complaint as a communication aid. Not a
+            medical diagnosis, prescription or verified medical record.
+          </footer>
+        </article>
+
+        <div class="stack no-print">
+          <button id="btn-download-pdf" class="btn btn-primary" type="button">
+            <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+            Download PDF
+          </button>
+          <div class="btn-row">
+            <button id="btn-share-doctor" class="btn btn-secondary" type="button">
+              <svg class="icon" aria-hidden="true"><use href="#i-share"></use></svg>
+              Share
+            </button>
+            <button id="btn-copy-summary" class="btn btn-quiet" type="button">
+              <svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>
+              Copy text
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 10 · PATIENTS -->
+      <section id="screen-profile" class="screen" aria-label="Patients">
+        <div class="page-head">
+          <p class="eyebrow">Patient records</p>
+          <h2 class="page-title">Patients</h2>
+          <p class="page-sub">
+            Add each patient once, with their details and prescription. The active patient is attached to every summary and PDF.
+          </p>
+        </div>
+
+        <div id="patient-list" class="stack"></div>
+
+        <p id="patient-empty" class="empty-state">
+          No patients yet. Tap Add patient to create the first record.
+        </p>
+
+        <button id="btn-add-patient" class="btn btn-primary" type="button">
+          <svg class="icon icon-sm" aria-hidden="true"><use href="#i-plus"></use></svg>
+          Add patient
+        </button>
+
+        <div id="profile-form-wrap" class="hidden" style="margin-top: 16px;">
+          <form id="profile-form" class="stack" novalidate>
+            <section class="panel stack">
+              <div class="panel-head">
+                <h3 class="panel-title" id="patient-form-title">New patient</h3>
+                <p class="panel-sub">These details appear at the top of every summary and PDF for this patient.</p>
+              </div>
+              <div class="field">
+                <label class="field-label" for="profile-name">Full name</label>
+                <input id="profile-name" class="input" type="text" maxlength="80" placeholder="e.g. Lakshmi Devi" autocomplete="off" />
+              </div>
+              <div class="field-grid">
+                <div class="field">
+                  <label class="field-label" for="profile-age">Age</label>
+                  <input id="profile-age" class="input" type="number" min="0" max="120" inputmode="numeric" placeholder="e.g. 54" />
+                </div>
+                <div class="field">
+                  <label class="field-label" for="profile-gender">Gender</label>
+                  <select id="profile-gender" class="select">
+                    <option value="">Not stated</option>
+                    <option value="Female">Female</option>
+                    <option value="Male">Male</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <label class="field-label" for="profile-blood">Blood group</label>
+                <select id="profile-blood" class="select">
+                  <option value="">Not known</option>
+                  <option value="A+">A+</option>
+                  <option value="A-">A-</option>
+                  <option value="B+">B+</option>
+                  <option value="B-">B-</option>
+                  <option value="AB+">AB+</option>
+                  <option value="AB-">AB-</option>
+                  <option value="O+">O+</option>
+                  <option value="O-">O-</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="field-label" for="profile-allergies">Allergies <span class="optional">optional</span></label>
+                <textarea id="profile-allergies" class="textarea" rows="2" maxlength="200" placeholder="e.g. Penicillin, peanuts. Write None if none known."></textarea>
+                <p class="panel-sub">Recorded exactly as entered. VoiceCare never adds an allergy.</p>
+              </div>
+              <div class="field">
+                <label class="field-label" for="profile-emergency">Emergency contact <span class="optional">optional</span></label>
+                <input id="profile-emergency" class="input" type="tel" maxlength="20" inputmode="tel" placeholder="Family member's phone number" />
+              </div>
+            </section>
+
+            <section class="panel stack">
+              <div class="panel-head">
+                <h3 class="panel-title">Prescription</h3>
+                <p class="panel-sub">Attach the prescription from photos, the camera or a document. Up to 6 files, stored on this phone.</p>
+              </div>
+              <div class="btn-row">
+                <button id="btn-rx-photos" class="btn btn-secondary btn-sm" type="button">Photos</button>
+                <button id="btn-rx-camera" class="btn btn-secondary btn-sm" type="button">Camera</button>
+                <button id="btn-rx-document" class="btn btn-secondary btn-sm" type="button">Document</button>
+              </div>
+              <input id="rx-photos-input" class="hidden" type="file" accept="image/*" multiple />
+              <input id="rx-camera-input" class="hidden" type="file" accept="image/*" capture="environment" />
+              <input id="rx-document-input" class="hidden" type="file" accept="application/pdf,image/*" />
+              <div id="rx-list" class="rx-list"></div>
+            </section>
+
+            <div class="btn-row">
+              <button class="btn btn-primary" type="submit">Save information</button>
+              <button id="btn-cancel-patient" class="btn btn-quiet" type="button">Cancel</button>
+            </div>
+          </form>
+        </div>
+
+        <p class="footnote">
+          Stored only on this phone. Prescriptions are never uploaded to the cloud.
+        </p>
+      </section>
+
+      <section id="screen-history" class="screen" aria-label="Saved summaries">
+        <div class="page-head">
+                      <h2 class="page-title">History</h2>
+          <p class="page-sub">Reopen, edit or share a previous consultation.</p>
+        </div>
+
+        <div class="search">
+          <svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg>
+          <input id="history-search" class="search-input" type="search" placeholder="Search by symptom"
+                 aria-label="Search saved summaries" />
+        </div>
+
+        <div id="history-list"></div>
+      </section>
+
+      <!-- 13 · DOCTOR VIEW -->
+      <section id="screen-doctor" class="screen" aria-label="Doctor view">
+        <div class="page-head">
+          <p class="eyebrow">Consultation list</p>
+          <h2 class="page-title">Doctor view</h2>
+          <p class="page-sub">
+            Every consultation in one place, newest first. Mark a visit as reviewed when finished to auto-remove that patient's record from Patients while keeping the summary here.
+          </p>
+        </div>
+
+        <div id="doctor-patient-count" class="doctor-stats-bar" aria-live="polite">
+          <span class="doctor-stats-pill">0 patients</span>
+          <span class="doctor-stats-meta">0 visits · 0 reviewed</span>
+        </div>
+
+        <div class="btn-row" style="margin-bottom: 14px;">
+          <button id="btn-doctor-timeline" class="btn btn-secondary btn-sm" type="button">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-history"></use></svg>
+            Timeline
+          </button>
+          <button id="btn-doctor-new" class="btn btn-secondary btn-sm" type="button">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-plus"></use></svg>
+            New summary
+          </button>
+        </div>
+
+        <div id="doctor-list"></div>
+      </section>
+
+      <!-- 14 · VISIT NOTES -->
+      <section id="screen-notes" class="screen" aria-label="Visit notes">
+        <div class="page-head">
+          <p class="eyebrow">After the visit</p>
+          <h2 class="page-title">Visit notes</h2>
+          <p class="page-sub" id="notes-subtitle">Write down what your doctor said, in your own words.</p>
+        </div>
+
+        <form id="notes-form" class="stack" novalidate>
+          <section class="panel stack">
+            <div class="field">
+              <label class="field-label" for="note-doctor-said">What the doctor said</label>
+              <textarea id="note-doctor-said" class="textarea" rows="3" maxlength="600"
+                        placeholder="e.g. Viral fever. Rest for 3 days and drink plenty of water."></textarea>
+            </div>
+            <div class="field">
+              <label class="field-label" for="note-medicines">Medicines prescribed</label>
+              <textarea id="note-medicines" class="textarea" rows="2" maxlength="400"
+                        placeholder="e.g. Paracetamol 500 mg twice a day for 3 days"></textarea>
+            </div>
+            <div class="field">
+              <label class="field-label" for="note-next-visit">Next visit <span class="optional">optional</span></label>
+              <input id="note-next-visit" class="input" type="date" />
+            </div>
+          </section>
+
+          <section class="panel stack">
+            <p class="section-label" style="margin-top: 0;">Report &amp; prescription photos</p>
+            <input id="note-photo-input" class="hidden" type="file" accept="image/*" capture="environment" multiple />
+            <button id="btn-add-photo" class="btn btn-secondary" type="button">
+              <svg class="icon icon-sm" aria-hidden="true"><use href="#i-plus"></use></svg>
+              Add photo
+            </button>
+            <div id="note-photos" class="photo-grid"></div>
+            <p class="panel-sub">Up to 4 photos, shrunk and stored on this phone only. They appear in Doctor view.</p>
+          </section>
+
+          <button class="btn btn-primary" type="submit">Save visit notes</button>
+        </form>
+      </section>
+
+      <!-- 15 · TIMELINE -->
+      <section id="screen-timeline" class="screen" aria-label="Visit timeline">
+        <div class="page-head">
+          <p class="eyebrow">Your health over time</p>
+          <h2 class="page-title">Timeline</h2>
+          <p class="page-sub">Each dot is one visit. Tap a visit to reopen its summary.</p>
+        </div>
+        <div id="timeline-list"></div>
+      </section>
+
+      <!-- 12 · SETTINGS (PDF Page 4) -->
+      <section id="screen-about" class="screen" aria-label="Safety and accessibility">
+        <div class="page-head">
+          <h2 class="page-title">Settings</h2>
+        </div>
+
+        <section class="emergency-card">
+          <div class="emergency-head">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-phone"></use></svg>
+            <span>India emergency helpline</span>
+          </div>
+          <p class="emergency-sub">In an emergency, call immediately.</p>
+          <div class="emergency-phones">
+            <a class="emergency-btn" href="tel:108">
+              <svg class="icon icon-sm" aria-hidden="true"><use href="#i-phone"></use></svg>
+              108
+            </a>
+            <a class="emergency-btn" href="tel:112">
+              <svg class="icon icon-sm" aria-hidden="true"><use href="#i-phone"></use></svg>
+              112
+            </a>
+          </div>
+          <p class="emergency-foot">108 Ambulance · 112 All emergencies</p>
+        </section>
+
+        <section class="panel">
+          <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 14px;">
+            <span class="row-icon"><svg class="icon icon-sm"><use href="#i-accessibility"></use></svg></span>
+            <h3 class="panel-title">Accessibility</h3>
+          </div>
+
+          <label class="field-label">Text Size</label>
+          <div class="segmented segmented-3" role="group" aria-label="Text size" style="margin-bottom: 14px;">
+            <button class="segment segment-teal" data-text-size="standard" type="button">Standard</button>
+            <button class="segment segment-teal is-active" data-text-size="large" type="button">Large</button>
+            <button class="segment segment-teal" data-text-size="xl" type="button">Extra Large</button>
+          </div>
+          <!-- Hidden select kept in sync for seamless compatibility -->
+          <select id="acc-text-size" class="hidden" aria-hidden="true">
+            <option value="standard">Standard</option>
+            <option value="large" selected>Large</option>
+            <option value="xl">Extra large</option>
+          </select>
+
+          <label class="switch-row" style="margin-top: 0; border-top: none; padding-top: 6px;">
+            <span class="switch-body">
+              <span class="row-title">High Contrast</span>
+              <span class="row-meta">Stronger colours and borders</span>
+            </span>
+            <input id="acc-high-contrast" type="checkbox" class="switch" />
+          </label>
+
+          <label class="switch-row">
+            <span class="switch-body">
+              <span class="row-title">Calm Display</span>
+              <span class="row-meta">Reduce screen animations</span>
+            </span>
+            <input id="acc-reduced-motion" type="checkbox" class="switch" />
+          </label>
+        </section>
+
+        <div class="list-card">
+          <button id="settings-sync-row" class="list-row" type="button">
+            <span class="row-icon"><svg class="icon icon-sm"><use href="#i-refresh"></use></svg></span>
+            <span>
+              <span class="row-title" id="settings-sync-title" style="display:block;">Cloud backup &amp; sync</span>
+              <span class="row-meta" id="settings-sync-status">Guest mode (device only)</span>
+            </span>
+            <svg class="icon icon-sm" style="color: var(--ink-3);"><use href="#i-chevron"></use></svg>
+          </button>
+
+          <button id="settings-lang-row" class="list-row" type="button">
+            <span class="row-icon"><svg class="icon icon-sm"><use href="#i-globe"></use></svg></span>
+            <span class="row-title">Language</span>
+            <span style="display: inline-flex; align-items: center; gap: 6px;">
+              <span class="row-meta" id="settings-lang-value">English</span>
+              <svg class="icon icon-sm" style="color: var(--ink-3);"><use href="#i-chevron"></use></svg>
+            </span>
+          </button>
+
+          <button id="settings-privacy-row" class="list-row" type="button">
+            <span class="row-icon"><svg class="icon icon-sm"><use href="#i-shield"></use></svg></span>
+            <span class="row-title">Privacy &amp; data</span>
+            <svg class="icon icon-sm" style="color: var(--ink-3);"><use href="#i-chevron"></use></svg>
+          </button>
+        </div>
+
+        <section id="privacy-details-card" class="panel hidden">
+          <p class="section-label" style="margin-top: 0;">How VoiceCare protects you</p>
+          <p class="body-text">
+            <strong>VoiceCare records inside the app.</strong> Tap the mic, record the patient in any language, and our secure server writes it down over HTTPS without saving audio to disk. Gemini AI organises it into an English summary and separate symptom suggestions.
+          </p>
+          <ul class="checklist">
+            <li>Never diagnoses illness or prescribes medicine.</li>
+            <li>Never invents symptoms or history you did not mention.</li>
+            <li>Keeps the AI key on the server, never in the app.</li>
+          </ul>
+        </section>
+
+        <button id="btn-logout" class="btn btn-danger" type="button">Sign out / switch profile</button>
+      </section>
+    </main>
+
+    <!-- Bottom navigation -->
+    <nav id="bottom-nav" class="tabbar hidden" aria-label="Primary navigation">
+      <button class="tab active" data-screen="home" type="button">
+        <span class="tab-icon-pill"><svg class="icon" aria-hidden="true"><use href="#i-home"></use></svg></span>
+        <span id="nav-label-home">Home</span>
+      </button>
+      <button class="tab" data-screen="input" type="button">
+        <span class="tab-icon-pill"><svg class="icon" aria-hidden="true"><use href="#i-mic"></use></svg></span>
+        <span id="nav-label-input">Speak</span>
+      </button>
+      <button class="tab" data-screen="profile" type="button">
+        <span class="tab-icon-pill"><svg class="icon" aria-hidden="true"><use href="#i-user"></use></svg></span>
+                  <span id="nav-label-profile">Patients</span>
+      </button>
+      <button class="tab" data-screen="history" type="button">
+        <span class="tab-icon-pill"><svg class="icon" aria-hidden="true"><use href="#i-history"></use></svg></span>
+        <span id="nav-label-history">History</span>
+      </button>
+      <button class="tab" data-screen="about" type="button">
+        <span class="tab-icon-pill"><svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg></span>
+        <span id="nav-label-about">Settings</span>
+      </button>
+    </nav>
+
+    <div id="confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+      <div class="modal-card">
+        <h3 id="confirm-modal-title" class="modal-title">Confirm</h3>
+        <p id="confirm-modal-body" class="modal-body"></p>
+        <div class="modal-actions">
+          <button id="confirm-modal-cancel" class="btn btn-quiet btn-sm" type="button">Cancel</button>
+          <button id="confirm-modal-ok" class="btn btn-danger btn-sm" type="button">Delete</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="vendor/jspdf.umd.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/voice.js"></script>
+  <script src="js/pdf.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

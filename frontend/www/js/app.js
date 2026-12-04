@@ -1043,15 +1043,28 @@
   async function translateQuestion(turn, { speak = false } = {}) {
     const lang = state.conversationLanguage || 'en';
     if (lang === 'en') {
+      turn.questionStatus = 'done';
       renderConversation();
       if (speak) speakText(turn.question, 'en');
       return;
     }
+    turn.questionStatus = 'loading';
+    renderConversation();
     try {
-      const data = await window.VOICECARE_API.translate({ text: turn.question, target: lang });
-      if (data?.translated && data.text) turn.questionLocal = data.text;
+      let data = await window.VOICECARE_API.translate({ text: turn.question, target: lang });
+      if (!(data?.translated && data.text)) {
+        data = await window.VOICECARE_API.translate({ text: turn.question, target: lang });
+      }
+      if (data?.translated && data.text) {
+        turn.questionLocal = data.text;
+        turn.questionStatus = 'done';
+      } else {
+        turn.questionLocal = '';
+        turn.questionStatus = 'unavailable';
+      }
     } catch {
       turn.questionLocal = '';
+      turn.questionStatus = 'unavailable';
     }
     renderConversation();
     if (speak) {
@@ -1061,6 +1074,10 @@
 
   /** The patient may answer in their language; the doctor sees it in English. */
   async function translateAnswer(turn) {
+    const detected = detectPatientLanguage(turn.answer);
+    if (detected !== 'en' && (!state.conversationLanguage || state.conversationLanguage === 'en')) {
+      state.conversationLanguage = detected;
+    }
     if (!needsEnglishTranslation(turn.answer)) {
       turn.answerStatus = 'done';
       renderConversation();
@@ -1190,10 +1207,13 @@
                }</span>
                <p lang="${escapeHtml(lang)}">${escapeHtml(turn.questionLocal || turn.question)}</p>
                ${
-                 turn.questionLocal || lang === 'en'
-                   ? speakButton(index, 'question', lang)
-                   : '<p class="chat-original">Translation unavailable — read the English question to the patient.</p>'
+                 turn.questionStatus === 'loading'
+                   ? `<p class="chat-original">Translating to ${escapeHtml(langLabel)}…</p>`
+                   : !turn.questionLocal && lang !== 'en' && turn.questionStatus === 'unavailable'
+                     ? '<p class="chat-original">Translation unavailable — read the English question to the patient.</p>'
+                     : ''
                }
+               ${speakButton(index, 'question', turn.questionLocal ? lang : 'en')}
              </div>
            </div>`
         );

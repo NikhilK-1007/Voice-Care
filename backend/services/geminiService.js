@@ -468,6 +468,8 @@ function buildTranslateInstruction(target) {
   ].join(' ');
 }
 
+let geminiRegionBlockedUntil = 0;
+
 /**
  * Translates free text with the Gemini model chain.
  *
@@ -476,6 +478,8 @@ function buildTranslateInstruction(target) {
  * @returns {Promise<string | null>} null when no model could translate
  */
 async function translateTextWithGemini(text, target = 'en') {
+  if (Date.now() < geminiRegionBlockedUntil) return null;
+
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey || apiKey === 'your_gemini_api_key_here' || apiKey.startsWith('REPLACE_')) {
     return null;
@@ -520,6 +524,11 @@ async function translateTextWithGemini(text, target = 'en') {
 
       if (!response.ok) {
         const body = await response.text().catch(() => '');
+        if (/user location is not supported/i.test(body)) {
+          geminiRegionBlockedUntil = Date.now() + 5 * 60 * 1000;
+          recordGeminiFailure('translate', response.status, body);
+          break;
+        }
         // Some model tiers reject thinkingConfig: retry this model without it.
         if (response.status === 400 && payload.generationConfig.thinkingConfig) {
           delete payload.generationConfig.thinkingConfig;
@@ -586,7 +595,9 @@ async function translateTextWithMyMemory(text, target) {
     if (!response.ok) return null;
 
     const data = await response.json();
+    if (data?.responseStatus && Number(data.responseStatus) !== 200) return null;
     const translated = String(data?.responseData?.translatedText || '').trim();
+    if (/MYMEMORY WARNING/i.test(translated)) return null;
     if (!isUsableTranslation(translated, target)) return null;
     // MyMemory echoes the input when it cannot translate; that is not a result.
     if (translated.toLowerCase() === source.toLowerCase()) return null;
@@ -599,10 +610,51 @@ async function translateTextWithMyMemory(text, target) {
 }
 
 /**
- * Best available translation: Gemini first, keyless fallback second.
+ * Secondary keyless translation fallback (Google Translate public endpoint)
+ * when both Gemini and MyMemory are unavailable or rate-limited on the host.
+ *
+ * @param {string} text
+ * @param {string} target
+ * @returns {Promise<string | null>}
+ */
+async function translateTextWithGoogle(text, target) {
+  if (process.env.ALLOW_REMOTE_TRANSLATION === 'false') return null;
+
+  const source = String(text || '').trim();
+  if (!source) return null;
+
+  const to = target === 'en' ? 'en' : target;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 12000);
+
+  try {
+    const response = await fetch(
+      `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(
+        to
+      )}&dt=t&q=${encodeURIComponent(source.slice(0, 4500))}`,
+      { signal: controller.signal }
+    );
+    if (!response.ok) return null;
+
+    const data = await response.json();
+    const translated = Array.isArray(data?.[0])
+      ? data[0].map((part) => (Array.isArray(part) ? part[0] : '')).join('').trim()
+      : '';
+    if (!isUsableTranslation(translated, target)) return null;
+    if (translated.toLowerCase() === source.toLowerCase()) return null;
+    return translated.slice(0, 5000);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+/**
+ * Best available translation: Gemini first, keyless fallbacks second.
  * @param {string} text
  * @param {string} [target]
- * @returns {Promise<{ text: string, source: 'gemini' | 'mymemory' } | null>}
+ * @returns {Promise<{ text: string, source: 'gemini' | 'mymemory' | 'google' } | null>}
  */
 async function translateText(text, target = 'en') {
   const code = String(target || 'en').trim().toLowerCase();
@@ -613,6 +665,9 @@ async function translateText(text, target = 'en') {
 
   const byMyMemory = await translateTextWithMyMemory(text, safeTarget);
   if (byMyMemory) return { text: byMyMemory, source: 'mymemory' };
+
+  const byGoogle = await translateTextWithGoogle(text, safeTarget);
+  if (byGoogle) return { text: byGoogle, source: 'google' };
 
   return null;
 }

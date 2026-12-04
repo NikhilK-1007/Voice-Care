@@ -14,7 +14,7 @@ window.VOICECARE_I18N = {
     startDescribeTitle: 'Describe Your Health Concern',
     startDescribeDesc: 'Speak in your own language, or type',
     voiceTitle: 'Tap to record',
-    voiceSub: 'Record the patient in any Indian language. We write it down; you can edit every word.',
+    voiceSub: 'Record the patient in any language. We write it down; you can edit every word.',
     voiceStart: 'Tap to speak',
     voiceStop: 'Tap to stop',
     voiceListening: 'Listening… tap to stop',
@@ -33,7 +33,7 @@ window.VOICECARE_I18N = {
     generateBtn: 'Generate Summary',
     clearBtn: 'Clear',
     langContinueBtn: 'Continue to health description',
-    inputLangNote: 'Type or edit in English, हिन्दी or ಕನ್ನಡ.',
+    inputLangNote: 'Multilingual input — speak or type in any language.',
     sampleHeading: 'Try a sample description (for demo testing):',
     sampleText:
       'I have had a dull headache and mild fever for 3 days, mostly in the evening. I also have diabetes and take Metformin 500mg after breakfast. I feel very tired when walking.',
@@ -57,7 +57,7 @@ window.VOICECARE_I18N = {
     startDescribeTitle: 'अपनी स्वास्थ्य समस्या बताएं',
     startDescribeDesc: 'अपनी भाषा में बोलें या लिखें',
     voiceTitle: 'बोलने के लिए टैप करें',
-    voiceSub: 'किसी भी भारतीय भाषा में बोलें। हम उसे लिख देंगे; आप हर शब्द बदल सकते हैं।',
+    voiceSub: 'किसी भी भाषा में बोलें। हम उसे लिख देंगे; आप हर शब्द बदल सकते हैं।',
     voiceStart: 'बोलने के लिए टैप करें',
     voiceStop: 'रोकने के लिए टैप करें',
     voiceListening: 'सुन रहे हैं… रोकने के लिए टैप करें',
@@ -74,7 +74,7 @@ window.VOICECARE_I18N = {
     generateBtn: 'हेल्थ समरी बनाएं',
     clearBtn: 'साफ़ करें',
     langContinueBtn: 'आगे बढ़ें और समस्या बताएं',
-    inputLangNote: 'आप English, हिन्दी या ಕನ್ನಡ में टाइप या सुधार कर सकते हैं।',
+    inputLangNote: 'बहुभाषी इनपुट — आप किसी भी भाषा में बोल या टाइप कर सकते हैं।',
     sampleHeading: 'डेमो टेस्ट के लिए उदाहरण वाक्य चुनें:',
     sampleText:
       'मुझे तीन दिन से हल्का बुखार और सिर में दर्द है, खासकर शाम के समय। मुझे शुगर की बीमारी है और मैं नाश्ते के बाद मेटफॉर्मिन की गोली लेता हूँ। चलने पर जल्दी थकान होती है।',
@@ -98,7 +98,7 @@ window.VOICECARE_I18N = {
     startDescribeTitle: 'ನಿಮ್ಮ ಆರೋಗ್ಯ ಸಮಸ್ಯೆಯನ್ನು ತಿಳಿಸಿ',
     startDescribeDesc: 'ನಿಮ್ಮ ಭಾಷೆಯಲ್ಲಿ ಮಾತನಾಡಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ',
     voiceTitle: 'ಮಾತನಾಡಲು ಟ್ಯಾಪ್ ಮಾಡಿ',
-    voiceSub: 'ಯಾವುದೇ ಭಾರತೀಯ ಭಾಷೆಯಲ್ಲಿ ಮಾತನಾಡಿ. ನಾವು ಬರೆದುಕೊಳ್ಳುತ್ತೇವೆ; ನೀವು ಪ್ರತಿ ಪದ ಬದಲಿಸಬಹುದು.',
+    voiceSub: 'ಯಾವುದೇ ಭಾಷೆಯಲ್ಲಿ ಮಾತನಾಡಿ. ನಾವು ಬರೆದುಕೊಳ್ಳುತ್ತೇವೆ; ನೀವು ಪ್ರತಿ ಪದ ಬದಲಿಸಬಹುದು.',
     voiceStart: 'ಮಾತನಾಡಲು ಟ್ಯಾಪ್ ಮಾಡಿ',
     voiceStop: 'ನಿಲ್ಲಿಸಲು ಟ್ಯಾಪ್ ಮಾಡಿ',
     voiceListening: 'ಕೇಳುತ್ತಿದ್ದೇವೆ… ನಿಲ್ಲಿಸಲು ಟ್ಯಾಪ್ ಮಾಡಿ',
@@ -115,7 +115,7 @@ window.VOICECARE_I18N = {
     generateBtn: 'ಆರೋಗ್ಯ ಸಾರಾಂಶ ರಚಿಸಿ',
     clearBtn: 'ಅಳಿಸಿ',
     langContinueBtn: 'ಮುಂದುವರಿಸಿ ಮತ್ತು ಸಮಸ್ಯೆ ತಿಳಿಸಿ',
-    inputLangNote: 'ನೀವು English, हिन्दी ಅಥವಾ ಕನ್ನಡದಲ್ಲಿ ಟೈಪ್ ಅಥವಾ ತಿದ್ದುಪಡಿ ಮಾಡಬಹುದು.',
+    inputLangNote: 'ಬಹುಭಾಷಾ ಇನ್‌ಪುಟ್ — ನೀವು ಯಾವುದೇ ಭಾಷೆಯಲ್ಲಿ ಮಾತನಾಡಬಹುದು ಅಥವಾ ಟೈಪ್ ಮಾಡಬಹುದು.',
     sampleHeading: 'ಪರೀಕ್ಷೆಗಾಗಿ ಮಾದರಿ ವಿವರಣೆ ಪ್ರಯತ್ನಿಸಿ:',
     sampleText:
       'ನನಗೆ ಕಳೆದ ಮೂರು ದಿನಗಳಿಂದ ಸಂಜೆ ವೇಳೆ ಸಣ್ಣ ಜ್ವರ ಮತ್ತು ತಲೆನೋವು ಬರುತ್ತಿದೆ. ನನಗೆ ಸಕ್ಕರೆ ಕಾಯಿಲೆ ಇದ್ದು ಬೆಳಗಿನ ತಿಂಡಿಯ ನಂತರ ಮಾತ್ರೆ ತೆಗೆದುಕೊಳ್ಳುತ್ತೇನೆ. ನಡೆಯುವಾಗ ತುಂಬಾ ಸುಸ್ತಾಗುತ್ತದೆ.',
@@ -138,12 +138,12 @@ window.VOICECARE_I18N = {
  */
 window.VOICECARE_I18N.auto = {
   ...window.VOICECARE_I18N.en,
-  langName: 'Any language',
-  nativeName: 'Any language',
+  langName: 'Multilingual',
+  nativeName: 'Multilingual',
   startDescribeTitle: 'Describe Your Health Concern',
   voiceTitle: 'Tap to speak in your own language',
   voiceSub:
-    'Tamil, Telugu, Bengali, Marathi, Malayalam, Urdu, Kannada, Hindi, English — any language. The doctor summary is written in English.',
+    'Multilingual mode — speak or type in any language. The doctor summary is written in English.',
   inputPlaceholder:
     'Speak or type in your own language, for example: fever and body pain for 3 days, taking BP tablets...'
 };

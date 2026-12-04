@@ -539,6 +539,11 @@
         </div>
         <span id="input-lang-indicator" class="hidden">English</span>
 
+        <button id="btn-ask-followup" class="btn btn-secondary" type="button">
+          <svg class="icon icon-sm" aria-hidden="true"><use href="#i-help"></use></svg>
+          Ask the patient follow-up questions
+        </button>
+
         <button id="btn-generate-summary" class="btn btn-gold" type="button">
           <svg class="icon icon-sm" aria-hidden="true"><use href="#i-sparkles"></use></svg>
           Generate Health Summary
@@ -546,6 +551,61 @@
 
         <p class="footnote" id="input-disclaimer">
           For doctor communication only — not a medical diagnosis or prescription.
+        </p>
+      </section>
+
+      <!-- 5c · DOCTOR ↔ PATIENT CONVERSATION -->
+      <section id="screen-conversation" class="screen" aria-label="Ask the patient follow-up questions">
+        <div class="page-head">
+          <p class="eyebrow">Consultation</p>
+          <h2 class="page-title">Ask the patient</h2>
+          <p class="page-sub">
+            Ask one question at a time. It is translated into the patient's language and can be read aloud.
+          </p>
+        </div>
+
+        <section class="panel panel-tint">
+          <p class="section-label" style="margin-top: 0;">What the patient said</p>
+          <p id="conv-complaint" class="original-text"></p>
+        </section>
+
+        <div id="conv-thread" class="conv-thread" aria-live="polite"></div>
+        <p id="conv-empty" class="conv-empty">
+          No questions yet. Type the doctor's first question below.
+        </p>
+
+        <p id="conv-turn-label" class="conv-turn-label">Doctor's question</p>
+
+        <section class="conv-composer">
+          <textarea
+            id="conv-input"
+            class="textarea"
+            rows="2"
+            maxlength="400"
+            placeholder="Type the doctor's question, or the patient's answer…"
+          ></textarea>
+          <div class="conv-actions">
+            <button id="btn-conv-voice" class="btn btn-secondary btn-sm" type="button" aria-pressed="false">
+              <svg class="icon icon-sm" aria-hidden="true"><use href="#i-mic"></use></svg>
+              Speak
+            </button>
+            <button id="btn-conv-send" class="btn btn-primary btn-sm" type="button">
+              <svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"></use></svg>
+              Add
+            </button>
+          </div>
+          <p id="followup-status" class="voice-status" role="status" aria-live="polite"></p>
+        </section>
+
+        <button id="btn-end-conversation" class="btn btn-gold" type="button">
+          <svg class="icon icon-sm" aria-hidden="true"><use href="#i-sparkles"></use></svg>
+          End conversation &amp; create summary
+        </button>
+
+        <button id="btn-conv-back" class="btn btn-quiet" type="button">Back to recording</button>
+
+        <p class="footnote">
+          The patient's answers are added to the English summary for the doctor. Nothing here is a diagnosis.
         </p>
       </section>
 
@@ -649,7 +709,7 @@
             <p id="summary-original-text" class="original-text"></p>
           </section>
           <section id="summary-answers-panel" class="panel panel-tint hidden">
-            <p class="section-label" style="margin-top: 0;">Your answers to the follow-up questions</p>
+            <p class="section-label" style="margin-top: 0;">Doctor's questions and the patient's answers</p>
             <ul id="summary-answers-list" class="record-list"></ul>
           </section>
           <p class="footnote">Nothing here is edited. The exact words are kept beside the AI summary for reference.</p>

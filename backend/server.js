@@ -8,6 +8,7 @@ require('dotenv').config({ path: path.join(__dirname, '.env') });
 const summaryRoutes = require('./routes/summary');
 const transcribeRoutes = require('./routes/transcribe');
 const followUpRoutes = require('./routes/followup');
+const conversationRoutes = require('./routes/conversation');
 const { getModelChain } = require('./services/geminiService');
 
 const app = express();
@@ -127,6 +128,7 @@ app.get('/api/health', (_req, res) => {
 app.use('/api', summaryRoutes);
 app.use('/api', transcribeRoutes);
 app.use('/api', followUpRoutes);
+app.use('/api', conversationRoutes);
 
 // Serve only the public mobile web frontend (deny dotfiles like .env)
 const frontendDir = path.join(__dirname, '..', 'frontend', 'www');

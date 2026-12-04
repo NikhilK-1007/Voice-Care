@@ -3,6 +3,11 @@
  *
  * Sends patient text securely to the Node.js + Express backend.
  * Never calls Gemini directly from the browser.
+ *
+ * Every call tries the backend the app was served from first, then the local
+ * backend (when the page runs on this computer), then the configured remote.
+ * A dead or failing backend therefore no longer leaves "Generate Summary"
+ * silently broken: the next reachable address is used instead.
  */
 
 window.VOICECARE_API = {
@@ -40,6 +45,68 @@ window.VOICECARE_API = {
     }
   },
 
+  /** Backend addresses to try, best first. */
+  getApiBaseUrls() {
+    const configured = String(window.VOICECARE_CONFIG?.API_BASE_URL || '')
+      .trim()
+      .replace(/\/+$/, '');
+    const remote = configured || 'https://voice-care-t4gz.onrender.com';
+    const primary = window.VOICECARE_CONFIG.getApiBaseUrl();
+    const urls = [primary];
+
+    const onLoopbackPage = /^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname || '');
+    if (onLoopbackPage && primary !== 'http://localhost:3000') {
+      urls.push('http://localhost:3000');
+    }
+    if (remote && !urls.includes(remote)) urls.push(remote);
+    return urls.filter(Boolean);
+  },
+
+  /**
+   * POSTs JSON and retries the next backend address when this one is down or
+   * answers with a server error. A real answer (even a 4xx) is returned as-is.
+   */
+  async postJson(path, payload, { timeoutMs = 65000, signal } = {}) {
+    const bases = this.getApiBaseUrls();
+    let lastError = null;
+
+    for (let i = 0; i < bases.length; i += 1) {
+      const baseUrl = bases[i];
+      const isLast = i === bases.length - 1;
+      try {
+        const res = await this.fetchWithTimeout(
+          `${baseUrl}${path}`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json'
+            },
+            body: JSON.stringify(payload),
+            signal
+          },
+          timeoutMs
+        );
+
+        if (res.status >= 500 && !isLast) {
+          lastError = new Error('The server could not answer that request.');
+          continue;
+        }
+        return res;
+      } catch (err) {
+        // A user/caller cancel must stop immediately; a timeout is not worth a
+        // second 60-second wait.
+        if (err?.name === 'AbortError' || /took too long/i.test(String(err?.message || ''))) {
+          throw err;
+        }
+        lastError = err;
+        if (isLast) throw err;
+      }
+    }
+
+    throw lastError || new Error('Could not reach the VoiceCare backend.');
+  },
+
   async checkHealth() {
     const baseUrl = window.VOICECARE_CONFIG.getApiBaseUrl();
     const res = await this.fetchWithTimeout(
@@ -56,24 +123,23 @@ window.VOICECARE_API = {
     return res.json();
   },
 
-  async generateSummary({ patientText, language, extraNotes = '', endpoint = 'summarize', signal }) {
-    const baseUrl = window.VOICECARE_CONFIG.getApiBaseUrl();
-    const res = await this.fetchWithTimeout(
-      `${baseUrl}/api/${endpoint}`,
+  async generateSummary({
+    patientText,
+    language,
+    extraNotes = '',
+    followUpAnswers = [],
+    endpoint = 'summarize',
+    signal
+  }) {
+    const res = await this.postJson(
+      `/api/${endpoint}`,
       {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json'
-        },
-        body: JSON.stringify({
-          patientText,
-          language,
-          extraNotes
-        }),
-        signal
+        patientText,
+        language,
+        extraNotes,
+        followUpAnswers: Array.isArray(followUpAnswers) ? followUpAnswers : []
       },
-      65000
+      { timeoutMs: 65000, signal }
     );
 
     const json = await res.json().catch(() => ({}));
@@ -90,19 +156,10 @@ window.VOICECARE_API = {
    * Resolves to { missingInfo: string[], followUpQuestions: string[], source }.
    */
   async getFollowUpQuestions({ patientText, language, signal }) {
-    const baseUrl = window.VOICECARE_CONFIG.getApiBaseUrl();
-    const res = await this.fetchWithTimeout(
-      `${baseUrl}/api/follow-up`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json'
-        },
-        body: JSON.stringify({ patientText, language }),
-        signal
-      },
-      25000
+    const res = await this.postJson(
+      '/api/follow-up',
+      { patientText, language },
+      { timeoutMs: 25000, signal }
     );
 
     const json = await res.json().catch(() => ({}));
@@ -113,23 +170,33 @@ window.VOICECARE_API = {
   },
 
   /**
+   * The doctor's follow-up question, written in plain English and translated
+   * into the patient's language so it can be shown and read aloud.
+   * Resolves to { question, english, translation, source }.
+   */
+  async askQuestion({ question, language, patientText = '', signal }) {
+    const res = await this.postJson(
+      '/api/ask-question',
+      { question, language, patientText },
+      { timeoutMs: 25000, signal }
+    );
+
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json.success) {
+      throw new Error(json.error || 'Could not translate that question.');
+    }
+    return json.data;
+  },
+
+  /**
    * Sends a recorded voice clip to the backend for speech-to-text.
    * Resolves to { text, model }; `text` is empty when nothing was said.
    */
   async transcribe({ audioBase64, mimeType, language = 'auto', signal }) {
-    const baseUrl = window.VOICECARE_CONFIG.getApiBaseUrl();
-    const res = await this.fetchWithTimeout(
-      `${baseUrl}/api/transcribe`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json'
-        },
-        body: JSON.stringify({ audioBase64, mimeType, language }),
-        signal
-      },
-      45000
+    const res = await this.postJson(
+      '/api/transcribe',
+      { audioBase64, mimeType, language },
+      { timeoutMs: 45000, signal }
     );
 
     const json = await res.json().catch(() => ({}));

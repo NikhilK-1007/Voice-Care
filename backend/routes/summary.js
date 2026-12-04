@@ -23,21 +23,21 @@ function sanitizeLanguage(raw) {
 }
 
 /**
- * Turns the patient's answers to the follow-up questions into one clarification
- * block for the model. Only answers the patient actually typed or dictated are
- * included; a skipped question contributes nothing.
+ * Turns the patient's answers to the doctor's follow-up questions into one
+ * clarification block for the model. Only answers the patient actually typed or
+ * dictated are included; a question the doctor skipped contributes nothing.
  * @param {unknown} raw
  * @returns {string}
  */
 function buildAnswersNote(raw) {
   if (!Array.isArray(raw)) return '';
   const lines = [];
-  for (const item of raw.slice(0, 3)) {
+  for (const item of raw.slice(0, 12)) {
     if (!item || typeof item !== 'object') continue;
-    const question = typeof item.question === 'string' ? item.question.trim().slice(0, 160) : '';
-    const answer = typeof item.answer === 'string' ? item.answer.trim().slice(0, 300) : '';
+    const question = typeof item.question === 'string' ? item.question.trim().slice(0, 200) : '';
+    const answer = typeof item.answer === 'string' ? item.answer.trim().slice(0, 600) : '';
     if (!answer) continue;
-    lines.push(question ? `Q: ${question}\nA: ${answer}` : answer);
+    lines.push(question ? `Doctor asked: ${question}\nPatient answered: ${answer}` : answer);
   }
   return lines.join('\n');
 }
@@ -65,7 +65,7 @@ async function handleSummarize(req, res) {
     ]
       .filter(Boolean)
       .join('\n')
-      .slice(0, 1400);
+      .slice(0, 6000);
 
     const result = await generateHealthSummary({
       patientText: validation.text,

@@ -12,6 +12,7 @@
     home: { title: 'VoiceCare Home', topbar: false, bottomNav: true, back: false },
     language: { title: 'Select Language', topbar: false, bottomNav: false },
     input: { title: 'Describe Health Concern', topbar: false, bottomNav: true },
+    conversation: { title: 'Consultation conversation', topbar: false, bottomNav: false },
     processing: { title: 'Preparing Summary', topbar: false, bottomNav: false },
     summary: { title: 'Health Summary', topbar: false, bottomNav: false },
     edit: { title: 'Edit Summary', topbar: false, bottomNav: false },
@@ -52,6 +53,11 @@
     // True when the Sample button filled the input box so it stays a demo preview
     // and never gets written into any real patient's record or history.
     isSampleDemo: false,
+    // Doctor ↔ patient conversation: one entry per question, with the patient's
+    // answer once it has been typed or dictated.
+    conversation: [],
+    convPatientText: '',
+    isDemoConversation: false,
     // Patient keys whose visit dropdown is expanded in Doctor view.
     expandedDoctorPatients: new Set()
   };
@@ -291,6 +297,9 @@
 
     if (screenName === 'input') {
       renderInputPatientBar();
+    }
+    if (screenName === 'conversation') {
+      renderConversationThread();
     }
     if (screenName === 'home') {
       renderHomeStats();
@@ -780,6 +789,243 @@
     } else {
       panel.classList.add('hidden');
     }
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Doctor ↔ patient conversation
+   * ------------------------------------------------------------------ */
+
+  const CONVERSATION_MAX_TURNS = 12;
+
+  /** Language tag for the text-to-speech voice, from the script it is written in. */
+  function conversationLanguageTag(text) {
+    const value = String(text || '');
+    if (/[\u0C80-\u0CFF]/.test(value)) return 'kn-IN';
+    if (/[\u0900-\u097F]/.test(value)) return 'hi-IN';
+    if (/[\u0B80-\u0BFF]/.test(value)) return 'ta-IN';
+    if (/[\u0C00-\u0C7F]/.test(value)) return 'te-IN';
+    if (/[\u0980-\u09FF]/.test(value)) return 'bn-IN';
+    if (/[\u0A80-\u0AFF]/.test(value)) return 'gu-IN';
+    if (/[\u0D00-\u0D7F]/.test(value)) return 'ml-IN';
+    if (/[\u0A00-\u0A7F]/.test(value)) return 'pa-IN';
+    if (/[\u0600-\u06FF]/.test(value)) return 'ur-IN';
+    const byLanguage = { en: 'en-IN', hi: 'hi-IN', kn: 'kn-IN', ta: 'ta-IN', te: 'te-IN' };
+    return byLanguage[window.VOICECARE_STORAGE.getLanguage()] || 'hi-IN';
+  }
+
+  /** Reads the translated question aloud in the patient's language, when the device can. */
+  function speakConversationText(text, languageTag) {
+    if (!text || typeof window.speechSynthesis === 'undefined' || !window.SpeechSynthesisUtterance) {
+      return false;
+    }
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new window.SpeechSynthesisUtterance(text);
+      utterance.lang = languageTag;
+      utterance.rate = 0.92;
+      const voices = window.speechSynthesis.getVoices?.() || [];
+      const tag = String(languageTag || '').toLowerCase();
+      const voice =
+        voices.find((v) => String(v.lang || '').toLowerCase() === tag) ||
+        voices.find((v) => String(v.lang || '').toLowerCase().startsWith(tag.slice(0, 2)));
+      if (voice) utterance.voice = voice;
+      window.speechSynthesis.speak(utterance);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function canSpeakConversation() {
+    return typeof window.speechSynthesis !== 'undefined' && Boolean(window.SpeechSynthesisUtterance);
+  }
+
+  function renderConversationThread() {
+    const thread = $('conv-thread');
+    if (!thread) return;
+    const turns = state.conversation;
+    $('conv-empty')?.classList.toggle('hidden', turns.length > 0);
+
+    const last = turns[turns.length - 1];
+    const awaitingAnswer = Boolean(last && !String(last.answer || '').trim());
+    const label = $('conv-turn-label');
+    if (label) {
+      label.textContent = awaitingAnswer ? "Patient's answer" : "Doctor's question";
+      label.classList.toggle('is-answer', awaitingAnswer);
+    }
+    const input = $('conv-input');
+    if (input) {
+      input.placeholder = awaitingAnswer
+        ? 'Type or dictate what the patient said…'
+        : "Type the doctor's question…";
+    }
+
+    thread.innerHTML = turns
+      .map((turn, index) => {
+        const translation = String(turn.translation || '').trim();
+        const showTranslation = translation && translation !== turn.question;
+        const doctorBubble = `
+          <div class="conv-msg is-doctor">
+            <p class="conv-who">Doctor</p>
+            <p class="conv-text">${escapeHtml(turn.question)}</p>
+            ${
+              showTranslation
+                ? `<p class="conv-translation" lang="${conversationLanguageTag(translation)}">${escapeHtml(translation)}</p>`
+                : ''
+            }
+            ${turn.translating ? '<p class="conv-note">Translating for the patient…</p>' : ''}
+            ${turn.error ? `<p class="conv-note is-error">${escapeHtml(turn.error)}</p>` : ''}
+            ${
+              showTranslation && canSpeakConversation()
+                ? `<div class="conv-tools">
+                     <button class="btn btn-quiet btn-sm" type="button" data-conv-speak="${index}">
+                       <svg class="icon icon-sm" aria-hidden="true"><use href="#i-mic"></use></svg>
+                       Read aloud
+                     </button>
+                   </div>`
+                : ''
+            }
+          </div>`;
+
+        const answer = String(turn.answer || '').trim();
+        const patientBubble = answer
+          ? `<div class="conv-msg is-patient">
+               <p class="conv-who">Patient</p>
+               <p class="conv-text">${escapeHtml(answer)}</p>
+             </div>`
+          : '';
+
+        return doctorBubble + patientBubble;
+      })
+      .join('');
+  }
+
+  function openConversation() {
+    const inputBox = $('patient-input-box');
+    const text = String(inputBox?.value || '').trim();
+    const isDemo = Boolean(state.isSampleDemo);
+    if (!isDemo && !ensurePatientBeforeInput()) return;
+    if (text.length < 3) {
+      showToast('Record or type the patient complaint first.');
+      inputBox?.focus();
+      return;
+    }
+    if (window.VOICECARE_VOICE?.isRecording?.()) {
+      showToast('Tap the microphone to finish the recording first.');
+      return;
+    }
+
+    state.convPatientText = text;
+    state.conversation = [];
+    state.isDemoConversation = isDemo;
+    window.VOICECARE_STORAGE.setDraftText(text);
+
+    const complaint = $('conv-complaint');
+    if (complaint) complaint.textContent = text;
+    const input = $('conv-input');
+    if (input) input.value = '';
+
+    renderConversationThread();
+    navigate('conversation');
+    window.VOICECARE_VOICE?.setTarget?.('conv-input');
+    setTimeout(() => input?.focus(), 250);
+  }
+
+  async function submitConversationInput() {
+    const input = $('conv-input');
+    const text = String(input?.value || '').trim();
+    if (!text) {
+      showToast('Type a question or an answer first.');
+      return;
+    }
+    if (window.VOICECARE_VOICE?.isRecording?.()) {
+      showToast('Tap Speak to finish the recording first.');
+      return;
+    }
+    if (window.VOICECARE_VOICE?.isBusy?.()) {
+      showToast('Please wait while the recording is written down.');
+      return;
+    }
+
+    const last = state.conversation[state.conversation.length - 1];
+    if (last && !String(last.answer || '').trim()) {
+      last.answer = text.slice(0, 1200);
+      input.value = '';
+      renderConversationThread();
+      return;
+    }
+
+    if (state.conversation.length >= CONVERSATION_MAX_TURNS) {
+      showToast('That is enough questions for one visit. Tap End conversation to create the summary.');
+      return;
+    }
+
+    const turn = {
+      id: `conv_${Date.now()}`,
+      question: text.slice(0, 400),
+      translation: '',
+      translating: true,
+      answer: '',
+      error: ''
+    };
+    state.conversation.push(turn);
+    input.value = '';
+    renderConversationThread();
+
+    try {
+      // The doctor's app may be in English while the patient speaks Kannada, so
+      // the complaint itself decides the language to translate into.
+      const targetLanguage =
+        state.language && state.language !== 'en' ? state.language : 'auto';
+      const data = await window.VOICECARE_API.askQuestion({
+        question: turn.question,
+        language: targetLanguage,
+        patientText: state.convPatientText
+      });
+      if (!state.conversation.includes(turn)) return;
+      const english = String(data?.english || '').trim();
+      if (english) turn.question = english.slice(0, 400);
+      turn.translation = String(data?.translation || '').trim();
+      turn.source = data?.source || '';
+    } catch (err) {
+      turn.error = err?.message || 'Could not translate that question — you can still ask it aloud.';
+    } finally {
+      turn.translating = false;
+      if (state.currentScreen === 'conversation') renderConversationThread();
+      const translated = String(turn.translation || '').trim();
+      if (translated && translated !== turn.question) {
+        speakConversationText(translated, conversationLanguageTag(translated));
+      }
+    }
+  }
+
+  /**
+   * Ends the conversation: every patient answer becomes part of the summary the
+   * doctor reads, and unanswered questions are simply left out.
+   */
+  function endConversation() {
+    if (window.VOICECARE_VOICE?.isRecording?.()) {
+      showToast('Tap Speak to finish the recording first.');
+      return;
+    }
+    if (window.VOICECARE_VOICE?.isBusy?.()) {
+      showToast('Please wait while the recording is written down.');
+      return;
+    }
+
+    state.pendingFollowUpAnswers = state.conversation
+      .filter((turn) => String(turn.answer || '').trim())
+      .map((turn) => ({ question: turn.question, answer: String(turn.answer).trim() }));
+
+    const isDemo = Boolean(state.isDemoConversation);
+    if (!state.convPatientText) {
+      showToast('The patient complaint is missing. Please record it again.');
+      navigate('input');
+      return;
+    }
+
+    state.isSampleDemo = false;
+    runAiSummarization({ patientText: state.convPatientText, endpoint: 'summarize', isDemo });
   }
 
   function setSummaryView(view) {
@@ -2138,6 +2384,42 @@
       state.isSampleDemo = false;
       renderInputPatientBar();
       runAiSummarization({ patientText: text, endpoint: 'summarize', isDemo });
+    });
+
+    // 5c. Doctor ↔ patient follow-up conversation
+    $('btn-ask-followup')?.addEventListener('click', openConversation);
+    $('btn-conv-send')?.addEventListener('click', submitConversationInput);
+    $('btn-end-conversation')?.addEventListener('click', endConversation);
+    $('btn-conv-back')?.addEventListener('click', () => {
+      window.VOICECARE_VOICE?.abort?.();
+      navigate('input');
+    });
+    $('conv-input')?.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        submitConversationInput();
+      }
+    });
+    $('btn-conv-voice')?.addEventListener('click', () => {
+      const voice = window.VOICECARE_VOICE;
+      if (!voice) return;
+      voice.setTarget('conv-input');
+      voice.toggle();
+      const button = $('btn-conv-voice');
+      setTimeout(() => {
+        button?.setAttribute('aria-pressed', voice.isRecording() ? 'true' : 'false');
+        button?.classList.toggle('is-recording', Boolean(voice.isRecording()));
+      }, 400);
+    });
+    $('conv-thread')?.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-conv-speak]');
+      if (!button) return;
+      const turn = state.conversation[Number(button.getAttribute('data-conv-speak'))];
+      if (!turn) return;
+      const spoken = String(turn.translation || turn.question || '').trim();
+      if (!speakConversationText(spoken, conversationLanguageTag(spoken))) {
+        showToast('This device cannot read text aloud. Show the question on screen instead.');
+      }
     });
 
     // 5b. Patient records — add or edit one patient, with their prescription.

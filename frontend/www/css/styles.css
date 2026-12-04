@@ -2220,3 +2220,113 @@ svg.icon-sm { width: 16px; height: 16px; stroke-width: 1.9; }
   font-size: 0.78rem;
   color: var(--ink-3, #64748b);
 }
+
+/* --------------------------------------------------------------------------
+   Doctor ↔ patient conversation (follow-up questions)
+   -------------------------------------------------------------------------- */
+.conv-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 16px 0 6px;
+}
+.conv-msg {
+  max-width: 92%;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow);
+}
+.conv-msg.is-doctor {
+  align-self: flex-end;
+  background: var(--accent-soft);
+  border: 1px solid #cfe5de;
+}
+.conv-msg.is-patient {
+  align-self: flex-start;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.conv-who {
+  margin: 0 0 4px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-ink);
+}
+.conv-msg.is-patient .conv-who {
+  color: var(--ink-3);
+}
+.conv-text {
+  margin: 0;
+  font-size: 0.98rem;
+  line-height: 1.45;
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.conv-translation {
+  margin: 8px 0 0;
+  padding-top: 8px;
+  border-top: 1px dashed #c3ded5;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--accent-ink);
+  overflow-wrap: anywhere;
+}
+.conv-note {
+  margin: 6px 0 0;
+  font-size: 0.8rem;
+  color: var(--ink-3);
+}
+.conv-note.is-error {
+  color: var(--danger);
+}
+.conv-tools {
+  margin-top: 8px;
+  display: flex;
+  gap: 8px;
+}
+.conv-empty {
+  margin: 12px 0;
+  font-size: 0.9rem;
+  color: var(--ink-3);
+}
+.conv-turn-label {
+  margin: 14px 0 6px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--accent-ink);
+}
+.conv-turn-label.is-answer {
+  color: var(--gold-ink);
+}
+.conv-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow);
+}
+.conv-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.conv-actions .btn {
+  flex: 1 1 auto;
+}
+#btn-conv-voice.is-recording {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+  color: var(--danger-dark);
+}
+#screen-conversation .panel-tint .original-text {
+  font-size: 0.92rem;
+}

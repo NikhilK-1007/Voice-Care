@@ -975,8 +975,23 @@
     const clean = String(text || '').trim();
     if (!clean) return false;
 
-    const baseUrl = window.VOICECARE_CONFIG?.getApiBaseUrl?.() || '';
     const lang = String(langCode || 'en').trim().toLowerCase();
+    const speechTag = SPEECH_LANG[lang] || 'en-IN';
+
+    if (
+      window.VoiceCareNativeTTS &&
+      typeof window.VoiceCareNativeTTS.speak === 'function'
+    ) {
+      try {
+        if (window.VoiceCareNativeTTS.speak(clean, speechTag)) {
+          return true;
+        }
+      } catch {
+        // Fall through to web audio / browser TTS
+      }
+    }
+
+    const baseUrl = window.VOICECARE_CONFIG?.getApiBaseUrl?.() || '';
 
     if (activeTtsAudio) {
       try {

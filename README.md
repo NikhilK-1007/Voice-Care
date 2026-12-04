@@ -158,10 +158,12 @@ npm test      # Runs automated validation & API tests (9 tests)
 ```env
 PORT=3000
 GEMINI_API_KEY=your_actual_gemini_api_key
-GEMINI_MODEL=gemini-3.8-flash
+GEMINI_MODEL=gemini-3.5-flash-lite
+GEMINI_MODEL_FALLBACKS=gemini-3.1-flash-lite,gemini-3.5-flash
 ALLOW_DEMO_FALLBACK=true
 ALLOWED_ORIGINS=*
 ```
+Model names are verified against the live Gemini API. `gemini-2.5-flash` is retired (HTTP 404 for new keys), `gemini-3.8-flash` answers HTTP 503 "high demand" most of the time, and `gemini-flash-latest` can hang until the request times out — do not put those at the front of the chain.
 
 ### 3️⃣ Prepare Frontend Assets & Preview in Browser
 ```bash
@@ -206,6 +208,7 @@ adb install -r path/to/VoiceCare.apk
 
 - **Backend Hosting:** Deployed on **Render** (`Root Directory: backend`, Region: `Singapore`, Build: `npm install`, Start: `npm start`, Env Var: `GEMINI_API_KEY`). Render redeploys from `main`. `API_BASE_URL` in `frontend/www/js/config.js` points to the live HTTPS backend.
 - **Database & Auth:** Uses **Supabase** (`public.summaries` table with `text` primary key and Row-Level Security `select`/`insert`/`update`/`delete` policies for `authenticated` users matching `auth.uid() = user_id`), supporting Email/Password sign-in & sign-up, password reset recovery, Google OAuth via `in.voicecare.app://auth-callback`, and live status/manual sync under **Settings → Cloud backup & sync**. Patient identity/records and prescriptions are not uploaded; only the active patient card is kept alongside the account.
+- **When the phone says "Unable to generate your health summary right now" or "Could not turn the recording into text":** the backend is reachable but Gemini is rejecting the call. Open `https://voice-care-t4gz.onrender.com/api/health` and read `lastGeminiFailure`, then compare `geminiConfigured` with it: `status: 400` there almost always means the value of `GEMINI_API_KEY` on Render is stale or revoked (a 400 is what Google returns for an invalid key). Replace it in **Render → your service → Environment**, save, and let the service restart. The app itself stays usable meanwhile: a rejected key falls back to the on-device basic summary, and the mic switches to the phone's own dictation after the first server failure.
 - **Security & Reliability Hardening:** Server-side `GEMINI_API_KEY`, Helmet CSP & security headers, strict CORS allow-list, per-IP rate limiting (`30 req/min` API, `15 req/min` `/api/transcribe`), `Cache-Control: no-store` on patient audio/summary responses, abortable client fetch timeouts with concurrent-request cancellation, non-blocking offline-first startup, and `0` production npm vulnerabilities.
 
 ---

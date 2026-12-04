@@ -9,7 +9,7 @@ const summaryRoutes = require('./routes/summary');
 const transcribeRoutes = require('./routes/transcribe');
 const followUpRoutes = require('./routes/followup');
 const conversationRoutes = require('./routes/conversation');
-const { getModelChain } = require('./services/geminiService');
+const { getModelChain, getLastGeminiFailure } = require('./services/geminiService');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -121,6 +121,9 @@ app.get('/api/health', (_req, res) => {
     demoFallbackEnabled: process.env.ALLOW_DEMO_FALLBACK !== 'false',
     model: chain[0] || process.env.GEMINI_MODEL?.trim() || 'gemini-3.1-flash-lite',
     modelChain: chain,
+    // A deployment can be "up" with a revoked key: this is the last rejection
+    // Gemini gave us, so a broken key is diagnosable without server logs.
+    lastGeminiFailure: getLastGeminiFailure(),
     timestamp: new Date().toISOString()
   });
 });

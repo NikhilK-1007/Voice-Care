@@ -28,6 +28,10 @@ window.VOICECARE_VOICE = (() => {
   // Which text field the transcript goes into. The main description box by
   // default; follow-up answers switch it to their own field.
   let targetId = 'patient-input-box';
+  // Set once the server's speech-to-text fails: the next tap uses the phone's
+  // own dictation instead of uploading audio that cannot be transcribed.
+  let preferDeviceSpeech = false;
+  let recognition = null;
 
   function $(id) {
     return document.getElementById(id);
@@ -51,7 +55,13 @@ window.VOICECARE_VOICE = (() => {
         'Microphone permission is off. Allow the microphone for VoiceCare in your phone settings.'
       ),
       unsupported: pick('voiceUnsupported', 'This device cannot record audio here. Please type instead.'),
-      failed: pick('voiceUploadFailed', 'Could not write down the recording. Please try again.')
+      failed: pick('voiceUploadFailed', 'Could not write down the recording. Please try again.'),
+      deviceReady: pick(
+        'voiceDeviceReady',
+        'The AI service cannot be reached right now. Tap the mic again and your phone will write down what you say.'
+      ),
+      deviceListening: pick('voiceDeviceListening', 'Listening on your phone…'),
+      deviceFailed: pick('voiceDeviceFailed', 'Your phone could not write that down. Please type it instead.')
     };
   }
 
@@ -140,6 +150,89 @@ window.VOICECARE_VOICE = (() => {
     box.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
+  /** The browser's built-in dictation, available on Chrome for Android. */
+  function deviceSpeechCtor() {
+    if (!window.isSecureContext) return null;
+    return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  }
+
+  function deviceSpeechLang() {
+    const language = String(window.VOICECARE_STORAGE?.getLanguage?.() || 'en').toLowerCase();
+    const map = { en: 'en-IN', hi: 'hi-IN', kn: 'kn-IN', ta: 'ta-IN', te: 'te-IN', mr: 'mr-IN' };
+    return map[language] || 'en-IN';
+  }
+
+  /**
+   * Dictates with the phone itself. This is the fallback for when the backend's
+   * AI cannot turn a recording into text, so the mic is never a dead end.
+   */
+  function startDeviceDictation() {
+    const Ctor = deviceSpeechCtor();
+    if (!Ctor) {
+      setStatus(strings().failed, true);
+      return;
+    }
+
+    const copy = strings();
+    let finalText = '';
+    let failed = false;
+
+    try {
+      recognition = new Ctor();
+    } catch {
+      recognition = null;
+      setStatus(copy.failed, true);
+      return;
+    }
+
+    recognition.lang = deviceSpeechLang();
+    recognition.interimResults = false;
+    recognition.continuous = false;
+    recognition.maxAlternatives = 1;
+
+    recognition.onresult = (event) => {
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const result = event.results[i];
+        if (result.isFinal) finalText += `${result[0]?.transcript || ''} `;
+      }
+    };
+
+    recognition.onerror = (event) => {
+      failed = true;
+      const reason = String(event?.error || '');
+      setStatus(
+        reason === 'not-allowed' || reason === 'service-not-allowed' ? copy.denied : copy.deviceFailed,
+        true
+      );
+    };
+
+    recognition.onend = () => {
+      recognition = null;
+      setRecording(false);
+      setBusy(false);
+      const text = finalText.trim();
+      if (failed) return;
+      if (!text) {
+        setStatus(copy.empty, true);
+        return;
+      }
+      appendTranscript(text);
+      setStatus(copy.done);
+    };
+
+    try {
+      setBusy(true);
+      setRecording(true);
+      setStatus(copy.deviceListening);
+      recognition.start();
+    } catch {
+      recognition = null;
+      setRecording(false);
+      setBusy(false);
+      setStatus(copy.deviceFailed, true);
+    }
+  }
+
   async function upload(blob) {
     setBusy(true);
     setStatus(strings().writing);
@@ -168,7 +261,17 @@ window.VOICECARE_VOICE = (() => {
       appendTranscript(text);
       setStatus(strings().done);
     } catch (error) {
-      setStatus(error.message || strings().failed, true);
+      const message = String(error?.message || '');
+      const canDictate = Boolean(deviceSpeechCtor());
+      // A server-side failure (AI down, key rejected, network) is not the
+      // patient's fault: offer the phone's own dictation for the next tap.
+      const serverFailure = !/insecure connection/i.test(message);
+      if (serverFailure && canDictate) {
+        preferDeviceSpeech = true;
+        setStatus(strings().deviceReady, true);
+      } else {
+        setStatus(message || strings().failed, true);
+      }
     } finally {
       // Immediately clear raw audio data from memory after transcription
       audioBase64 = '';
@@ -178,8 +281,14 @@ window.VOICECARE_VOICE = (() => {
   }
 
   async function start() {
-    if (busy || recorder) return;
+    if (busy || recorder || recognition) return;
     const copy = strings();
+
+    // After a server-side failure, dictation happens on the phone itself.
+    if (preferDeviceSpeech && deviceSpeechCtor()) {
+      startDeviceDictation();
+      return;
+    }
 
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       setStatus(copy.unsupported, true);
@@ -285,6 +394,21 @@ window.VOICECARE_VOICE = (() => {
 
   /** Drops the current recording without transcribing (used when leaving the screen). */
   function abort() {
+    if (recognition) {
+      recognition.onresult = null;
+      recognition.onend = null;
+      recognition.onerror = null;
+      try {
+        recognition.stop();
+      } catch {
+        /* already stopped */
+      }
+      recognition = null;
+      setRecording(false);
+      setBusy(false);
+      setStatus('');
+      return;
+    }
     if (!recorder) return;
     recorder.ondataavailable = null;
     recorder.onstop = null;
@@ -301,6 +425,14 @@ window.VOICECARE_VOICE = (() => {
   }
 
   function toggle() {
+    if (recognition) {
+      try {
+        recognition.stop();
+      } catch {
+        /* already stopped */
+      }
+      return;
+    }
     if (recorder) stop();
     else start();
   }
@@ -333,7 +465,7 @@ window.VOICECARE_VOICE = (() => {
     abort,
     setTarget,
     refreshLabels,
-    isRecording: () => Boolean(recorder),
+    isRecording: () => Boolean(recorder || recognition),
     isBusy: () => busy
   };
 })();

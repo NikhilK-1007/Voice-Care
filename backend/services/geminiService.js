@@ -679,16 +679,16 @@ async function translateText(text, target = 'en') {
   const cached = getCachedTranslation(source, safeTarget);
   if (cached) return cached;
 
-  const byGemini = await translateTextWithGemini(source, safeTarget);
-  if (byGemini) {
-    const res = { text: byGemini, source: 'gemini' };
+  const byGoogle = await translateTextWithGoogle(source, safeTarget);
+  if (byGoogle) {
+    const res = { text: byGoogle, source: 'google' };
     setCachedTranslation(source, safeTarget, res);
     return res;
   }
 
-  const byGoogle = await translateTextWithGoogle(source, safeTarget);
-  if (byGoogle) {
-    const res = { text: byGoogle, source: 'google' };
+  const byGemini = await translateTextWithGemini(source, safeTarget);
+  if (byGemini) {
+    const res = { text: byGemini, source: 'gemini' };
     setCachedTranslation(source, safeTarget, res);
     return res;
   }

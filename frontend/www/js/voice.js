@@ -8,7 +8,7 @@
  */
 window.VOICECARE_VOICE = (() => {
   const MAX_RECORD_MS = 60000;
-  const MIN_RECORD_MS = 700;
+  const MIN_RECORD_MS = 400;
   const MIME_CANDIDATES = [
     'audio/webm;codecs=opus',
     'audio/webm',
@@ -333,8 +333,9 @@ window.VOICECARE_VOICE = (() => {
   async function start() {
     if (busy || recorder || recognition) return;
 
-    // After a server-side failure, dictation happens on the phone itself.
+    // After a server-side failure, dictation happens on the phone itself for one tap.
     if (preferDeviceSpeech && deviceSpeechCtor()) {
+      preferDeviceSpeech = false;
       startDeviceDictation();
       return;
     }
@@ -419,7 +420,7 @@ window.VOICECARE_VOICE = (() => {
 
     try {
       startedAt = Date.now();
-      recorder.start();
+      recorder.start(250);
     } catch {
       recorder = null;
       chunks = [];
@@ -502,7 +503,11 @@ window.VOICECARE_VOICE = (() => {
     button.dataset.voiceBound = '1';
     button.setAttribute('aria-label', label);
     button.addEventListener('click', () => {
-      setTarget(target);
+      if (busy) return;
+      if (!recorder && !recognition) {
+        if (targetId !== target) preferDeviceSpeech = false;
+        setTarget(target);
+      }
       toggle();
     });
     return true;

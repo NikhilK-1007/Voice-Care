@@ -43,6 +43,10 @@
     // The complaint plus every doctor question / patient answer of the
     // follow-up conversation that is currently open.
     conversationPatientText: '',
+    // The complaint translated into English for the doctor, shown above the
+    // patient's exact words on the follow-up screen.
+    conversationPatientEnglish: '',
+    conversationTranslation: 'idle',
     conversation: [],
     conversationSuggestions: [],
     conversationBusy: false,
@@ -831,14 +835,85 @@
     el.classList.toggle('is-error', Boolean(isError));
   }
 
+  /** True when the complaint is not already Latin-script English. */
+  function needsEnglishTranslation(text) {
+    return /[\u0600-\u06FF\u0900-\u0DFF]/.test(String(text || ''));
+  }
+
+  /** Plain-English name of the script the patient used, for the doctor's label. */
+  function complaintLanguageLabel(text) {
+    const value = String(text || '');
+    if (/[\u0B80-\u0BFF]/.test(value)) return 'Tamil';
+    if (/[\u0C80-\u0CFF]/.test(value)) return 'Kannada';
+    if (/[\u0C00-\u0C7F]/.test(value)) return 'Telugu';
+    if (/[\u0900-\u097F]/.test(value)) return 'Hindi';
+    if (/[\u0980-\u09FF]/.test(value)) return 'Bengali';
+    if (/[\u0A80-\u0AFF]/.test(value)) return 'Gujarati';
+    if (/[\u0A00-\u0A7F]/.test(value)) return 'Punjabi';
+    if (/[\u0D00-\u0D7F]/.test(value)) return 'Malayalam';
+    if (/[\u0B00-\u0B7F]/.test(value)) return 'Odia';
+    if (/[\u0600-\u06FF]/.test(value)) return 'Urdu';
+    return 'Original words';
+  }
+
+  /**
+   * Translates the complaint so the doctor can read it in English. The patient's
+   * exact words are always kept below it; when the AI cannot translate, the
+   * original is shown with a note instead of an error.
+   */
+  async function loadComplaintTranslation() {
+    const text = state.conversationPatientText;
+    state.conversationPatientEnglish = '';
+    state.conversationTranslation = 'idle';
+
+    if (!text || !needsEnglishTranslation(text)) {
+      renderConversation();
+      return;
+    }
+
+    state.conversationTranslation = 'loading';
+    renderConversation();
+
+    try {
+      const data = await window.VOICECARE_API.translateToEnglish({ text });
+      if (state.conversationPatientText !== text) return;
+      if (data?.translated && data.text) {
+        state.conversationPatientEnglish = data.text;
+        state.conversationTranslation = 'done';
+      } else {
+        state.conversationTranslation = 'unavailable';
+      }
+    } catch {
+      if (state.conversationPatientText !== text) return;
+      state.conversationTranslation = 'unavailable';
+    }
+
+    renderConversation();
+  }
+
   function renderConversation() {
     const thread = $('conversation-thread');
     if (!thread) return;
 
+    const complaint = state.conversationPatientText || 'No complaint recorded yet.';
+    const english = state.conversationPatientEnglish;
+    const complaintHtml = english
+      ? `<p>${escapeHtml(english)}</p>
+         <p class="conv-original">Patient's original words (${escapeHtml(
+           complaintLanguageLabel(complaint)
+         )}): ${escapeHtml(complaint)}</p>`
+      : `<p>${escapeHtml(complaint)}</p>${
+          state.conversationTranslation === 'loading'
+            ? '<p class="conv-original">Translating the complaint for the doctor…</p>'
+            : state.conversationTranslation === 'unavailable'
+              ? `<p class="conv-original">English translation is unavailable right now — showing the patient's original words.</p>`
+              : ''
+        }`;
+
     const bubbles = [
       `<div class="conv-bubble conv-bubble-patient">
-         <span class="conv-who">Patient's complaint</span>
-         <p>${escapeHtml(state.conversationPatientText || 'No complaint recorded yet.')}</p>
+         <span class="conv-who">Patient's complaint${english ? ' · English' : ''}</span>
+         ${complaintHtml}
        </div>`
     ];
 
@@ -938,15 +1013,27 @@
     }
   }
 
-  function startConversation({ patientText, isDemo = false }) {
-    // Same complaint keeps the turns already recorded, so going back from the
-    // summary does not throw away the doctor's questions.
-    if (state.conversationPatientText !== patientText) {
+  function startConversation({ patientText, isDemo = false, entry = null }) {
+    if (entry) {
+      // Opened from an existing summary: keep that visit and the questions
+      // already recorded, so "End conversation" rewrites this report instead of
+      // saving a second one.
+      state.currentEntry = entry;
+      state.conversation = (Array.isArray(entry.followUpAnswers) ? entry.followUpAnswers : [])
+        .filter(
+          (turn) => turn && String(turn.question || '').trim() && String(turn.answer || '').trim()
+        )
+        .map((turn) => ({ question: String(turn.question), answer: String(turn.answer) }));
+    } else if (state.conversationPatientText !== patientText) {
+      // Same complaint keeps the turns already recorded, so going back from the
+      // summary does not throw away the doctor's questions.
       state.conversation = [];
     }
     state.conversationPatientText = patientText;
     state.isSampleDemo = Boolean(isDemo);
     state.conversationSuggestions = [];
+    state.conversationPatientEnglish = '';
+    state.conversationTranslation = 'idle';
 
     const demoNote = $('conversation-demo-note');
     if (demoNote) demoNote.classList.toggle('hidden', !isDemo);
@@ -959,6 +1046,7 @@
     renderConversation();
     navigate('conversation');
     loadConversationSuggestions();
+    loadComplaintTranslation();
   }
 
   function addConversationTurn() {
@@ -2711,6 +2799,21 @@
         followUpAnswers: answers,
         endpoint: 'regenerate'
       });
+    });
+
+    // The doctor can read the summary first, then ask what it left out. Ending
+    // that conversation rewrites the same visit as the final report.
+    $('btn-summary-followup')?.addEventListener('click', () => {
+      const entry = state.currentEntry;
+      if (!entry?.patientText) {
+        showToast('Original description is unavailable. Record the complaint again.');
+        return;
+      }
+      if (navigator.onLine === false) {
+        showToast('You are offline. Follow-up questions need the AI backend.');
+        return;
+      }
+      startConversation({ patientText: entry.patientText, isDemo: Boolean(entry.isDemo), entry });
     });
 
     $('btn-go-pdf').addEventListener('click', () => {

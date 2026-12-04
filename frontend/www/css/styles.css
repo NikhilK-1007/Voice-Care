@@ -2260,6 +2260,15 @@ svg.icon-sm { width: 16px; height: 16px; stroke-width: 1.9; }
   margin-left: 16px;
 }
 
+.conv-bubble p.conv-original {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line-strong);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--ink-3);
+}
+
 .conv-who {
   font-size: 0.7rem;
   font-weight: 700;

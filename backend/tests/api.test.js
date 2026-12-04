@@ -230,6 +230,37 @@ test('HTTP API /api/health and /api/summarize work end-to-end in demo fallback m
     assert.equal(urgentJson.data.metadata.emergencyWarning.detected, true);
     assert.match(urgentJson.data.metadata.emergencyWarning.guidance, /108/);
 
+    // Complaint translation for the doctor never fails the consultation: without
+    // an AI key it hands back the patient's own words, untouched.
+    const translateRes = await fetch(`${baseUrl}/api/translate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'டாக்டர், எனக்கு உடம்பு சரியில்லை.' })
+    });
+    assert.equal(translateRes.status, 200);
+    const translateJson = await translateRes.json();
+    assert.equal(translateJson.success, true);
+    assert.equal(translateJson.data.translated, false);
+    assert.equal(translateJson.data.text, 'டாக்டர், எனக்கு உடம்பு சரியில்லை.');
+
+    // English input is never sent to the model or relabelled.
+    const englishTranslateRes = await fetch(`${baseUrl}/api/translate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'I have had a fever for two days.' })
+    });
+    assert.equal(englishTranslateRes.status, 200);
+    const englishTranslateJson = await englishTranslateRes.json();
+    assert.equal(englishTranslateJson.data.translated, false);
+    assert.equal(englishTranslateJson.data.source, 'already-english');
+
+    const emptyTranslateRes = await fetch(`${baseUrl}/api/translate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: '' })
+    });
+    assert.equal(emptyTranslateRes.status, 400);
+
     // Follow-up questions never need Gemini to work.
     const followRes = await fetch(`${baseUrl}/api/follow-up`, {
       method: 'POST',

@@ -141,6 +141,34 @@ window.VOICECARE_API = {
   },
 
   /**
+   * Translates the patient's complaint into English for the doctor.
+   * Resolves to { text, translated, source }; `translated: false` means the app
+   * should show the patient's original words.
+   */
+  async translateToEnglish({ text, signal }) {
+    const baseUrl = window.VOICECARE_CONFIG.getApiBaseUrl();
+    const res = await this.fetchWithTimeout(
+      `${baseUrl}/api/translate`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json'
+        },
+        body: JSON.stringify({ text }),
+        signal
+      },
+      25000
+    );
+
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json.success) {
+      throw new Error(json.error || 'Could not translate the complaint.');
+    }
+    return json.data;
+  },
+
+  /**
    * Sends a recorded voice clip to the backend for speech-to-text.
    * Resolves to { text, model }; `text` is empty when nothing was said.
    */

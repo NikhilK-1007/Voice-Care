@@ -67,8 +67,8 @@ flowchart LR
 1. **Welcome & Mode** — Start in **Guest Mode** or sign in with **Email / Google**.
 2. **Patients (Step 1)** — Tap **New consultation** or **Record**; if no active patient exists yet, VoiceCare guides you straight to **New patient** first (name, age, gender, blood group, allergies, emergency contact, and prescription photos/PDF) and then routes automatically to recording once saved.
 3. **Record / Demo Sample (Step 2)** — Dictate or type the patient's complaint in their regional language (or tap **Sample** for an isolated demo preview that does not modify any patient record).
-4. **Follow-up conversation (optional)** — Tap **Ask follow-up questions** to ask the patient what the complaint left out. Type each question and the patient's answer; VoiceCare suggests the questions still worth asking and skips the ones already answered. **End conversation** writes the summary from the complaint plus every answer.
-5. **AI Summary (Step 3)** — VoiceCare generates one doctor-ready English 8-section summary plus possible symptoms to ask about.
+4. **AI Summary (Step 3)** — VoiceCare generates one doctor-ready English 8-section summary plus possible symptoms to ask about. The complaint can be dictated or typed in any regional language; the summary the doctor reads is always English.
+5. **Follow-up conversation (optional, from the summary screen)** — Tap **Ask follow-up questions** on the summary to ask the patient what it left out. The complaint is translated into English for the doctor, with the patient's exact words kept underneath, and VoiceCare suggests the questions still worth asking while skipping the ones already answered. **End conversation** rewrites the same visit as the final report, using the complaint plus every answer, so nothing is duplicated in History.
 6. **Edit, Confirm & Share** — Correct any section, confirm, and export via PDF or Share sheet.
 7. **Doctor View Queue** — Track cumulative patient count and consultations in one place; tap **Mark reviewed** when finished to keep the summary on record in Doctor view while auto-removing the patient's record from **Patients**.
 
@@ -76,6 +76,8 @@ flowchart LR
 
 ## 🆕 Recent Updates
 
+- **Summary → Follow-up → Final Report:** The doctor can generate the summary first and then tap **Ask follow-up questions** on it. Each answer is added to that same visit, and **End conversation** rewrites the report from the complaint plus every answer instead of saving a second entry.
+- **English Complaint on the Doctor Screen:** `/api/translate` translates the patient's spoken or typed complaint into English for the follow-up screen, with the patient's original words kept beneath it. When translation is unavailable the app shows the original words with a short note rather than an error.
 - **Guided Intake Order & Button Reliability:** Fixed **New consultation**, **Record**, and **Continue** navigation when an active patient already exists, while still enforcing **Patient Details → Voice Input → Summary** when no active patient is selected.
 - **Regional Script Preservation:** `/api/transcribe` keeps spoken input in the selected regional language script rather than converting non-Hindi regional audio into Hindi, while still producing English summaries downstream.
 - **Doctor View Count & Auto-Cleanup on Review:** Added a live cumulative patient/visits/reviewed banner in **Doctor view**; grouped returning-patient consultations onto one card showing an incrementing **number of visits** badge and each visit's problem (`Visit 1`, `Visit 2`, …). Re-entering a returning patient merges old details/allergies/prescriptions instead of creating a duplicate patient or inflating patient count, while **Mark reviewed** preserves consultations in Doctor view and removes active records from **Patients**.
@@ -96,6 +98,7 @@ Voice-Care/
 │   ├── routes/
 │   │   ├── summary.js            # POST /api/summarize & /api/regenerate
 │   │   ├── followup.js           # POST /api/follow-up & /api/consultation/questions
+│   │   ├── translate.js          # POST /api/translate (complaint -> English for the doctor)
 │   │   └── transcribe.js         # POST /api/transcribe (base64 audio -> text)
 │   ├── services/
 │   │   ├── geminiService.js      # Gemini model chain, English pass, suggestions, demo fallback

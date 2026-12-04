@@ -1,24 +1,46 @@
 /**
- * VoiceCare complaint translation route
+ * VoiceCare translation route
  *
  * POST /api/translate
- *   The doctor reads the follow-up screen while the patient may have spoken a
- *   regional language. This returns the complaint in English so the doctor can
- *   read it, while the app keeps the patient's exact words beside it.
+ *   Body: { text, target? }
+ *   target 'en' (default) translates the patient's words into English for the
+ *   doctor. Any other target code shows the doctor's English question to the
+ *   patient in their own language, on the follow-up chat screen.
  *
- * This route never fails a consultation: when the AI cannot translate, it
+ * This route never fails a consultation: when no provider can translate, it
  * returns the original text with `translated: false` so the app shows the
  * patient's own words instead of an error.
  */
 
 const express = require('express');
 const { validatePatientInput, detectScriptLanguage } = require('../services/safetyValidator');
-const { translateTextToEnglish } = require('../services/geminiService');
+const { translateText } = require('../services/geminiService');
 
 const router = express.Router();
 
+// Languages the patient-facing chat can be shown in.
+const TARGET_LANGUAGES = new Set([
+  'en',
+  'hi',
+  'kn',
+  'ta',
+  'te',
+  'bn',
+  'gu',
+  'pa',
+  'ml',
+  'mr',
+  'or',
+  'ur'
+]);
+
+function sanitizeTarget(raw) {
+  const value = String(raw || 'en').trim().toLowerCase();
+  return TARGET_LANGUAGES.has(value) ? value : 'en';
+}
+
 router.post('/translate', async (req, res) => {
-  const { text } = req.body || {};
+  const { text, target } = req.body || {};
 
   const validation = validatePatientInput(text);
   if (!validation.valid) {
@@ -26,34 +48,46 @@ router.post('/translate', async (req, res) => {
   }
 
   const original = validation.text;
+  const safeTarget = sanitizeTarget(target);
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
 
-  // Already Latin-script English: nothing to translate, no API call.
-  if (detectScriptLanguage(original) === 'en') {
+  // Nothing to translate: the text is already in the requested language.
+  // Latin-script input maps to 'en', so English text is never sent to a model.
+  if (detectScriptLanguage(original) === safeTarget) {
     return res.json({
       success: true,
-      data: { text: original, translated: false, source: 'already-english' }
+      data: {
+        text: original,
+        translated: false,
+        source: safeTarget === 'en' ? 'already-english' : 'already-in-language',
+        target: safeTarget
+      }
     });
   }
 
   try {
-    const translated = await translateTextToEnglish(original);
+    const translated = await translateText(original, safeTarget);
     if (!translated) {
       return res.json({
         success: true,
-        data: { text: original, translated: false, source: 'unavailable' }
+        data: { text: original, translated: false, source: 'unavailable', target: safeTarget }
       });
     }
 
     return res.json({
       success: true,
-      data: { text: translated, translated: true, source: 'gemini' }
+      data: {
+        text: translated.text,
+        translated: true,
+        source: translated.source,
+        target: safeTarget
+      }
     });
   } catch (error) {
     console.error('[VoiceCare API] Translation error:', error.message);
     return res.json({
       success: true,
-      data: { text: original, translated: false, source: 'unavailable' }
+      data: { text: original, translated: false, source: 'unavailable', target: safeTarget }
     });
   }
 });

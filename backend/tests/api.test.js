@@ -109,8 +109,11 @@ test('enforceSummarySchema populates all 8 sections without inventing missing in
 test('HTTP API /api/health and /api/summarize work end-to-end in demo fallback mode', async () => {
   const originalKey = process.env.GEMINI_API_KEY;
   const originalFallback = process.env.ALLOW_DEMO_FALLBACK;
+  const originalRemoteTranslation = process.env.ALLOW_REMOTE_TRANSLATION;
   delete process.env.GEMINI_API_KEY;
   process.env.ALLOW_DEMO_FALLBACK = 'true';
+  // Tests must not depend on an outbound translation service.
+  process.env.ALLOW_REMOTE_TRANSLATION = 'false';
 
   const server = http.createServer(app);
   await new Promise((resolve) => server.listen(0, resolve));
@@ -254,6 +257,28 @@ test('HTTP API /api/health and /api/summarize work end-to-end in demo fallback m
     assert.equal(englishTranslateJson.data.translated, false);
     assert.equal(englishTranslateJson.data.source, 'already-english');
 
+    // A doctor's English question can be requested in the patient's language;
+    // with no provider reachable the original is returned instead of an error.
+    const toTamilRes = await fetch(`${baseUrl}/api/translate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'For how many days have you had this fever?', target: 'ta' })
+    });
+    assert.equal(toTamilRes.status, 200);
+    const toTamilJson = await toTamilRes.json();
+    assert.equal(toTamilJson.data.translated, false);
+    assert.equal(toTamilJson.data.target, 'ta');
+    assert.equal(toTamilJson.data.text, 'For how many days have you had this fever?');
+
+    // An unknown target falls back to English instead of erroring.
+    const badTargetRes = await fetch(`${baseUrl}/api/translate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'Are you able to eat?', target: 'xx' })
+    });
+    assert.equal(badTargetRes.status, 200);
+    assert.equal((await badTargetRes.json()).data.target, 'en');
+
     const emptyTranslateRes = await fetch(`${baseUrl}/api/translate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -353,6 +378,11 @@ test('HTTP API /api/health and /api/summarize work end-to-end in demo fallback m
     server.close();
     if (originalKey !== undefined) process.env.GEMINI_API_KEY = originalKey;
     if (originalFallback !== undefined) process.env.ALLOW_DEMO_FALLBACK = originalFallback;
+    if (originalRemoteTranslation !== undefined) {
+      process.env.ALLOW_REMOTE_TRANSLATION = originalRemoteTranslation;
+    } else {
+      delete process.env.ALLOW_REMOTE_TRANSLATION;
+    }
   }
 });
 

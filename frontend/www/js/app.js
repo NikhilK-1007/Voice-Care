@@ -47,6 +47,8 @@
     // patient's exact words on the follow-up screen.
     conversationPatientEnglish: '',
     conversationTranslation: 'idle',
+    // Language the patient's question is shown in ('ta', 'hi', 'en' …).
+    conversationLanguage: 'en',
     conversation: [],
     conversationSuggestions: [],
     conversationBusy: false,
@@ -788,7 +790,13 @@
       $('summary-answers-list').innerHTML = answers
         .map(
           (item) =>
-            `<li><strong>${escapeHtml(item.question || 'Question')}</strong><br />${escapeHtml(item.answer)}</li>`
+            `<li><strong>${escapeHtml(item.question || 'Question')}</strong><br />${escapeHtml(item.answer)}${
+              item.answerEnglish
+                ? `<br /><span style="color: var(--ink-3); font-size: 0.85rem;">In English: ${escapeHtml(
+                    item.answerEnglish
+                  )}</span>`
+                : ''
+            }</li>`
         )
         .join('');
     } else {
@@ -875,7 +883,7 @@
     renderConversation();
 
     try {
-      const data = await window.VOICECARE_API.translateToEnglish({ text });
+      const data = await window.VOICECARE_API.translate({ text, target: 'en' });
       if (state.conversationPatientText !== text) return;
       if (data?.translated && data.text) {
         state.conversationPatientEnglish = data.text;
@@ -891,54 +899,291 @@
     renderConversation();
   }
 
+  const SPEECH_LANG = {
+    en: 'en-IN',
+    hi: 'hi-IN',
+    kn: 'kn-IN',
+    ta: 'ta-IN',
+    te: 'te-IN',
+    bn: 'bn-IN',
+    gu: 'gu-IN',
+    pa: 'pa-IN',
+    ml: 'ml-IN',
+    mr: 'mr-IN',
+    or: 'or-IN',
+    ur: 'ur-IN'
+  };
+
+  /** The patient's language from the script they spoke or typed. */
+  function detectPatientLanguage(text) {
+    const value = String(text || '');
+    if (/[\u0B80-\u0BFF]/.test(value)) return 'ta';
+    if (/[\u0C80-\u0CFF]/.test(value)) return 'kn';
+    if (/[\u0C00-\u0C7F]/.test(value)) return 'te';
+    if (/[\u0900-\u097F]/.test(value)) return 'hi';
+    if (/[\u0980-\u09FF]/.test(value)) return 'bn';
+    if (/[\u0A80-\u0AFF]/.test(value)) return 'gu';
+    if (/[\u0A00-\u0A7F]/.test(value)) return 'pa';
+    if (/[\u0D00-\u0D7F]/.test(value)) return 'ml';
+    if (/[\u0B00-\u0B7F]/.test(value)) return 'or';
+    if (/[\u0600-\u06FF]/.test(value)) return 'ur';
+    return 'en';
+  }
+
+  function scriptLanguageName(code) {
+    return (
+      {
+        ta: 'Tamil',
+        kn: 'Kannada',
+        te: 'Telugu',
+        hi: 'Hindi',
+        bn: 'Bengali',
+        gu: 'Gujarati',
+        pa: 'Punjabi',
+        ml: 'Malayalam',
+        or: 'Odia',
+        ur: 'Urdu'
+      }[code] || 'English'
+    );
+  }
+
+  /** Phones can read text aloud, so a patient who cannot read can still follow. */
+  function speechAvailable() {
+    return (
+      typeof window.speechSynthesis !== 'undefined' &&
+      typeof window.SpeechSynthesisUtterance !== 'undefined'
+    );
+  }
+
+  function speakText(text, langCode) {
+    if (!speechAvailable() || !text) return false;
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new window.SpeechSynthesisUtterance(String(text));
+      utterance.lang = SPEECH_LANG[langCode] || 'en-IN';
+      utterance.rate = 0.9;
+      window.speechSynthesis.speak(utterance);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function speakButton(turnIndex, part, langCode) {
+    if (!speechAvailable()) return '';
+    return `<button class="speak-btn" type="button" data-speak-turn="${turnIndex}" data-speak-part="${escapeHtml(
+      part
+    )}" data-speak-lang="${escapeHtml(langCode)}">
+      <svg class="icon icon-sm" aria-hidden="true"><use href="#i-speaker"></use></svg>
+      Tap to hear
+    </button>`;
+  }
+
+  function speakTurn(button) {
+    const part = button.getAttribute('data-speak-part');
+    const langCode = button.getAttribute('data-speak-lang') || 'en';
+    const turnIndex = Number(button.getAttribute('data-speak-turn'));
+
+    const text =
+      part === 'complaint'
+        ? state.conversationPatientText
+        : part === 'question'
+          ? state.conversation[turnIndex]?.questionLocal ||
+            state.conversation[turnIndex]?.question
+          : state.conversation[turnIndex]?.answer;
+
+    if (!speakText(text, langCode)) {
+      showToast('This phone cannot read text aloud. Please read it to the patient.');
+    }
+  }
+
+  /**
+   * The doctor writes in English; the patient sees the same question in their
+   * own language, with a button that speaks it out loud.
+   */
+  async function translateQuestion(turn) {
+    const lang = state.conversationLanguage || 'en';
+    if (lang === 'en') {
+      renderConversation();
+      return;
+    }
+    try {
+      const data = await window.VOICECARE_API.translate({ text: turn.question, target: lang });
+      if (data?.translated && data.text) turn.questionLocal = data.text;
+    } catch {
+      turn.questionLocal = '';
+    }
+    renderConversation();
+  }
+
+  /** The patient may answer in their language; the doctor sees it in English. */
+  async function translateAnswer(turn) {
+    if (!needsEnglishTranslation(turn.answer)) {
+      renderConversation();
+      return;
+    }
+    try {
+      const data = await window.VOICECARE_API.translate({ text: turn.answer, target: 'en' });
+      if (data?.translated && data.text) turn.answerEnglish = data.text;
+    } catch {
+      turn.answerEnglish = '';
+    }
+    renderConversation();
+  }
+
+  function showQuestionToPatient() {
+    const question = sanitizeInput($('conversation-question').value, 300);
+    if (!question) {
+      showToast("Type the doctor's question first.");
+      $('conversation-question').focus();
+      return;
+    }
+
+    const last = state.conversation[state.conversation.length - 1];
+    let turn;
+    if (last && !last.answer) {
+      // Re-sending replaces the question the patient has not answered yet.
+      turn = last;
+      turn.question = question;
+      turn.questionLocal = '';
+    } else {
+      if (state.conversation.length >= MAX_CONVERSATION_TURNS) {
+        showToast('That is enough for one consultation — end the conversation to create the summary.');
+        return;
+      }
+      turn = { question, questionLocal: '', answer: '', answerEnglish: '' };
+      state.conversation.push(turn);
+    }
+
+    $('conversation-question').value = '';
+    setConversationStatus('');
+    renderConversation();
+    translateQuestion(turn);
+    $('conversation-answer')?.focus();
+  }
+
+  function addConversationTurn() {
+    const answer = sanitizeInput($('conversation-answer').value, 1000);
+    if (!answer) {
+      showToast("Type or dictate the patient's answer first.");
+      $('conversation-answer').focus();
+      return;
+    }
+
+    const last = state.conversation[state.conversation.length - 1];
+    if (!last || last.answer) {
+      showToast('Show the patient a question first, then add their answer.');
+      $('conversation-question').focus();
+      return;
+    }
+
+    last.answer = answer;
+    last.answerEnglish = '';
+    $('conversation-answer').value = '';
+    setConversationStatus('');
+    renderConversation();
+    translateAnswer(last);
+  }
+
   function renderConversation() {
     const thread = $('conversation-thread');
     if (!thread) return;
 
     const complaint = state.conversationPatientText || 'No complaint recorded yet.';
     const english = state.conversationPatientEnglish;
-    const complaintHtml = english
-      ? `<p>${escapeHtml(english)}</p>
-         <p class="conv-original">Patient's original words (${escapeHtml(
-           complaintLanguageLabel(complaint)
-         )}): ${escapeHtml(complaint)}</p>`
-      : `<p>${escapeHtml(complaint)}</p>${
-          state.conversationTranslation === 'loading'
-            ? '<p class="conv-original">Translating the complaint for the doctor…</p>'
-            : state.conversationTranslation === 'unavailable'
-              ? `<p class="conv-original">English translation is unavailable right now — showing the patient's original words.</p>`
-              : ''
-        }`;
+    const lang = state.conversationLanguage || detectPatientLanguage(complaint);
+    const langLabel = scriptLanguageName(lang);
+    const bubbles = [];
 
-    const bubbles = [
-      `<div class="conv-bubble conv-bubble-patient">
-         <span class="conv-who">Patient's complaint${english ? ' · English' : ''}</span>
-         ${complaintHtml}
+    // What the doctor reads: the complaint in English (when translated) with the
+    // patient's own words underneath.
+    bubbles.push(
+      `<div class="chat-row chat-row-doctor">
+         <div class="chat-bubble chat-bubble-doctor">
+           <span class="chat-who">Patient's complaint${english ? ' · English' : ''}</span>
+           <p>${escapeHtml(english || complaint)}</p>
+           ${
+             english
+               ? `<p class="chat-original">Original words (${escapeHtml(
+                   complaintLanguageLabel(complaint)
+                 )}): ${escapeHtml(complaint)}</p>`
+               : state.conversationTranslation === 'loading'
+                 ? '<p class="chat-original">Translating the complaint…</p>'
+                 : state.conversationTranslation === 'unavailable'
+                   ? '<p class="chat-original">English translation is unavailable right now — showing the patient\'s original words.</p>'
+                   : ''
+           }
+         </div>
        </div>`
-    ];
+    );
 
-    state.conversation.forEach((turn) => {
+    // What the patient sees on the same phone: their own language, read aloud.
+    if (lang !== 'en') {
       bubbles.push(
-        `<div class="conv-bubble conv-bubble-doctor">
-           <span class="conv-who">Doctor asked</span>
-           <p>${escapeHtml(turn.question)}</p>
-         </div>`,
-        `<div class="conv-bubble conv-bubble-patient">
-           <span class="conv-who">Patient answered</span>
-           <p>${escapeHtml(turn.answer)}</p>
+        `<div class="chat-row chat-row-patient">
+           <div class="chat-bubble chat-bubble-patient">
+             <span class="chat-who">Patient · ${escapeHtml(langLabel)}</span>
+             <p lang="${escapeHtml(lang)}">${escapeHtml(complaint)}</p>
+             ${speakButton(-1, 'complaint', lang)}
+           </div>
          </div>`
       );
+    }
+
+    state.conversation.forEach((turn, index) => {
+      if (turn.question) {
+        bubbles.push(
+          `<div class="chat-row chat-row-doctor">
+             <div class="chat-bubble chat-bubble-doctor">
+               <span class="chat-who">You asked · English</span>
+               <p>${escapeHtml(turn.question)}</p>
+             </div>
+           </div>`,
+          `<div class="chat-row chat-row-patient">
+             <div class="chat-bubble chat-bubble-patient">
+               <span class="chat-who">Shown to patient${
+                 turn.questionLocal ? ` · ${escapeHtml(langLabel)}` : ''
+               }</span>
+               <p lang="${escapeHtml(lang)}">${escapeHtml(turn.questionLocal || turn.question)}</p>
+               ${
+                 turn.questionLocal || lang === 'en'
+                   ? speakButton(index, 'question', lang)
+                   : '<p class="chat-original">Translation unavailable — read the English question to the patient.</p>'
+               }
+             </div>
+           </div>`
+        );
+      }
+
+      if (turn.answer) {
+        bubbles.push(
+          `<div class="chat-row chat-row-patient">
+             <div class="chat-bubble chat-bubble-patient">
+               <span class="chat-who">Patient answered · ${escapeHtml(
+                 complaintLanguageLabel(turn.answer)
+               )}</span>
+               <p>${escapeHtml(turn.answer)}</p>
+               ${
+                 turn.answerEnglish
+                   ? `<p class="chat-original">In English: ${escapeHtml(turn.answerEnglish)}</p>`
+                   : ''
+               }
+             </div>
+           </div>`
+        );
+      } else if (turn.question) {
+        bubbles.push('<p class="chat-waiting">Waiting for the patient\'s answer…</p>');
+      }
     });
 
     thread.innerHTML = bubbles.join('');
 
     const note = $('conversation-turn-note');
     if (note) {
-      note.textContent = state.conversation.length
-        ? `${state.conversation.length} answer${
-            state.conversation.length === 1 ? '' : 's'
-          } added to this consultation.`
-        : 'No answers yet. Ask the patient, then add the answer below.';
+      const answered = state.conversation.filter((turn) => turn.answer).length;
+      note.textContent = answered
+        ? `${answered} answer${answered === 1 ? '' : 's'} added to this consultation.`
+        : 'No answers yet. Ask the patient, then add their answer below.';
     }
 
     const endLabel = $('conversation-end-label');
@@ -948,69 +1193,6 @@
         : 'End conversation';
     }
 
-    renderConversationSuggestions();
-  }
-
-  function renderConversationSuggestions() {
-    const wrap = $('conversation-suggestions');
-    if (!wrap) return;
-
-    if (state.conversationBusy) {
-      wrap.innerHTML = '<p class="panel-sub">Preparing the next questions…</p>';
-      return;
-    }
-
-    const items = Array.isArray(state.conversationSuggestions)
-      ? state.conversationSuggestions.filter(Boolean)
-      : [];
-
-    wrap.innerHTML = items.length
-      ? items
-          .map(
-            (question) =>
-              `<button class="conv-suggestion" type="button" data-conversation-suggestion="${escapeHtml(
-                question
-              )}">${escapeHtml(question)}</button>`
-          )
-          .join('')
-      : '<p class="panel-sub">No more suggestions — ask your own question, or end the conversation.</p>';
-  }
-
-  async function loadConversationSuggestions() {
-    if (!state.conversationPatientText) return;
-
-    // A newer answer invalidates any suggestion request still in flight.
-    const requestId = state.conversationRequestId + 1;
-    state.conversationRequestId = requestId;
-
-    if (navigator.onLine === false) {
-      state.conversationSuggestions = [];
-      renderConversationSuggestions();
-      return;
-    }
-
-    state.conversationBusy = true;
-    renderConversationSuggestions();
-
-    try {
-      const data = await window.VOICECARE_API.getConsultationQuestions({
-        patientText: state.conversationPatientText,
-        conversation: state.conversation,
-        language: state.language
-      });
-      if (requestId !== state.conversationRequestId) return;
-      state.conversationSuggestions = Array.isArray(data?.followUpQuestions)
-        ? data.followUpQuestions.slice(0, 3)
-        : [];
-    } catch {
-      if (requestId !== state.conversationRequestId) return;
-      state.conversationSuggestions = [];
-    } finally {
-      if (requestId === state.conversationRequestId) {
-        state.conversationBusy = false;
-        renderConversationSuggestions();
-      }
-    }
   }
 
   function startConversation({ patientText, isDemo = false, entry = null }) {
@@ -1023,7 +1205,12 @@
         .filter(
           (turn) => turn && String(turn.question || '').trim() && String(turn.answer || '').trim()
         )
-        .map((turn) => ({ question: String(turn.question), answer: String(turn.answer) }));
+        .map((turn) => ({
+          question: String(turn.question),
+          questionLocal: String(turn.questionLocal || ''),
+          answer: String(turn.answer),
+          answerEnglish: String(turn.answerEnglish || '')
+        }));
     } else if (state.conversationPatientText !== patientText) {
       // Same complaint keeps the turns already recorded, so going back from the
       // summary does not throw away the doctor's questions.
@@ -1031,6 +1218,8 @@
     }
     state.conversationPatientText = patientText;
     state.isSampleDemo = Boolean(isDemo);
+    // The patient's question is shown in the language they spoke.
+    state.conversationLanguage = detectPatientLanguage(patientText);
     state.conversationSuggestions = [];
     state.conversationPatientEnglish = '';
     state.conversationTranslation = 'idle';
@@ -1045,36 +1234,7 @@
 
     renderConversation();
     navigate('conversation');
-    loadConversationSuggestions();
     loadComplaintTranslation();
-  }
-
-  function addConversationTurn() {
-    const question = sanitizeInput($('conversation-question').value, 300);
-    const answer = sanitizeInput($('conversation-answer').value, 1000);
-
-    if (!question) {
-      showToast("Type the doctor's question first.");
-      $('conversation-question').focus();
-      return;
-    }
-    if (!answer) {
-      showToast("Type the patient's answer first.");
-      $('conversation-answer').focus();
-      return;
-    }
-    if (state.conversation.length >= MAX_CONVERSATION_TURNS) {
-      showToast('That is enough for one consultation — end the conversation to create the summary.');
-      return;
-    }
-
-    state.conversation.push({ question, answer });
-    $('conversation-question').value = '';
-    $('conversation-answer').value = '';
-    setConversationStatus('');
-
-    renderConversation();
-    loadConversationSuggestions();
   }
 
   /** "End conversation": the summary is written from the complaint + answers. */
@@ -1085,7 +1245,14 @@
       return;
     }
 
-    const turns = state.conversation.slice();
+    // A question the patient never answered must not reach the report.
+    const turns = state.conversation
+      .filter((turn) => turn && String(turn.question || '').trim() && String(turn.answer || '').trim())
+      .map((turn) => ({
+        question: turn.question,
+        answer: turn.answer,
+        answerEnglish: turn.answerEnglish || ''
+      }));
     const isDemo = Boolean(state.isSampleDemo);
 
     // Any pending suggestion request belongs to the conversation being closed.
@@ -2495,25 +2662,28 @@
       startConversation({ patientText: text, isDemo });
     });
 
+    $('btn-conversation-show').addEventListener('click', showQuestionToPatient);
     $('btn-conversation-add').addEventListener('click', addConversationTurn);
     $('btn-conversation-end').addEventListener('click', endConversation);
 
-    $('conversation-suggestions').addEventListener('click', (event) => {
-      const btn = event.target.closest('[data-conversation-suggestion]');
-      if (!btn) return;
-      $('conversation-question').value =
-        btn.getAttribute('data-conversation-suggestion') || '';
-      $('conversation-answer').focus();
+    // Read a question or the complaint aloud on the phone.
+    $('conversation-thread').addEventListener('click', (event) => {
+      const btn = event.target.closest('.speak-btn');
+      if (btn) speakTurn(btn);
     });
 
-    // Ctrl/Cmd + Enter adds the answer without reaching for the button.
-    ['conversation-question', 'conversation-answer'].forEach((id) => {
-      $(id)?.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-          event.preventDefault();
-          addConversationTurn();
-        }
-      });
+    // Ctrl/Cmd + Enter sends the step that is filled in.
+    $('conversation-question')?.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        showQuestionToPatient();
+      }
+    });
+    $('conversation-answer')?.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        addConversationTurn();
+      }
     });
 
     // 5b. Patient records — add or edit one patient, with their prescription.

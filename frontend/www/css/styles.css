@@ -2277,6 +2277,104 @@ svg.icon-sm { width: 16px; height: 16px; stroke-width: 1.9; }
   color: var(--ink-3);
 }
 
+/* Doctor ↔ patient chat: the doctor reads English, the patient sees and
+   hears their own language. */
+.chat-thread {
+  display: block;
+  max-height: none;
+  padding: 2px 0 12px;
+}
+
+.chat-row {
+  display: flex;
+  margin-bottom: 8px;
+}
+
+.chat-row-doctor {
+  justify-content: flex-end;
+}
+
+.chat-row-patient {
+  justify-content: flex-start;
+}
+
+.chat-bubble {
+  max-width: 88%;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 10px 13px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.chat-bubble p {
+  margin: 4px 0 0;
+  font-size: 0.94rem;
+  line-height: 1.55;
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-bubble-doctor {
+  background: var(--accent-soft);
+  border-color: #d0e5de;
+}
+
+.chat-bubble-patient {
+  background: var(--surface-sunk);
+  border-color: var(--line-strong);
+}
+
+.chat-who {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.chat-bubble p.chat-original {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line-strong);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--ink-3);
+}
+
+.chat-waiting {
+  margin: 0 0 10px 4px;
+  font-size: 0.78rem;
+  font-style: italic;
+  color: var(--ink-3);
+}
+
+.speak-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.speak-btn:active {
+  transform: scale(0.98);
+}
+
+.chat-send {
+  width: 100%;
+  margin-top: 10px;
+}
+
 .conv-suggestion {
   display: block;
   width: 100%;

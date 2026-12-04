@@ -115,7 +115,13 @@ window.VOICECARE_PDF = (() => {
     const answers = (entry.followUpAnswers || []).filter((a) => a && a.answer);
     if (answers.length) {
       lines.push('', 'FOLLOW-UP ANSWERS GIVEN BY THE PATIENT:');
-      answers.forEach((a) => lines.push(`Q: ${a.question}`, `A: ${a.answer}`));
+      answers.forEach((a) =>
+        lines.push(
+          `Q: ${a.question}`,
+          `A: ${a.answer}`,
+          ...(a.answerEnglish ? [`A (English): ${a.answerEnglish}`] : [])
+        )
+      );
     }
 
     const possible = (Array.isArray(entry.possibleSymptoms) ? entry.possibleSymptoms : [])
@@ -349,7 +355,14 @@ window.VOICECARE_PDF = (() => {
       doc.text('FOLLOW-UP ANSWERS GIVEN BY THE PATIENT', margin, y);
       y += 5;
       doc.setTextColor(30, 41, 59);
-      const answerText = answers.map((a) => `Q: ${a.question}\nA: ${a.answer}`).join('\n');
+      const answerText = answers
+        .map(
+          (a) =>
+            `Q: ${a.question}\nA: ${a.answer}${
+              a.answerEnglish ? `\nA (English): ${a.answerEnglish}` : ''
+            }`
+        )
+        .join('\n');
       y = drawTextBlock(doc, answerText, margin, y, maxWidth - 6, { fontSize: 9.5 });
       y += 4;
     }

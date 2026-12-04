@@ -43,6 +43,7 @@
     <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.8.8c0 1.7-2.3 2.2-2.3 3.7M12 17.2h.01"/></symbol>
     <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="m12 3 1.8 4.8L18.5 9.5l-4.7 1.7L12 16l-1.8-4.8L5.5 9.5l4.7-1.7z"/><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></symbol>
     <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></symbol>
+    <symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9v6h3l4 3V6L7 9H4z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/></symbol>
     <symbol id="i-accessibility" viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="1.5"/><path d="M5 8h14M12 8v6m0 0-3 6m3-6 3 6"/></symbol>
   </svg>
 
@@ -560,9 +561,8 @@
           <p class="eyebrow">Ask the patient</p>
           <h2 class="page-title">Follow-up conversation</h2>
           <p class="page-sub" id="conversation-sub">
-            Ask what the complaint left out — how long, how bad, medicines — and add each answer.
-            The complaint is translated into English for you; the patient's exact words stay below it.
-            End the conversation to write the final report.
+            Ask your own questions in English. Each one is shown to the patient in their language and
+            can be read aloud. End the conversation to write the final report.
           </p>
         </div>
 
@@ -570,16 +570,20 @@
           Demo sample · This conversation is not attached to any patient record.
         </p>
 
-        <div id="conversation-thread" class="conversation-thread" aria-live="polite"></div>
+        <div id="conversation-thread" class="conversation-thread chat-thread" aria-live="polite"></div>
         <p id="conversation-turn-note" class="panel-sub" style="margin: 0 0 12px;"></p>
 
-        <section class="panel">
+        <section class="panel chat-composer">
           <div class="panel-head">
-            <h3 class="panel-title">Ask a question</h3>
-            <p class="panel-sub">Type or dictate the question you asked out loud, then the patient's answer.</p>
+            <h3 class="panel-title">Ask the patient</h3>
+            <p class="panel-sub">
+              Type your question in English. The patient sees it in their own language, with a
+              button that reads it out loud.
+            </p>
           </div>
+
           <div class="field">
-            <label class="field-label" for="conversation-question">Doctor's question</label>
+            <label class="field-label" for="conversation-question">Your question (English)</label>
             <textarea
               id="conversation-question"
               class="textarea"
@@ -600,18 +604,20 @@
               </button>
               <span id="conversation-question-timer" class="mic-timer" hidden>00:00</span>
             </div>
-            <p class="panel-sub" style="margin-top: 6px;">
-              The doctor can tap the mic and speak the question instead of typing it.
-            </p>
+            <button id="btn-conversation-show" class="btn btn-secondary btn-sm chat-send" type="button">
+              <svg class="icon icon-sm" aria-hidden="true"><use href="#i-speaker"></use></svg>
+              Show question to patient
+            </button>
           </div>
-          <div class="field" style="margin-top: 12px;">
+
+          <div class="field" style="margin-top: 16px;">
             <label class="field-label" for="conversation-answer">Patient's answer</label>
             <textarea
               id="conversation-answer"
               class="textarea"
               rows="2"
               maxlength="1000"
-              placeholder="e.g. Four days now — it started on Sunday."
+              placeholder="Speak or type what the patient said"
             ></textarea>
             <div class="answer-mic-row">
               <button
@@ -627,22 +633,15 @@
               <span id="conversation-timer" class="mic-timer" hidden>00:00</span>
             </div>
             <p class="panel-sub" style="margin-top: 6px;">
-              If the patient cannot type, tap the mic and speak the answer.
+              Answer in the patient's language — VoiceCare shows you the English meaning.
             </p>
           </div>
+
           <p id="conversation-status" class="voice-status" role="status" aria-live="polite"></p>
-          <button id="btn-conversation-add" class="btn btn-secondary" type="button" style="margin-top: 10px;">
+          <button id="btn-conversation-add" class="btn btn-primary chat-send" type="button" style="margin-top: 10px;">
             <svg class="icon icon-sm" aria-hidden="true"><use href="#i-plus"></use></svg>
             Add answer
           </button>
-        </section>
-
-        <section class="panel panel-tint">
-          <div class="panel-head">
-            <h3 class="panel-title">Suggested questions</h3>
-            <p class="panel-sub">AI suggestions for what is still missing — not the patient's words.</p>
-          </div>
-          <div id="conversation-suggestions"></div>
         </section>
 
         <button id="btn-conversation-end" class="btn btn-gold" type="button">

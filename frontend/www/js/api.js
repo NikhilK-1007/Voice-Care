@@ -141,11 +141,13 @@ window.VOICECARE_API = {
   },
 
   /**
-   * Translates the patient's complaint into English for the doctor.
-   * Resolves to { text, translated, source }; `translated: false` means the app
-   * should show the patient's original words.
+   * Translates text between English and the patient's language.
+   * `target` 'en' turns the patient's words into English for the doctor; any
+   * other code turns the doctor's English question into the patient's language.
+   * Resolves to { text, translated, source, target }; `translated: false` means
+   * the app should show the original words.
    */
-  async translateToEnglish({ text, signal }) {
+  async translate({ text, target = 'en', signal }) {
     const baseUrl = window.VOICECARE_CONFIG.getApiBaseUrl();
     const res = await this.fetchWithTimeout(
       `${baseUrl}/api/translate`,
@@ -155,7 +157,7 @@ window.VOICECARE_API = {
           'Content-Type': 'application/json',
           Accept: 'application/json'
         },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({ text, target }),
         signal
       },
       25000
@@ -163,7 +165,7 @@ window.VOICECARE_API = {
 
     const json = await res.json().catch(() => ({}));
     if (!res.ok || !json.success) {
-      throw new Error(json.error || 'Could not translate the complaint.');
+      throw new Error(json.error || 'Could not translate the text.');
     }
     return json.data;
   },

@@ -40,10 +40,10 @@ const RETRYABLE_STATUS = new Set([404, 408, 425, 429, 500, 502, 503, 504]);
 // model to eat the entire budget and push the request into the fallback before a
 // working model was ever tried, so the timeout is lower and the chain starts
 // with the fastest tier.
-const REQUEST_TIMEOUT_MS = 20000;
-const ATTEMPTS_PER_MODEL = 2;
+const REQUEST_TIMEOUT_MS = 9000;
+const ATTEMPTS_PER_MODEL = 1;
 // Never keep a caller waiting indefinitely while we walk the model chain.
-const TOTAL_BUDGET_MS = 50000;
+const TOTAL_BUDGET_MS = 22000;
 
 const SUMMARY_SECTION_PROPERTIES = {
   mainHealthConcern: {
@@ -400,8 +400,22 @@ async function translateSectionsToEnglish(sections) {
  * English without waiting for a summary.
  * ------------------------------------------------------------------ */
 
-const TEXT_TRANSLATE_TIMEOUT_MS = 15000;
-const TEXT_TRANSLATE_BUDGET_MS = 18000;
+const TEXT_TRANSLATE_TIMEOUT_MS = 4500;
+const TEXT_TRANSLATE_BUDGET_MS = 7000;
+const translationCache = new Map();
+
+function getCachedTranslation(text, target) {
+  return translationCache.get(`${target}:${text}`) || null;
+}
+
+function setCachedTranslation(text, target, result) {
+  if (!result) return;
+  if (translationCache.size >= 300) {
+    const firstKey = translationCache.keys().next().value;
+    if (firstKey) translationCache.delete(firstKey);
+  }
+  translationCache.set(`${target}:${text}`, result);
+}
 
 /** Languages a doctor's question can be shown in on the patient's phone. */
 const TARGET_LANGUAGE_NAMES = {
@@ -501,8 +515,7 @@ async function translateTextWithGemini(text, target = 'en') {
       ],
       generationConfig: {
         temperature: 0.1,
-        maxOutputTokens: 1024,
-        thinkingConfig: { thinkingLevel: 'low' }
+        maxOutputTokens: 1024
       }
     };
 
@@ -552,6 +565,7 @@ async function translateTextWithGemini(text, target = 'en') {
       if (!isUsableTranslation(translated, target)) continue;
 
       lastGeminiFailure = null;
+      rememberWorkingModel(model);
       return translated.slice(0, 5000);
     } catch {
       // Try the next model, then give up quietly.
@@ -625,7 +639,7 @@ async function translateTextWithGoogle(text, target) {
 
   const to = target === 'en' ? 'en' : target;
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 12000);
+  const timeoutId = setTimeout(() => controller.abort(), 4500);
 
   try {
     const response = await fetch(
@@ -659,15 +673,32 @@ async function translateTextWithGoogle(text, target) {
 async function translateText(text, target = 'en') {
   const code = String(target || 'en').trim().toLowerCase();
   const safeTarget = TARGET_LANGUAGE_NAMES[code] ? code : 'en';
+  const source = String(text || '').trim();
+  if (!source) return null;
 
-  const byGemini = await translateTextWithGemini(text, safeTarget);
-  if (byGemini) return { text: byGemini, source: 'gemini' };
+  const cached = getCachedTranslation(source, safeTarget);
+  if (cached) return cached;
 
-  const byMyMemory = await translateTextWithMyMemory(text, safeTarget);
-  if (byMyMemory) return { text: byMyMemory, source: 'mymemory' };
+  const byGemini = await translateTextWithGemini(source, safeTarget);
+  if (byGemini) {
+    const res = { text: byGemini, source: 'gemini' };
+    setCachedTranslation(source, safeTarget, res);
+    return res;
+  }
 
-  const byGoogle = await translateTextWithGoogle(text, safeTarget);
-  if (byGoogle) return { text: byGoogle, source: 'google' };
+  const byGoogle = await translateTextWithGoogle(source, safeTarget);
+  if (byGoogle) {
+    const res = { text: byGoogle, source: 'google' };
+    setCachedTranslation(source, safeTarget, res);
+    return res;
+  }
+
+  const byMyMemory = await translateTextWithMyMemory(source, safeTarget);
+  if (byMyMemory) {
+    const res = { text: byMyMemory, source: 'mymemory' };
+    setCachedTranslation(source, safeTarget, res);
+    return res;
+  }
 
   return null;
 }
@@ -1119,7 +1150,7 @@ async function generateHealthSummary({ patientText, language = 'en', extraNotes 
   for (const model of models) {
     if (Date.now() - startedAt > TOTAL_BUDGET_MS) break;
 
-    let withThinking = true;
+    let withThinking = false;
 
     for (let attempt = 1; attempt <= ATTEMPTS_PER_MODEL; attempt += 1) {
       const result = await callModel({
@@ -1404,7 +1435,7 @@ async function transcribeAudio({ audioBase64, mimeType, language = 'auto' }) {
   for (const model of getTranscribeChain()) {
     if (Date.now() - startedAt > TRANSCRIBE_BUDGET_MS) break;
 
-    let withThinking = true;
+    let withThinking = false;
 
     for (let attempt = 1; attempt <= 2; attempt += 1) {
       const result = await callTranscribeModel({

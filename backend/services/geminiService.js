@@ -166,8 +166,50 @@ const FOLLOW_UP_SCHEMA = {
 };
 
 /**
- * Ordered list of models to try. The configured model comes first, then any
- * GEMINI_MODEL_FALLBACKS list, then known-good flash models for this API tier.
+ * Models verified against the live Gemini API (checked December 2026).
+ *
+ * Do not add unverified names here. Measured on the same key and payload:
+ * - gemini-3.5-flash-lite / gemini-3.1-flash-lite / gemini-3.5-flash answer 200
+ *   in 1.4-3 s;
+ * - gemini-2.5-flash is retired and answers 404 for new users;
+ * - gemini-3.8-flash answers 503 "high demand" most of the time;
+ * - gemini-flash-latest hangs until the request times out, so it burned the
+ *   whole budget and turned a working summary into an error on the phone.
+ */
+const VERIFIED_MODELS = [
+  // Lite first: the fastest tier for the full dual-language schema, which
+  // matters on a phone's mobile data connection.
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite',
+  'gemini-3.5-flash'
+];
+
+/**
+ * Last Gemini failure, kept so /api/health can explain a deployment that is up
+ * but cannot generate anything. Never contains the API key.
+ */
+let lastGeminiFailure = null;
+
+function recordGeminiFailure(stage, status, body) {
+  lastGeminiFailure = {
+    stage,
+    status: status || 'network',
+    message: String(body || '')
+      .replace(/key=[^&\s"]+/gi, 'key=***')
+      .replace(/\s+/g, ' ')
+      .slice(0, 200),
+    at: new Date().toISOString()
+  };
+}
+
+function getLastGeminiFailure() {
+  return lastGeminiFailure;
+}
+
+/**
+ * Ordered list of models to try. The verified fastest model comes first, then
+ * the configured model (which may be a deployment's own choice), then any
+ * GEMINI_MODEL_FALLBACKS list, then the remaining verified models.
  */
 function getModelChain() {
   const configured = process.env.GEMINI_MODEL?.trim();
@@ -176,17 +218,9 @@ function getModelChain() {
     .map((m) => m.trim())
     .filter(Boolean);
 
-  const chain = [
-    // The lite flash tier is the fastest and the most reliably available; it has
-    // been measured at 2-4 s for the full dual-language schema, which matters on
-    // a slow phone connection. The configured model follows it.
-    'gemini-3.1-flash-lite',
-    configured,
-    ...extra,
-    'gemini-3.7-flash',
-    'gemini-3.5-flash',
-    'gemini-flash-latest'
-  ].filter(Boolean);
+  const chain = [VERIFIED_MODELS[0], configured, ...extra, ...VERIFIED_MODELS.slice(1)].filter(
+    Boolean
+  );
 
   const ordered = [...new Set(chain)];
 
@@ -458,7 +492,7 @@ function withClarifications(patientText, extraNotes) {
  * @param {string} patientText
  * @param {string} language
  */
-function buildDemoFallbackSummary(patientText, language) {
+function buildDemoFallbackSummary(patientText, language, reason = '') {
   // Never echo unreadable text back to a doctor as if it were a symptom.
   if ((patientText.match(/\p{L}/gu) || []).length < 4) {
     const emptySections = {
@@ -486,7 +520,8 @@ function buildDemoFallbackSummary(patientText, language) {
 
   const normalizeSentence = (s) =>
     s
-      .replace(/^(?:i\s+(?:have|am|feel|am\s+feeling|get|got)\s+)/i, '')
+      .replace(/^(?:i\s+)?(?:(?:have|had|am|feel|get|got|been|still)\b\s*)+/i, '')
+      .replace(/^(?:a|an|the)\s+/i, '')
       .replace(/^(?:मुझे|ಮನಗೆ|ನನಗೆ)\s*/i, '')
       .trim();
 
@@ -597,7 +632,8 @@ function buildDemoFallbackSummary(patientText, language) {
   }
 
   return enforceSummarySchema(rawSummary, patientText, language, 'demo-fallback', {
-    demoReason: 'The AI model could not be reached, so a basic local extractor was used.'
+    demoReason:
+      reason || 'The AI model could not be reached, so a basic local extractor was used.'
   });
 }
 
@@ -720,6 +756,7 @@ async function generateHealthSummary({ patientText, language = 'en', extraNotes 
   const startedAt = Date.now();
   let emptySummary = null;
   let emptyCount = 0;
+  let fatalFailure = null;
 
   for (const model of models) {
     if (Date.now() - startedAt > TOTAL_BUDGET_MS) break;
@@ -777,15 +814,11 @@ async function generateHealthSummary({ patientText, language = 'en', extraNotes 
         continue;
       }
 
-      // A bad key or an invalid request will fail on every model: stop early.
+      // A rejected key (or a request the API refuses outright) fails on every
+      // model, so stop walking the chain instead of burning the time budget.
       if (result.status === 401 || result.status === 403 || result.status === 400) {
-        const authErr = new Error(
-          result.status === 400
-            ? `Gemini rejected the request: ${result.body.slice(0, 200)}`
-            : 'Gemini API key was rejected. Check GEMINI_API_KEY in backend/.env.'
-        );
-        authErr.statusCode = result.status === 400 ? 502 : 503;
-        throw authErr;
+        fatalFailure = { model, status: result.status, body: result.body };
+        break;
       }
 
       if (!RETRYABLE_STATUS.has(result.status)) {
@@ -802,6 +835,34 @@ async function generateHealthSummary({ patientText, language = 'en', extraNotes 
         await sleep(700 * attempt);
       }
     }
+
+    if (fatalFailure) break;
+  }
+
+  // A bad key is a deployment problem, not the patient's: log it and still hand
+  // back a usable local summary when the fallback is enabled. Before this, one
+  // stale deployment key turned every tap on "Generate Summary" into an error
+  // even though the local extractor was ready to work.
+  if (fatalFailure) {
+    console.warn(
+      `[VoiceCare] Gemini call was rejected (${fatalFailure.status} on ${fatalFailure.model}). ` +
+        `Check GEMINI_API_KEY on the server. ${allowDemoFallback ? 'Using local structured fallback.' : ''}`
+    );
+    recordGeminiFailure('summary', fatalFailure.status, fatalFailure.body);
+
+    if (allowDemoFallback) {
+      return buildDemoFallbackSummary(
+        withClarifications(patientText, extraNotes),
+        language,
+        'The AI service could not be reached, so a basic local summary was written. Tap Regenerate to try again.'
+      );
+    }
+
+    const authErr = new Error(
+      'The AI service is not configured correctly on the server right now. Please try again later.'
+    );
+    authErr.statusCode = 503;
+    throw authErr;
   }
 
   const lastFailure = failures[failures.length - 1] || {};
@@ -810,6 +871,7 @@ async function generateHealthSummary({ patientText, language = 'en', extraNotes 
       lastFailure.status || 'network'
     }). ${allowDemoFallback ? 'Using local structured fallback.' : 'Returning an error.'}`
   );
+  recordGeminiFailure('summary', lastFailure.status, lastFailure.body);
 
   // If a model did answer, even with "not mentioned", prefer that honest answer
   // over the local extractor.
@@ -977,6 +1039,7 @@ async function transcribeAudio({ audioBase64, mimeType, language = 'auto' }) {
 
   const startedAt = Date.now();
   let lastFailure = null;
+  let fatalFailure = null;
 
   for (const model of getTranscribeChain()) {
     if (Date.now() - startedAt > TRANSCRIBE_BUDGET_MS) break;
@@ -1000,17 +1063,17 @@ async function transcribeAudio({ audioBase64, mimeType, language = 'auto' }) {
 
       lastFailure = { model, ...result };
 
-      if (result.status === 401 || result.status === 403) {
-        const err = new Error('Gemini API key was rejected. Check GEMINI_API_KEY on the server.');
-        err.statusCode = 503;
-        throw err;
-      }
-
       // Some model tiers reject thinkingConfig: retry this model without it.
       if (result.status === 400 && withThinking) {
         withThinking = false;
         attempt -= 1;
         continue;
+      }
+
+      // Rejected key or an unusable request: no model will work, so stop.
+      if (result.status === 400 || result.status === 401 || result.status === 403) {
+        fatalFailure = { model, status: result.status, body: result.body };
+        break;
       }
 
       if (!RETRYABLE_STATUS.has(result.status)) break;
@@ -1019,13 +1082,24 @@ async function transcribeAudio({ audioBase64, mimeType, language = 'auto' }) {
         await sleep(500 * attempt);
       }
     }
+
+    if (fatalFailure) break;
   }
 
-  console.warn(
-    `[VoiceCare] Speech-to-text failed (last: ${lastFailure?.model || 'unknown'} / ${
-      lastFailure?.status || 'network'
-    }).`
-  );
+  if (fatalFailure) {
+    console.warn(
+      `[VoiceCare] Speech-to-text was rejected by Gemini (${fatalFailure.status} on ${fatalFailure.model}). ` +
+        'Check GEMINI_API_KEY on the server.'
+    );
+    recordGeminiFailure('transcribe', fatalFailure.status, fatalFailure.body);
+  } else {
+    console.warn(
+      `[VoiceCare] Speech-to-text failed (last: ${lastFailure?.model || 'unknown'} / ${
+        lastFailure?.status || 'network'
+      }).`
+    );
+    recordGeminiFailure('transcribe', lastFailure?.status, lastFailure?.body);
+  }
 
   const err = new Error('Could not turn the recording into text right now.');
   err.statusCode = lastFailure?.status === 429 ? 429 : 503;
@@ -1341,5 +1415,6 @@ module.exports = {
   buildDemoFallbackSummary,
   getModelChain,
   getTranscribeChain,
+  getLastGeminiFailure,
   transcribeAudio
 };

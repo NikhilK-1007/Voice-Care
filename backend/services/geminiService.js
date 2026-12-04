@@ -1315,13 +1315,9 @@ function buildTranscribeInstruction(language = 'auto') {
     'Otherwise return only the transcript — no quotes, no labels, no commentary.'
   ];
 
-  if (code === 'kn') {
+  if (code !== 'en' && code !== 'auto' && TARGET_LANGUAGE_NAMES[code]) {
     baseRules.unshift(
-      'Selected intake language: Kannada (ಕನ್ನಡ). Write Kannada speech strictly in Kannada script (ಕನ್ನಡ ಲಿಪಿ) — NEVER output Hindi/Devanagari or English translation.'
-    );
-  } else if (code === 'hi') {
-    baseRules.unshift(
-      'Selected intake language: Hindi (हिन्दी). Write Hindi speech strictly in Devanagari script (हिन्दी).'
+      `Expected speaker language: ${TARGET_LANGUAGE_NAMES[code]}. Transcribe speech in this language strictly in its native script — NEVER Romanize it into English/Latin letters and NEVER convert it into another language's script.`
     );
   } else if (code === 'en') {
     baseRules.unshift(

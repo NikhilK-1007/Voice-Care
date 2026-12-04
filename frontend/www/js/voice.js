@@ -185,9 +185,31 @@ window.VOICECARE_VOICE = (() => {
     return window.SpeechRecognition || window.webkitSpeechRecognition || null;
   }
 
-  function deviceSpeechLang() {
-    const language = String(window.VOICECARE_STORAGE?.getLanguage?.() || 'en').toLowerCase();
-    const map = { en: 'en-IN', hi: 'hi-IN', kn: 'kn-IN', ta: 'ta-IN', te: 'te-IN', mr: 'mr-IN' };
+  function targetTranscribeLanguage(targetId) {
+    if (targetId === 'conversation-question') return 'en';
+    if (targetId === 'conversation-answer') {
+      const convLang = String(window.VOICECARE_CONVERSATION_LANG || '').trim().toLowerCase();
+      return convLang && convLang !== 'en' ? convLang : 'auto';
+    }
+    return window.VOICECARE_STORAGE?.getLanguage?.() || 'auto';
+  }
+
+  function deviceSpeechLang(targetId) {
+    const language = targetTranscribeLanguage(targetId);
+    const map = {
+      en: 'en-IN',
+      hi: 'hi-IN',
+      kn: 'kn-IN',
+      ta: 'ta-IN',
+      te: 'te-IN',
+      bn: 'bn-IN',
+      gu: 'gu-IN',
+      pa: 'pa-IN',
+      ml: 'ml-IN',
+      mr: 'mr-IN',
+      or: 'or-IN',
+      ur: 'ur-IN'
+    };
     return map[language] || 'en-IN';
   }
 
@@ -214,7 +236,7 @@ window.VOICECARE_VOICE = (() => {
       return;
     }
 
-    recognition.lang = deviceSpeechLang();
+    recognition.lang = deviceSpeechLang(activeTargetId);
     recognition.interimResults = false;
     recognition.continuous = false;
     recognition.maxAlternatives = 1;
@@ -276,7 +298,7 @@ window.VOICECARE_VOICE = (() => {
       }
 
       audioBase64 = await blobToBase64(blob);
-      const language = window.VOICECARE_STORAGE?.getLanguage?.() || 'auto';
+      const language = targetTranscribeLanguage(targetId);
       const data = await window.VOICECARE_API.transcribe({
         audioBase64,
         mimeType: blob.type || 'audio/webm',

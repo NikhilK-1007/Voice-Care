@@ -1092,6 +1092,7 @@
     const detected = detectPatientLanguage(turn.answer);
     if (detected !== 'en' && (!state.conversationLanguage || state.conversationLanguage === 'en')) {
       state.conversationLanguage = detected;
+      window.VOICECARE_CONVERSATION_LANG = detected;
     }
     if (!needsEnglishTranslation(turn.answer)) {
       turn.answerStatus = 'done';
@@ -1305,6 +1306,7 @@
     state.isSampleDemo = Boolean(isDemo);
     // The patient's question is shown in the language they spoke.
     state.conversationLanguage = detectPatientLanguage(patientText);
+    window.VOICECARE_CONVERSATION_LANG = state.conversationLanguage;
     state.conversationSuggestions = [];
     state.conversationPatientEnglish = '';
     state.conversationTranslation = 'idle';
@@ -3058,6 +3060,8 @@
 
     // The doctor can read the summary first, then ask what it left out. Ending
     // that conversation rewrites the same visit as the final report.
+    $('btn-summary-exit')?.addEventListener('click', () => navigate('home'));
+
     $('btn-summary-followup')?.addEventListener('click', () => {
       const entry = state.currentEntry;
       if (!entry?.patientText) {

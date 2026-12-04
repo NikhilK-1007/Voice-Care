@@ -29,6 +29,7 @@ app.use(
         imgSrc: ["'self'", 'data:', 'blob:'],
         connectSrc: [
           "'self'",
+          'https://voice-care-v2-backend.onrender.com',
           'https://voice-care-t4gz.onrender.com',
           'https://jrszguszetsejyxpcncw.supabase.co',
           'wss://jrszguszetsejyxpcncw.supabase.co'
@@ -49,6 +50,7 @@ const rawAllowed = process.env.ALLOWED_ORIGINS?.trim();
 const DEFAULT_SAFE_ORIGINS = [
   'https://localhost',
   'capacitor://localhost',
+  'https://voice-care-v2-backend.onrender.com',
   'https://voice-care-t4gz.onrender.com'
 ];
 

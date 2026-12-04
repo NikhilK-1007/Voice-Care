@@ -12,7 +12,7 @@ window.VOICECARE_CONFIG = {
    * below). For an APK on a real phone, set this to a reachable address, e.g.
    * 'http://192.168.1.9:3000' on the same Wi-Fi, or your deployed HTTPS URL.
    */
-  API_BASE_URL: 'https://voice-care-t4gz.onrender.com',
+  API_BASE_URL: 'https://voice-care-v2-backend.onrender.com',
 
   /**
    * Resolves the backend API base URL automatically:
@@ -29,7 +29,7 @@ window.VOICECARE_CONFIG = {
     const configured = String(window.VOICECARE_CONFIG.API_BASE_URL || '')
       .trim()
       .replace(/\/+$/, '');
-    const defaultRemote = 'https://voice-care-t4gz.onrender.com';
+    const defaultRemote = 'https://voice-care-v2-backend.onrender.com';
 
     const { protocol, hostname, port } = window.location;
     if (

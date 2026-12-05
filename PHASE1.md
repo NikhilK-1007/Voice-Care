@@ -58,7 +58,7 @@ Automated: `cd backend && npm.cmd test` → 9 passing.
 
 ## One thing you must do before the phone uses this
 
-The APK points at `https://voice-care-t4gz.onrender.com`. Render redeploys from `main`, so
+The APK points at `https://voice-care-v2-backend.onrender.com` (the older `voice-care-t4gz` service is geo-blocked by Google). Render redeploys from `main`, so
 push and let Render redeploy before testing on the phone, otherwise the phone still gets the
 older server behaviour (no possible-symptom suggestions, old English handling).
 

@@ -2389,6 +2389,15 @@ svg.icon-sm { width: 16px; height: 16px; stroke-width: 1.9; }
   margin-top: 10px;
 }
 
+.chat-composer .textarea {
+  resize: none;
+  height: 92px;
+  min-height: 92px;
+  max-height: 92px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 .conv-suggestion {
   display: block;
   width: 100%;

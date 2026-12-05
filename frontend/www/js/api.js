@@ -147,8 +147,11 @@ window.VOICECARE_API = {
    * Resolves to { text, translated, source, target }; `translated: false` means
    * the app should show the original words.
    */
-  async translate({ text, target = 'en', signal }) {
+  async translate({ text, target = 'en', allowRomanized = false, sourceHint, signal }) {
     const baseUrl = window.VOICECARE_CONFIG.getApiBaseUrl();
+    const payload = { text, target };
+    if (allowRomanized) payload.allowRomanized = true;
+    if (sourceHint) payload.sourceHint = sourceHint;
     const res = await this.fetchWithTimeout(
       `${baseUrl}/api/translate`,
       {
@@ -157,7 +160,7 @@ window.VOICECARE_API = {
           'Content-Type': 'application/json',
           Accept: 'application/json'
         },
-        body: JSON.stringify({ text, target }),
+        body: JSON.stringify(payload),
         signal
       },
       25000

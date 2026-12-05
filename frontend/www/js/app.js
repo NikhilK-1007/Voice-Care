@@ -848,6 +848,11 @@
     return /[\u0600-\u06FF\u0900-\u0DFF]/.test(String(text || ''));
   }
 
+  /** Patient answers may be in native script or romanized (e.g., Kanglish, Hinglish). */
+  function needsAnswerTranslation(text) {
+    return /[a-zA-Z\u0600-\u06FF\u0900-\u0DFF]/.test(String(text || ''));
+  }
+
   /** Plain-English name of the script the patient used, for the doctor's label. */
   function complaintLanguageLabel(text) {
     const value = String(text || '');
@@ -1066,8 +1071,13 @@
     turn.questionStatus = 'loading';
     renderConversation();
     try {
-      let data = await window.VOICECARE_API.translate({ text: turn.question, target: lang });
-      if (!(data?.translated && data.text)) {
+      // The server already tries every provider before answering, so a second
+      // identical call only makes the patient wait longer. Retry once only when
+      // the request itself failed (the phone lost the connection).
+      let data;
+      try {
+        data = await window.VOICECARE_API.translate({ text: turn.question, target: lang });
+      } catch {
         data = await window.VOICECARE_API.translate({ text: turn.question, target: lang });
       }
       if (data?.translated && data.text) {
@@ -1087,27 +1097,37 @@
     }
   }
 
-  /** The patient may answer in their language; the doctor sees it in English. */
+  /** The patient may answer in their language (native script or romanized); the doctor sees it in English. */
   async function translateAnswer(turn) {
     const detected = detectPatientLanguage(turn.answer);
     if (detected !== 'en' && (!state.conversationLanguage || state.conversationLanguage === 'en')) {
       state.conversationLanguage = detected;
       window.VOICECARE_CONVERSATION_LANG = detected;
     }
-    if (!needsEnglishTranslation(turn.answer)) {
+    if (!needsAnswerTranslation(turn.answer)) {
       turn.answerStatus = 'done';
       renderConversation();
       return;
     }
+    const sourceHint = detected !== 'en' ? detected : state.conversationLanguage || 'en';
+    const isNativeScript = detected !== 'en';
     turn.answerStatus = 'loading';
     renderConversation();
     try {
-      let data = await window.VOICECARE_API.translate({ text: turn.answer, target: 'en' });
-      if (!(data?.translated && data.text)) {
-        data = await window.VOICECARE_API.translate({ text: turn.answer, target: 'en' });
+      const request = { text: turn.answer, target: 'en', allowRomanized: !isNativeScript, sourceHint };
+      // Same reasoning as the question: a repeated call cannot succeed where the
+      // server's whole provider chain just failed, so only retry a broken request.
+      let data;
+      try {
+        data = await window.VOICECARE_API.translate(request);
+      } catch {
+        data = await window.VOICECARE_API.translate(request);
       }
       if (data?.translated && data.text) {
         turn.answerEnglish = data.text;
+        turn.answerStatus = 'done';
+      } else if (data?.source === 'already-english') {
+        turn.answerEnglish = '';
         turn.answerStatus = 'done';
       } else {
         turn.answerEnglish = '';
@@ -1168,7 +1188,7 @@
 
     last.answer = answer;
     last.answerEnglish = '';
-    last.answerStatus = needsEnglishTranslation(answer) ? 'loading' : 'done';
+    last.answerStatus = needsAnswerTranslation(answer) ? 'loading' : 'done';
     $('conversation-answer').value = '';
     setConversationStatus('');
     renderConversation();
@@ -2717,36 +2737,6 @@
       state.isSampleDemo = false;
       renderInputPatientBar();
       runAiSummarization({ patientText: text, endpoint: 'summarize', isDemo });
-    });
-
-    // 5a. Doctor follow-up conversation — the doctor asks, the patient answers,
-    // and "End conversation" writes the summary from everything that was said.
-    $('btn-start-conversation')?.addEventListener('click', () => {
-      const isDemo = Boolean(state.isSampleDemo);
-      if (!isDemo && !ensurePatientBeforeInput()) return;
-      if (window.VOICECARE_VOICE?.isRecording?.()) {
-        showToast('Tap the microphone to finish your recording first.');
-        return;
-      }
-      if (window.VOICECARE_VOICE?.isBusy?.()) {
-        showToast('Please wait while your recording is written down.');
-        return;
-      }
-      const text = inputBox.value.trim();
-      if (text.length < 3) {
-        showToast('Please tap the mic to speak, or type the health concern first.');
-        inputBox.focus();
-        return;
-      }
-      if (navigator.onLine === false) {
-        updateOfflineBanner();
-        showToast('You are offline. Follow-up questions need the AI backend.');
-        return;
-      }
-
-      state.currentEntry = null;
-      state.pendingFollowUpAnswers = [];
-      startConversation({ patientText: text, isDemo });
     });
 
     $('btn-conversation-show').addEventListener('click', showQuestionToPatient);

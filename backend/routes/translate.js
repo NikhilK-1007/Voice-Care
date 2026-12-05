@@ -40,7 +40,7 @@ function sanitizeTarget(raw) {
 }
 
 router.post('/translate', async (req, res) => {
-  const { text, target } = req.body || {};
+  const { text, target, allowRomanized, sourceHint } = req.body || {};
 
   const validation = validatePatientInput(text);
   if (!validation.valid) {
@@ -49,11 +49,15 @@ router.post('/translate', async (req, res) => {
 
   const original = validation.text;
   const safeTarget = sanitizeTarget(target);
+  const safeSourceHint = sanitizeTarget(sourceHint);
+  const detectedLang = detectScriptLanguage(original);
+  const shouldAllowRomanized = Boolean(allowRomanized) && safeTarget === 'en' && detectedLang === 'en';
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
 
   // Nothing to translate: the text is already in the requested language.
-  // Latin-script input maps to 'en', so English text is never sent to a model.
-  if (detectScriptLanguage(original) === safeTarget) {
+  // Latin-script input maps to 'en', so plain English text is skipped unless
+  // romanized Indian language (e.g., Kanglish/Hinglish) translation is requested.
+  if (detectedLang === safeTarget && !shouldAllowRomanized) {
     return res.json({
       success: true,
       data: {
@@ -66,11 +70,26 @@ router.post('/translate', async (req, res) => {
   }
 
   try {
-    const translated = await translateText(original, safeTarget);
+    const translated = await translateText(original, safeTarget, {
+      allowRomanized: shouldAllowRomanized,
+      sourceHint: safeSourceHint
+    });
     if (!translated) {
       return res.json({
         success: true,
         data: { text: original, translated: false, source: 'unavailable', target: safeTarget }
+      });
+    }
+
+    if (translated.alreadyEnglish || translated.text.toLowerCase() === original.toLowerCase()) {
+      return res.json({
+        success: true,
+        data: {
+          text: original,
+          translated: false,
+          source: 'already-english',
+          target: safeTarget
+        }
       });
     }
 

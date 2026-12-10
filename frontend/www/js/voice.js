@@ -174,8 +174,20 @@ window.VOICECARE_VOICE = (() => {
   function appendTranscript(text) {
     const box = $(targetId);
     if (!box) return;
+    let finalChunk = String(text || '');
+    const ac = window.VOICECARE_AUTOCORRECT?.correctTranscript?.(finalChunk);
+    if (ac?.changed) {
+      finalChunk = ac.text;
+      if (typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+        window.dispatchEvent(
+          new CustomEvent('voicecare:autocorrect', {
+            detail: { targetId, original: text, corrected: finalChunk, changes: ac.changes }
+          })
+        );
+      }
+    }
     const existing = box.value.trim();
-    box.value = existing ? `${existing} ${text}` : text;
+    box.value = existing ? `${existing} ${finalChunk}` : finalChunk;
     box.dispatchEvent(new Event('input', { bubbles: true }));
   }
 

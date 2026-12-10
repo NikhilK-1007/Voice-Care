@@ -2659,3 +2659,17 @@ svg.icon-sm { width: 16px; height: 16px; stroke-width: 1.9; }
   padding: 1px 3px;
   border-radius: 4px;
 }
+
+.autocorrect-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+  font-size: 0.82rem;
+}

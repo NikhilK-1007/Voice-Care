@@ -524,6 +524,7 @@
         <div class="review-head">
           <span class="review-title">Review &amp; edit</span>
           <div class="inline-pills">
+            <button id="btn-fix-typos" class="btn btn-quiet btn-sm" type="button">Fix typos</button>
             <button id="btn-clear-input" class="btn btn-quiet btn-sm" type="button">Clear</button>
             <button id="btn-fill-sample" class="btn btn-soft-gold btn-sm" type="button">Sample</button>
           </div>
@@ -546,6 +547,11 @@
           <span id="input-char-count">0 characters</span>
         </div>
         <span id="input-lang-indicator" class="hidden">English</span>
+
+        <div id="autocorrect-notice" class="autocorrect-notice hidden" role="status" aria-live="polite">
+          <span id="autocorrect-text"></span>
+          <button id="btn-autocorrect-undo" class="btn btn-quiet btn-sm" type="button">Undo</button>
+        </div>
 
         <div id="input-queue-strip" class="queue-panel hidden" aria-live="polite"></div>
 
@@ -1282,6 +1288,7 @@
   <script src="js/supabase.js"></script>
   <script src="js/api.js"></script>
   <script src="js/queue.js"></script>
+  <script src="js/autocorrect.js"></script>
   <script src="js/voice.js"></script>
   <script src="js/pdf.js"></script>
   <script src="js/app.js"></script>

@@ -70,6 +70,7 @@
     sampleIndex: 0,
     readbackText: '',
     readbackLang: 'en',
+    lastAutocorrectOriginal: null,
     expandedDoctorPatients: new Set()
   };
 
@@ -2874,10 +2875,55 @@
 
     $('btn-clear-input').addEventListener('click', () => {
       state.isSampleDemo = false;
+      state.lastAutocorrectOriginal = null;
+      $('autocorrect-notice')?.classList.add('hidden');
       inputBox.value = '';
       renderInputPatientBar();
       updateInputMeta();
       inputBox.focus();
+    });
+
+    function showAutocorrectNotice(changes, previousValue) {
+      const notice = $('autocorrect-notice');
+      const textEl = $('autocorrect-text');
+      if (!notice || !textEl || !changes?.length) return;
+      state.lastAutocorrectOriginal = previousValue;
+      textEl.textContent = `Auto-corrected: ${changes.slice(0, 3).join(', ')}`;
+      notice.classList.remove('hidden');
+    }
+
+    $('btn-fix-typos')?.addEventListener('click', () => {
+      const current = inputBox.value || '';
+      const res = window.VOICECARE_AUTOCORRECT?.correctTranscript?.(current);
+      if (!res?.changed) {
+        showToast('No speech-to-text typos detected.');
+        return;
+      }
+      inputBox.value = res.text;
+      updateInputMeta();
+      showAutocorrectNotice(res.changes, current);
+      showToast(`Fixed: ${res.changes.slice(0, 2).join(', ')}`);
+    });
+
+    $('btn-autocorrect-undo')?.addEventListener('click', () => {
+      if (state.lastAutocorrectOriginal === null) return;
+      inputBox.value = state.lastAutocorrectOriginal;
+      state.lastAutocorrectOriginal = null;
+      $('autocorrect-notice')?.classList.add('hidden');
+      updateInputMeta();
+      showToast('Reverted auto-correction.');
+    });
+
+    window.addEventListener('voicecare:autocorrect', (event) => {
+      const detail = event?.detail;
+      if (!detail || detail.targetId !== 'patient-input-box') return;
+      const before = inputBox.value || '';
+      const idx = before.lastIndexOf(detail.corrected);
+      const previousFull =
+        idx >= 0
+          ? before.slice(0, idx) + detail.original + before.slice(idx + detail.corrected.length)
+          : before;
+      showAutocorrectNotice(detail.changes, previousFull);
     });
 
     const DEMO_SAMPLES = [

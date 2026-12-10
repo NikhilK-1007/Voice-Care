@@ -1463,6 +1463,7 @@ function buildTranscribeInstruction(language = 'auto') {
     'Transcribe the attached recording verbatim in the exact language and native script the speaker actually used.',
     'Never translate into English or another Indian language, never summarise, and never convert non-Hindi speech (such as Kannada, Tamil, Telugu, Malayalam, Marathi, Gujarati, Bengali, Punjabi, or Urdu) into Hindi/Devanagari.',
     'Keep English medicine names, numbers and units as spoken.',
+    'Because this is a clinical intake recording, prefer common health/symptom words (e.g. fever, cough, pain, headache, dizziness) over acoustically similar non-medical homophones (e.g. beaver, coffee, pane) when the audio is ambiguous, without inventing words that were not spoken.',
     'If the recording is silent, only noise, or impossible to understand, return an empty string and nothing else.',
     'Otherwise return only the transcript — no quotes, no labels, no commentary.'
   ];

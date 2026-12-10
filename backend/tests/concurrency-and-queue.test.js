@@ -7,6 +7,7 @@ const app = require('../server');
 const { GeminiPool } = require('../services/geminiPool');
 const { generateHealthSummary, geminiPool } = require('../services/geminiService');
 const clientQueue = require('../../frontend/www/js/queue.js');
+const autocorrect = require('../../frontend/www/js/autocorrect.js');
 
 const ENV_KEYS = [
   'GEMINI_API_KEY',
@@ -342,4 +343,23 @@ test('Client queue pure state helpers handle dedupe, transitions, and retry back
   const d2 = nextRetryDelayMs(2, 0);
   assert.ok(d1 >= 2000 && d1 < 3000);
   assert.ok(d2 >= 4000 && d2 < 5000);
+});
+
+test('Clinical STT autocorrect fixes homophones safely without false positives', () => {
+  const res1 = autocorrect.correctTranscript('I have beaver and chest pane since 2 days');
+  assert.equal(res1.changed, true);
+  assert.equal(res1.text, 'I have fever and chest pain since 2 days');
+
+  const res2 = autocorrect.correctTranscript('I have dry coffee and feel week');
+  assert.equal(res2.changed, true);
+  assert.equal(res2.text, 'I have dry cough and feel weak');
+
+  // Must not corrupt normal non-symptom words ("drank coffee", "next week")
+  const res3 = autocorrect.correctTranscript('I drank coffee next week');
+  assert.equal(res3.changed, false);
+  assert.equal(res3.text, 'I drank coffee next week');
+
+  // Must not alter native scripts
+  const res4 = autocorrect.correctTranscript('मुझे तीन दिन से बुखार है');
+  assert.equal(res4.changed, false);
 });

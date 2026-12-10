@@ -1,11 +1,11 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0D5C50" />
   <meta name="color-scheme" content="light" />
-  <title>VoiceCare — Health summaries your doctor can read</title>
+  <title>VoiceCare â€” Health summaries your doctor can read</title>
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
   <link rel="apple-touch-icon" href="assets/logo.png" />
   <link rel="stylesheet" href="css/styles.css" />
@@ -50,7 +50,12 @@
   <div class="app">
     <div id="offline-banner" class="offline-banner hidden" role="status" aria-live="polite">
       <svg class="icon icon-sm" aria-hidden="true"><use href="#i-info"></use></svg>
-      <span>You are offline. Your description is saved as a draft — generate the summary when the internet returns.</span>
+      <span>You are offline. Your description is saved as a draft â€” generate the summary when the internet returns.</span>
+    </div>
+
+    <div id="demo-mode-banner" class="demo-banner hidden" role="status" aria-live="polite">
+      <svg class="icon icon-sm" aria-hidden="true"><use href="#i-sparkles"></use></svg>
+      <span><strong>Demo mode active</strong> â€” using deterministic local summaries (no live AI quota).</span>
     </div>
 
     <!-- Hidden topbar preserved for DOM safety -->
@@ -63,7 +68,7 @@
     </header>
 
     <main id="main-content" class="content no-bottom-nav is-splash">
-      <!-- 1 · SPLASH (PDF Page 7) -->
+      <!-- 1 Â· SPLASH (PDF Page 7) -->
       <section id="screen-splash" class="screen active" aria-label="Welcome">
         <div class="splash">
           <div class="splash-center">
@@ -77,14 +82,14 @@
           </div>
           <div class="splash-actions">
             <button id="btn-splash-start" class="btn btn-gold hidden" type="button">
-              Get started →
+              Get started â†’
             </button>
             <p class="splash-note">Private by design. VoiceCare never diagnoses.</p>
           </div>
         </div>
       </section>
 
-      <!-- 2 · AUTH (PDF Page 6 + Guest / Sign Up / Forgot / Reset) -->
+      <!-- 2 Â· AUTH (PDF Page 6 + Guest / Sign Up / Forgot / Reset) -->
       <section id="screen-auth" class="screen" aria-label="Sign in">
         <div class="segmented" role="tablist" aria-label="How to start">
           <button
@@ -162,7 +167,7 @@
                 <label class="field-label" for="login-password">Password</label>
                 <div class="input-wrap">
                   <span class="input-icon-left"><svg class="icon icon-sm"><use href="#i-lock"></use></svg></span>
-                  <input id="login-password" class="input has-right-btn" type="password" maxlength="128" placeholder="••••••••" autocomplete="current-password" required />
+                  <input id="login-password" class="input has-right-btn" type="password" maxlength="128" placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢" autocomplete="current-password" required />
                   <button class="input-eye-btn" data-toggle-pw="login-password" type="button" aria-label="Show password">
                     <svg class="icon icon-sm"><use href="#i-eye"></use></svg>
                   </button>
@@ -325,7 +330,7 @@
         </div>
       </section>
 
-      <!-- 3 · HOME (PDF Page 5) -->
+      <!-- 3 Â· HOME (PDF Page 5) -->
       <section id="screen-home" class="screen" aria-label="Home">
         <div class="home-top">
           <div>
@@ -348,6 +353,8 @@
             New consultation
           </button>
         </div>
+
+        <div id="home-queue-strip" class="queue-panel hidden" aria-live="polite"></div>
 
         <p class="section-label">Quick access</p>
 
@@ -388,7 +395,7 @@
             </span>
             <span>
               <span class="quick-tile-title">Doctor view</span>
-              <span class="quick-tile-meta" id="home-doctor-count">0 visits · 0 reviewed</span>
+              <span class="quick-tile-meta" id="home-doctor-count">0 visits Â· 0 reviewed</span>
             </span>
           </button>
 
@@ -430,13 +437,13 @@
         </section>
       </section>
 
-      <!-- 4 · LANGUAGE -->
+      <!-- 4 Â· LANGUAGE -->
       <section id="screen-language" class="screen" aria-label="Language">
         <div class="page-head">
           <p class="eyebrow">Preferences</p>
           <h2 class="page-title">App language</h2>
           <p class="page-sub">
-            This changes VoiceCare's instructions. You can speak in any language — the AI writes an English summary for your doctor.
+            This changes VoiceCare's instructions. You can speak in any language â€” the AI writes an English summary for your doctor.
           </p>
         </div>
 
@@ -451,16 +458,16 @@
 
           <button class="choice lang-card" data-lang="hi" type="button" role="radio" aria-checked="false">
             <span class="choice-body">
-              <span class="choice-title">हिन्दी</span>
-              <span class="choice-sub">सरल हिन्दी निर्देश</span>
+              <span class="choice-title">à¤¹à¤¿à¤¨à¥à¤¦à¥€</span>
+              <span class="choice-sub">à¤¸à¤°à¤² à¤¹à¤¿à¤¨à¥à¤¦à¥€ à¤¨à¤¿à¤°à¥à¤¦à¥‡à¤¶</span>
             </span>
             <span class="badge" id="lang-check-hi">Select</span>
           </button>
 
           <button class="choice lang-card" data-lang="kn" type="button" role="radio" aria-checked="false">
             <span class="choice-body">
-              <span class="choice-title">ಕನ್ನಡ</span>
-              <span class="choice-sub">ಸರಳ ಕನ್ನಡ ಸೂಚನೆಗಳು</span>
+              <span class="choice-title">à²•à²¨à³à²¨à²¡</span>
+              <span class="choice-sub">à²¸à²°à²³ à²•à²¨à³à²¨à²¡ à²¸à³‚à²šà²¨à³†à²—à²³à³</span>
             </span>
             <span class="badge" id="lang-check-kn">Select</span>
           </button>
@@ -468,7 +475,7 @@
           <button class="choice lang-card" data-lang="auto" type="button" role="radio" aria-checked="false">
             <span class="choice-body">
               <span class="choice-title">Multilingual (Any language)</span>
-              <span class="choice-sub">Speak or type in any language — translated for the doctor</span>
+              <span class="choice-sub">Speak or type in any language â€” translated for the doctor</span>
             </span>
             <span class="badge" id="lang-check-auto">Select</span>
           </button>
@@ -479,7 +486,7 @@
         </button>
       </section>
 
-      <!-- 5 · HEALTH INPUT (PDF Page 1) -->
+      <!-- 5 Â· HEALTH INPUT (PDF Page 1) -->
       <section id="screen-input" class="screen" aria-label="Describe health concern">
         <div class="page-head">
           <h2 class="page-title">What is the patient saying?</h2>
@@ -491,7 +498,7 @@
         <div id="input-patient-bar" class="input-patient-bar">
           <div class="input-patient-info">
             <svg class="icon icon-sm" aria-hidden="true"><use href="#i-user"></use></svg>
-            <span id="input-patient-text">Step 1 · No patient selected</span>
+            <span id="input-patient-text">Step 1 Â· No patient selected</span>
           </div>
           <button id="btn-input-change-patient" class="btn btn-quiet btn-sm" type="button">Change</button>
         </div>
@@ -531,26 +538,35 @@
           enterkeyhint="done"
           autocapitalize="sentences"
           spellcheck="true"
-          placeholder="Example: Patient has had fever and headache for 3 days…"
+          placeholder="Example: Patient has had fever and headache for 3 daysâ€¦"
         ></textarea>
 
         <div class="meta-row">
-          <span id="input-lang-note">Multilingual input — speak or type in any language.</span>
+          <span id="input-lang-note">Multilingual input â€” speak or type in any language.</span>
           <span id="input-char-count">0 characters</span>
         </div>
         <span id="input-lang-indicator" class="hidden">English</span>
+
+        <div id="input-queue-strip" class="queue-panel hidden" aria-live="polite"></div>
 
         <button id="btn-generate-summary" class="btn btn-gold" type="button">
           <svg class="icon icon-sm" aria-hidden="true"><use href="#i-sparkles"></use></svg>
           Generate Health Summary
         </button>
 
+        <button id="btn-queue-summary" class="btn btn-secondary" type="button" style="margin-top: 10px;">
+          <svg class="icon icon-sm" aria-hidden="true"><use href="#i-clock"></use></svg>
+          <span id="btn-queue-summary-label">Queue in background &amp; next patient</span>
+        </button>
+
         <p class="footnote" id="input-disclaimer">
-          For doctor communication only — not a medical diagnosis or prescription.
+          For doctor communication only â€” not a medical diagnosis or prescription.
+        </p>
+          For doctor communication only â€” not a medical diagnosis or prescription.
         </p>
       </section>
 
-      <!-- 5b · DOCTOR FOLLOW-UP CONVERSATION -->
+      <!-- 5b Â· DOCTOR FOLLOW-UP CONVERSATION -->
       <section id="screen-conversation" class="screen" aria-label="Doctor follow-up conversation">
         <div class="page-head">
           <p class="eyebrow">Ask the patient</p>
@@ -562,7 +578,7 @@
         </div>
 
         <p id="conversation-demo-note" class="panel-sub hidden">
-          Demo sample · This conversation is not attached to any patient record.
+          Demo sample Â· This conversation is not attached to any patient record.
         </p>
 
         <div id="conversation-thread" class="conversation-thread chat-thread" aria-live="polite"></div>
@@ -628,7 +644,7 @@
               <span id="conversation-timer" class="mic-timer" hidden>00:00</span>
             </div>
             <p class="panel-sub" style="margin-top: 6px;">
-              Answer in the patient's language — VoiceCare shows you the English meaning.
+              Answer in the patient's language â€” VoiceCare shows you the English meaning.
             </p>
           </div>
 
@@ -648,11 +664,11 @@
         </p>
       </section>
 
-      <!-- 6 · PROCESSING -->
+      <!-- 6 Â· PROCESSING -->
       <section id="screen-processing" class="screen" aria-label="Preparing summary">
         <div class="processing">
           <div class="spinner" aria-hidden="true"></div>
-          <h2 class="processing-title" id="processing-title">Preparing the clinical summary…</h2>
+          <h2 class="processing-title" id="processing-title">Preparing the clinical summaryâ€¦</h2>
           <p class="processing-sub" id="processing-subtitle">
             VoiceCare is structuring the complaint in English without changing its meaning.
           </p>
@@ -667,7 +683,7 @@
         </div>
       </section>
 
-      <!-- 7 · SUMMARY (PDF Page 2) -->
+      <!-- 7 Â· SUMMARY (PDF Page 2) -->
       <section id="screen-summary" class="screen" aria-label="Health summary">
         <div id="summary-emergency-banner" class="alert alert-danger" style="display: none;">
           <p class="alert-title">Urgent words in your description</p>
@@ -732,12 +748,32 @@
 
         <div id="summary-ai-pane" class="summary-dual">
           <div class="summary-lang-block summary-lang-english">
-            <p class="summary-lang-label">Summary for the doctor · English</p>
+            <p class="summary-lang-label">Summary for the doctor Â· English</p>
             <div id="summary-english-container"></div>
+            <div id="summary-readback-panel" class="readback-panel hidden">
+              <div class="readback-head">
+                <div>
+                  <p class="summary-lang-label" style="margin: 0;">Patient read-back verification</p>
+                  <p class="panel-sub" style="margin: 2px 0 0;">Reads back only what the patient stated (Concern, Symptoms, Duration) â€” never AI suggestions.</p>
+                </div>
+                <span id="readback-confirmed-badge" class="badge badge-ok hidden">Patient confirmed</span>
+              </div>
+              <p id="readback-text" class="readback-text"></p>
+              <div class="btn-row" style="margin-top: 10px;">
+                <button id="btn-readback-play" class="btn btn-secondary btn-sm" type="button">
+                  <svg class="icon icon-sm" aria-hidden="true"><use href="#i-speaker"></use></svg>
+                  <span id="btn-readback-play-label">Play read-back</span>
+                </button>
+                <button id="btn-patient-confirm" class="btn btn-primary btn-sm" type="button">
+                  <svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"></use></svg>
+                  <span id="btn-patient-confirm-label">Patient confirmed</span>
+                </button>
+              </div>
+            </div>
             <div id="summary-possible-panel" class="possible-panel hidden">
               <p class="summary-lang-label">Possible symptoms to mention</p>
               <p class="panel-sub">
-                AI suggestions that often accompany this complaint. Not the patient's words —
+                AI suggestions that often accompany this complaint. Not the patient's words â€”
                 confirm with the patient which ones apply.
               </p>
               <ul id="summary-possible-list" class="record-list"></ul>
@@ -779,7 +815,7 @@
         </div>
       </section>
 
-      <!-- 8 · EDIT -->
+      <!-- 8 Â· EDIT -->
       <section id="screen-edit" class="screen" aria-label="Edit summary">
         <div class="page-head">
           <p class="eyebrow">Review</p>
@@ -794,7 +830,7 @@
               <textarea id="edit-main-concern" class="textarea" rows="2"></textarea>
             </div>
             <div class="field">
-              <label class="field-label" for="edit-symptoms">Symptoms — one per line</label>
+              <label class="field-label" for="edit-symptoms">Symptoms â€” one per line</label>
               <textarea id="edit-symptoms" class="textarea" rows="4"></textarea>
             </div>
             <div class="field-grid">
@@ -820,7 +856,7 @@
               <textarea id="edit-observations" class="textarea" rows="2"></textarea>
             </div>
             <div class="field">
-              <label class="field-label" for="edit-questions">Questions to ask the doctor — one per line</label>
+              <label class="field-label" for="edit-questions">Questions to ask the doctor â€” one per line</label>
               <textarea id="edit-questions" class="textarea" rows="4"></textarea>
             </div>
           </div>
@@ -848,7 +884,7 @@
         </form>
       </section>
 
-      <!-- 9 · REPORT -->
+      <!-- 9 Â· REPORT -->
       <section id="screen-pdf" class="screen" aria-label="Report preview">
         <div class="page-head no-print">
           <p class="eyebrow">Ready for the record</p>
@@ -857,7 +893,7 @@
 
         <div id="pdf-unconfirmed-banner" class="alert alert-warning no-print" style="display: none;">
           <p class="alert-title">Not confirmed yet</p>
-          <p>Confirming only marks this summary as checked — it does not create a new one. Sharing stays locked until you confirm.</p>
+          <p>Confirming only marks this summary as checked â€” it does not create a new one. Sharing stays locked until you confirm.</p>
           <button id="btn-quick-confirm" class="btn btn-secondary btn-sm" type="button" style="margin-top: 10px;">
             Confirm summary
           </button>
@@ -894,7 +930,7 @@
         </div>
       </section>
 
-      <!-- 10 · PATIENTS -->
+      <!-- 10 Â· PATIENTS -->
       <section id="screen-profile" class="screen" aria-label="Patients">
         <div class="page-head">
           <p class="eyebrow">Patient records</p>
@@ -1009,7 +1045,7 @@
         <div id="history-list"></div>
       </section>
 
-      <!-- 13 · DOCTOR VIEW -->
+      <!-- 13 Â· DOCTOR VIEW -->
       <section id="screen-doctor" class="screen" aria-label="Doctor view">
         <div class="page-head">
           <p class="eyebrow">Consultation list</p>
@@ -1021,7 +1057,7 @@
 
         <div id="doctor-patient-count" class="doctor-stats-bar" aria-live="polite">
           <span class="doctor-stats-pill">0 patients</span>
-          <span class="doctor-stats-meta">0 visits · 0 reviewed</span>
+          <span class="doctor-stats-meta">0 visits Â· 0 reviewed</span>
         </div>
 
         <div class="btn-row" style="margin-bottom: 14px;">
@@ -1038,7 +1074,7 @@
         <div id="doctor-list"></div>
       </section>
 
-      <!-- 14 · VISIT NOTES -->
+      <!-- 14 Â· VISIT NOTES -->
       <section id="screen-notes" class="screen" aria-label="Visit notes">
         <div class="page-head">
           <p class="eyebrow">After the visit</p>
@@ -1079,7 +1115,7 @@
         </form>
       </section>
 
-      <!-- 15 · TIMELINE -->
+      <!-- 15 Â· TIMELINE -->
       <section id="screen-timeline" class="screen" aria-label="Visit timeline">
         <div class="page-head">
           <p class="eyebrow">Your health over time</p>
@@ -1089,7 +1125,7 @@
         <div id="timeline-list"></div>
       </section>
 
-      <!-- 12 · SETTINGS (PDF Page 4) -->
+      <!-- 12 Â· SETTINGS (PDF Page 4) -->
       <section id="screen-about" class="screen" aria-label="Safety and accessibility">
         <div class="page-head">
           <h2 class="page-title">Settings</h2>
@@ -1111,7 +1147,7 @@
               112
             </a>
           </div>
-          <p class="emergency-foot">108 Ambulance · 112 All emergencies</p>
+          <p class="emergency-foot">108 Ambulance Â· 112 All emergencies</p>
         </section>
 
         <section class="panel">
@@ -1147,6 +1183,14 @@
               <span class="row-meta">Reduce screen animations</span>
             </span>
             <input id="acc-reduced-motion" type="checkbox" class="switch" />
+          </label>
+
+          <label class="switch-row">
+            <span class="switch-body">
+              <span class="row-title">Demo Mode (Offline Fallback)</span>
+              <span class="row-meta">Use deterministic local extractor for live demos without API quota</span>
+            </span>
+            <input id="acc-demo-mode" type="checkbox" class="switch" />
           </label>
         </section>
 
@@ -1237,6 +1281,7 @@
   <script src="js/storage.js"></script>
   <script src="js/supabase.js"></script>
   <script src="js/api.js"></script>
+  <script src="js/queue.js"></script>
   <script src="js/voice.js"></script>
   <script src="js/pdf.js"></script>
   <script src="js/app.js"></script>

@@ -92,6 +92,7 @@ window.VOICECARE_PDF = (() => {
       info.bloodGroup ? `Blood group: ${info.bloodGroup}` : null,
       info.allergies ? `Allergies: ${info.allergies}` : null,
       info.emergencyContact ? `Emergency contact: ${info.emergencyContact}` : null,
+      entry.patientConfirmed ? 'Patient read-back verification: CONFIRMED by patient' : null,
       '----------------------------------------'
     ].filter(Boolean);
 
@@ -262,6 +263,14 @@ window.VOICECARE_PDF = (() => {
       align: 'right'
     });
     y += 6;
+    if (entry.patientConfirmed) {
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(22, 101, 52);
+      doc.text('Patient read-back verification: Confirmed by patient', margin, y);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(30, 41, 59);
+      y += 5.5;
+    }
 
     // Quick-info card
     const info = entryPatient(entry);

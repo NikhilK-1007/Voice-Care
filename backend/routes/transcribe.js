@@ -1,5 +1,14 @@
 const express = require('express');
-const { transcribeAudio } = require('../services/geminiService');
+const geminiProvider = require('../services/providers/gemini');
+const wisprProvider = require('../services/providers/wisprflow');
+
+function selectSpeechProvider() {
+  const requested = String(process.env.SPEECH_PROVIDER || 'gemini').trim().toLowerCase();
+  if (requested === 'wisprflow' && wisprProvider.isConfigured()) {
+    return wisprProvider;
+  }
+  return geminiProvider;
+}
 
 const router = express.Router();
 
@@ -59,7 +68,8 @@ router.post('/transcribe', async (req, res) => {
       });
     }
 
-    const result = await transcribeAudio({
+    const provider = selectSpeechProvider();
+    const result = await provider.transcribe({
       audioBase64: audioBase64.replace(/\s+/g, ''),
       mimeType: safeMime,
       language: safeLanguage
@@ -71,13 +81,22 @@ router.post('/transcribe', async (req, res) => {
   } catch (error) {
     console.error('[VoiceCare API] Transcription error:', error.message);
     const status = error.statusCode || 500;
+    if (error.retryable) {
+      const retryAfter = Math.max(1, Number(error.retryAfter) || 5);
+      res.set('Retry-After', String(retryAfter));
+    }
     return res.status(status).json({
       success: false,
       error:
-        status >= 500
+        status >= 500 && status !== 503 && status !== 504
           ? 'Could not turn the recording into text right now. Please try again, or type it instead.'
-          : error.message
+          : error.message,
+      ...(error.retryable ? { retryable: true, retryAfter: Math.max(1, Number(error.retryAfter) || 5) } : {})
     });
+  } finally {
+    if (req.body && typeof req.body === 'object') {
+      req.body.audioBase64 = null;
+    }
   }
 });
 

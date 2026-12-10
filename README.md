@@ -43,7 +43,11 @@ flowchart LR
 | Category | What VoiceCare Delivers |
 | --- | --- |
 | 👩‍⚕️ **Built for doctors** | Intake, summary, patient records and PDFs are all written and laid out for the clinician, not the patient. |
-| 🎙️ **In-App Voice Input** | Built-in `MediaRecorder` (`32 kbps` mono Opus, up to 60s) posts to `/api/transcribe` over HTTPS; preserves the selected **regional language script** (e.g. Kannada, Hindi, Tamil, Telugu) before summarizing to English, and clears raw audio buffers immediately. |
+| 🎙️ **In-App Voice Input & Speech Adapter** | Built-in `MediaRecorder` (`32 kbps` mono Opus, up to 60s) posts to `/api/transcribe` over HTTPS behind a clean speech provider interface (`providers/gemini.js` default; `providers/wisprflow.js` stub disabled unless `SPEECH_PROVIDER=wisprflow` + `WISPR_API_KEY` are set), preserving regional scripts and clearing audio buffers immediately. |
+| 🔄 **Background Consultation Queue** | Doctors can queue consultations in the background (`js/queue.js` + IndexedDB), immediately start the next patient, and review finished summaries (with urgent 108/112 badges) without auto-confirming or auto-sharing. |
+| 🗣️ **Patient Read-Back Verification** | Translates only the patient's stated Concern, Symptoms, and Duration (never AI suggestions) into their language with TTS playback and a **Patient confirmed** indicator in the UI and PDF. |
+| 🔍 **Source Traceability** | Tap any summary section card to highlight the exact patient words it came from. |
+| 🧪 **Demo Mode & Offline Resilience** | Explicit **Demo Mode** toggle (Settings + `DEMO_MODE=true` env flag + visible top banner) with Hindi, Kannada, Hinglish, and English sample cases. |
 | 🌐 **Any Language → English Summary** | UI in **English, हिन्दी, ಕನ್ನಡ** + automatic detection of any Indian language or transliteration. Exactly one English summary is shown, stored for display and printed — never a second-language version. |
 | 📋 **8-Section Clinical Summary** | *Main Concern, Symptoms, Duration, Severity, Medical History, Current Medications, Observations, Questions to Ask*. |
 | 🔎 **Possible Symptoms (AI)** | Up to 6 common companion symptoms for the complaint (e.g. fever → chills, body ache, tiredness) shown in a separate amber panel, labelled as AI suggestions to confirm with the patient — also printed as their own PDF block. |
@@ -101,15 +105,21 @@ Voice-Care/
 │   ├── .env.example              # Environment variable template (copy to .env)
 │   ├── server.js                 # Express server, middleware & static frontend hosting
 │   ├── routes/
-│   │   ├── summary.js            # POST /api/summarize & /api/regenerate
+│   │   ├── summary.js            # POST /api/summarize, /api/regenerate & /api/summarize/batch
 │   │   ├── followup.js           # POST /api/follow-up & /api/consultation/questions
 │   │   ├── translate.js          # POST /api/translate (complaint -> English for the doctor)
-│   │   └── transcribe.js         # POST /api/transcribe (base64 audio -> text)
+│   │   └── transcribe.js         # POST /api/transcribe (base64 audio -> text via provider adapter)
 │   ├── services/
+│   │   ├── geminiPool.js         # Key rotation, 429 cooldown & bounded FIFO concurrency queue
 │   │   ├── geminiService.js      # Gemini model chain, English pass, suggestions, demo fallback
-│   │   └── safetyValidator.js    # Schema enforcement, script detection, 108/112 checks
+│   │   ├── safetyValidator.js    # Schema enforcement, script detection, 108/112 checks
+│   │   └── providers/
+│   │       ├── gemini.js         # Default Gemini speech-to-text provider
+│   │       └── wisprflow.js      # Unverified Wispr Flow adapter stub (disabled by default)
 │   └── tests/
-│       └── api.test.js           # Node built-in test suite (9/9 passing)
+│       ├── api.test.js           # Core safety & API tests
+│       ├── json-body-limit.test.js # Body size & parser boundary tests
+│       └── concurrency-and-queue.test.js # Key rotation, bounded queue, rate-limit & batch tests
 ├── frontend/
 │   ├── package.json              # Capacitor 6 Android + plugins + jsPDF
 │   ├── capacitor.config.json     # Capacitor config (appId: in.voicecare.app)
@@ -124,9 +134,10 @@ Voice-Care/
 │           ├── config.js         # Backend API_BASE_URL & Supabase client config
 │           ├── i18n.js           # English, Hindi & Kannada UI translations
 │           ├── voice.js          # In-app MediaRecorder voice capture
-│           ├── api.js            # Fetch wrappers (/api/health, /summarize, /transcribe)
+│           ├── api.js            # Fetch wrappers (X-Client-Id, Retry-After, /summarize, /transcribe)
+│           ├── queue.js          # Persistent background consultation queue (IndexedDB)
 │           ├── supabase.js       # Email + Google OAuth + PostgreSQL cloud sync
-│           ├── storage.js        # Patients, prescriptions, visit history & settings
+│           ├── storage.js        # Patients, IndexedDB media (prescriptions/photos) & history
 │           ├── pdf.js            # Offline jsPDF generation & Capacitor Share
 │           └── app.js            # Navigation & screen controllers
 ├── supabase/schema.sql           # summaries table + RLS policies
@@ -159,7 +170,7 @@ Open **`http://localhost:3000`** once started (or pass an optional key: `GEMINI_
 cd backend
 npm install
 npm start     # Starts immediately at http://localhost:3000 (no .env required)
-npm test      # Runs automated validation & API tests (9 tests)
+npm test      # Runs automated validation, safety, concurrency & API tests (20 tests)
 ```
 *(On Windows PowerShell, use `npm.cmd` if `npm.ps1` is blocked by execution policy.)*
 
@@ -222,7 +233,8 @@ adb install -r path/to/VoiceCare.apk
   - `User location is not supported for the API use` → the key is fine; Google does not serve the Gemini API to that host's outbound IP. This is why the retired `voice-care-t4gz` service stopped working. Create the service in a region Google serves, or point `API_BASE_URL` at a working host — the current `voice-care-v2-backend.onrender.com` answers Gemini normally.
   The app stays usable meanwhile: a rejected call falls back to the basic local summary, and the mic switches to the phone's own dictation after the first server failure.
 - **Why VoiceCare is not a general Google-Translate-style app:** `/api/translate` translates exactly three strings — the complaint into English, the doctor's question into the patient's language, and the patient's answer back into English. There is no free-text or document translation box. The live backend (`voice-care-v2-backend.onrender.com`) translates normally — verified: English summary from Gemini in 2.4–2.9 s, question → Kannada in 2.7 s, romanized answer → English in 2.2 s. The older `voice-care-t4gz` service is refused by Google's location rules (`User location is not supported`), and the keyless fallbacks are refused or rate-limited from that IP range, which is why that host returned `translated:false`. If no provider can answer, `/api/translate` returns the patient's own words instead of inventing a translation.
-- **Security & Reliability Hardening:** Server-side `GEMINI_API_KEY`, Helmet CSP & security headers, strict CORS allow-list, per-IP rate limiting (`30 req/min` API, `15 req/min` `/api/transcribe`), `Cache-Control: no-store` on patient audio/summary responses, abortable client fetch timeouts with concurrent-request cancellation, non-blocking offline-first startup, and `0` production npm vulnerabilities.
+- **Security & Reliability Hardening:** Server-side `GEMINI_API_KEY` / `GEMINI_API_KEYS` rotation with cooldown, bounded FIFO concurrency queue (`GEMINI_MAX_CONCURRENCY`, `GEMINI_QUEUE_MAX`), Helmet CSP & security headers, CORS allow-list, `X-Client-Id` + IP rate limiting with global ceiling (`API_RATE_LIMIT`, `VOICE_RATE_LIMIT`, `GLOBAL_RATE_LIMIT`), `Cache-Control: no-store` on patient audio/summary responses, abortable client fetch timeouts, IndexedDB storage for prescriptions/photos and background queue, and `0` production npm vulnerabilities.
+- **Speech Provider Adapter & Wispr Flow Note:** `/api/transcribe` routes through `backend/services/providers/gemini.js` by default. A minimal `backend/services/providers/wisprflow.js` stub exists for future evaluation (enabled only when `SPEECH_PROVIDER=wisprflow` and `WISPR_API_KEY` are set) and is explicitly unverified/unimplemented — VoiceCare does **not** claim a live Wispr Flow API integration. During development, Wispr Flow desktop dictation was used only as a developer workflow tool, not as a runtime app dependency.
 
 ---
 

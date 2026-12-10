@@ -20,6 +20,7 @@ const {
   containsNonLatinScript,
   NOT_MENTIONED
 } = require('./safetyValidator');
+const { geminiPool } = require('./geminiPool');
 
 const LANGUAGE_NAMES = {
   en: 'English',
@@ -40,10 +41,29 @@ const RETRYABLE_STATUS = new Set([404, 408, 425, 429, 500, 502, 503, 504]);
 // model to eat the entire budget and push the request into the fallback before a
 // working model was ever tried, so the timeout is lower and the chain starts
 // with the fastest tier.
-const REQUEST_TIMEOUT_MS = 8000;
-const ATTEMPTS_PER_MODEL = 1;
-// Never keep a caller waiting indefinitely while we walk the model chain.
-const TOTAL_BUDGET_MS = 18000;
+const REQUEST_TIMEOUT_MS = 10000;
+const ATTEMPTS_PER_MODEL = 2;
+// Total per-request budget (~50 s) allowing backoff + jitter and key/model fallback.
+const TOTAL_BUDGET_MS = Number(process.env.GEMINI_TOTAL_BUDGET_MS) || 50000;
+
+function parseRetryAfterMs(response) {
+  const header = response?.headers?.get?.('retry-after');
+  if (!header) return 0;
+  const seconds = Number(header);
+  if (Number.isFinite(seconds) && seconds > 0) return Math.min(seconds * 1000, 30_000);
+  const dateMs = Date.parse(header);
+  if (Number.isFinite(dateMs) && dateMs > Date.now()) {
+    return Math.min(dateMs - Date.now(), 30_000);
+  }
+  return 0;
+}
+
+function backoffDelayMs(attempt, retryAfterMs = 0) {
+  if (retryAfterMs > 0) return Math.min(retryAfterMs, 15_000);
+  const base = Math.min(500 * Math.pow(2, attempt - 1), 6000);
+  const jitter = Math.floor(Math.random() * 350);
+  return base + jitter;
+}
 
 const SUMMARY_SECTION_PROPERTIES = {
   mainHealthConcern: {
@@ -213,15 +233,19 @@ function getLastGeminiFailure() {
  * GEMINI_MODEL_FALLBACKS list, then the remaining verified models.
  */
 function getModelChain() {
+  const explicitList = (process.env.GEMINI_MODELS || '')
+    .split(',')
+    .map((m) => m.trim())
+    .filter(Boolean);
   const configured = process.env.GEMINI_MODEL?.trim();
   const extra = (process.env.GEMINI_MODEL_FALLBACKS || '')
     .split(',')
     .map((m) => m.trim())
     .filter(Boolean);
 
-  const chain = [VERIFIED_MODELS[0], configured, ...extra, ...VERIFIED_MODELS.slice(1)].filter(
-    Boolean
-  );
+  const chain = explicitList.length
+    ? explicitList
+    : [VERIFIED_MODELS[0], configured, ...extra, ...VERIFIED_MODELS.slice(1)].filter(Boolean);
 
   // Models Google has retired answer 404 on every request; leaving one in the
   // chain costs a wasted round trip before a working model is tried.
@@ -332,8 +356,8 @@ const TRANSLATE_INSTRUCTION = [
  * model could translate; the caller then keeps the honest "not translated" flag.
  */
 async function translateSectionsToEnglish(sections) {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey || apiKey === 'your_gemini_api_key_here' || apiKey.startsWith('REPLACE_')) {
+  const keySlot = geminiPool.acquireKey();
+  if (!keySlot) {
     return null;
   }
 
@@ -341,6 +365,8 @@ async function translateSectionsToEnglish(sections) {
 
   for (const model of getTranscribeChain()) {
     if (Date.now() - startedAt > TRANSLATE_BUDGET_MS) break;
+    const activeSlot = geminiPool.acquireKey();
+    if (!activeSlot) break;
 
     const payload = {
       systemInstruction: { parts: [{ text: TRANSLATE_INSTRUCTION }] },
@@ -365,7 +391,7 @@ async function translateSectionsToEnglish(sections) {
       const response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
           model
-        )}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        )}:generateContent?key=${encodeURIComponent(activeSlot.key)}`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -375,6 +401,9 @@ async function translateSectionsToEnglish(sections) {
       );
 
       if (!response.ok) {
+        if (response.status === 429 || response.status === 401 || response.status === 403) {
+          geminiPool.markKeyCooldown(activeSlot.index, response.status, parseRetryAfterMs(response));
+        }
         // Some model tiers reject thinkingConfig: retry this model without it.
         if (response.status === 400 && payload.generationConfig.thinkingConfig) {
           delete payload.generationConfig.thinkingConfig;
@@ -515,11 +544,7 @@ let geminiRegionBlockedUntil = 0;
  */
 async function translateTextWithGemini(text, target = 'en', options = {}) {
   if (Date.now() < geminiRegionBlockedUntil) return null;
-
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey || apiKey === 'your_gemini_api_key_here' || apiKey.startsWith('REPLACE_')) {
-    return null;
-  }
+  if (!geminiPool.hasConfiguredKeys()) return null;
 
   const source = String(text || '').trim();
   if (!source) return null;
@@ -529,6 +554,8 @@ async function translateTextWithGemini(text, target = 'en', options = {}) {
 
   for (const model of getTranscribeChain()) {
     if (Date.now() - startedAt > TEXT_TRANSLATE_BUDGET_MS) break;
+    const activeSlot = geminiPool.acquireKey();
+    if (!activeSlot) break;
 
     const payload = {
       systemInstruction: { parts: [{ text: instruction }] },
@@ -548,7 +575,7 @@ async function translateTextWithGemini(text, target = 'en', options = {}) {
       const response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
           model
-        )}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        )}:generateContent?key=${encodeURIComponent(activeSlot.key)}`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -564,15 +591,19 @@ async function translateTextWithGemini(text, target = 'en', options = {}) {
           recordGeminiFailure('translate', response.status, body);
           break;
         }
+        if (response.status === 429 || response.status === 401 || response.status === 403) {
+          geminiPool.markKeyCooldown(activeSlot.index, response.status, parseRetryAfterMs(response));
+          if (response.status === 401 || response.status === 403) {
+            recordGeminiFailure('translate', response.status, body);
+            if (geminiPool.getKeys().length <= 1) break;
+          }
+          continue;
+        }
         // Some model tiers reject thinkingConfig: retry this model without it.
         if (response.status === 400 && payload.generationConfig.thinkingConfig) {
           delete payload.generationConfig.thinkingConfig;
           clearTimeout(timeoutId);
           continue;
-        }
-        if (response.status === 401 || response.status === 403) {
-          recordGeminiFailure('translate', response.status, body);
-          break;
         }
         continue;
       }
@@ -1202,7 +1233,7 @@ async function callModel({ model, apiKey, payload }) {
 
     if (!response.ok) {
       const body = await response.text().catch(() => '');
-      return { ok: false, status: response.status, body };
+      return { ok: false, status: response.status, body, retryAfterMs: parseRetryAfterMs(response) };
     }
 
     const data = await response.json();
@@ -1229,18 +1260,18 @@ async function callModel({ model, apiKey, payload }) {
  * Generates a structured health summary using the Gemini API (or local fallback).
  * @param {{ patientText: string, language?: string, extraNotes?: string }} params
  */
-async function generateHealthSummary({ patientText, language = 'en', extraNotes = '' }) {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
+async function generateHealthSummary({ patientText, language = 'en', extraNotes = '', demoMode = false }) {
   const allowDemoFallback = process.env.ALLOW_DEMO_FALLBACK !== 'false';
+  const forceDemo = Boolean(demoMode) || process.env.DEMO_MODE === 'true';
 
-  const isKeyConfigured =
-    Boolean(apiKey) &&
-    apiKey !== 'your_gemini_api_key_here' &&
-    !apiKey.startsWith('REPLACE_');
-
-  if (!isKeyConfigured) {
-    if (allowDemoFallback) {
-      return buildFallbackSummary(patientText, extraNotes, language);
+  if (forceDemo || !geminiPool.hasConfiguredKeys()) {
+    if (forceDemo || allowDemoFallback) {
+      return buildFallbackSummary(
+        patientText,
+        extraNotes,
+        language,
+        forceDemo ? 'Demo mode is enabled.' : ''
+      );
     }
     const err = new Error(
       'GEMINI_API_KEY is not configured on the backend server. Add it to backend/.env.'
@@ -1249,22 +1280,34 @@ async function generateHealthSummary({ patientText, language = 'en', extraNotes 
     throw err;
   }
 
+  return geminiPool.enqueue(() =>
+    executeHealthSummary({ patientText, language, extraNotes, allowDemoFallback })
+  );
+}
+
+async function executeHealthSummary({ patientText, language, extraNotes, allowDemoFallback }) {
   const models = getModelChain();
   const failures = [];
   const startedAt = Date.now();
   let emptySummary = null;
   let emptyCount = 0;
   let fatalFailure = null;
+  const totalKeys = geminiPool.getKeys().length;
 
   for (const model of models) {
     if (Date.now() - startedAt > TOTAL_BUDGET_MS) break;
 
     let withThinking = false;
+    const maxAttempts = Math.max(ATTEMPTS_PER_MODEL, totalKeys);
 
-    for (let attempt = 1; attempt <= ATTEMPTS_PER_MODEL; attempt += 1) {
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      if (Date.now() - startedAt > TOTAL_BUDGET_MS) break;
+      const keySlot = geminiPool.acquireKey();
+      if (!keySlot) break;
+
       const result = await callModel({
         model,
-        apiKey,
+        apiKey: keySlot.key,
         payload: buildPayload(patientText, language, extraNotes, withThinking)
       });
 
@@ -1282,16 +1325,10 @@ async function generateHealthSummary({ patientText, language = 'en', extraNotes 
           });
 
           if (!isSummaryEmpty(summary.summary)) {
-            // The model sometimes returns the patient's language twice. A small
-            // dedicated translation call fixes that without paying for another
-            // full extraction.
             rememberWorkingModel(result.model);
             return ensureEnglishSummary(summary);
           }
 
-          // An honest "nothing was mentioned" answer is better than inventing
-          // content or downgrading to the regex extractor, but one model being
-          // lazy is worth a second opinion.
           emptySummary = summary;
           emptyCount += 1;
           failures.push({ model, status: 502, body: 'Model returned an empty summary.' });
@@ -1300,22 +1337,34 @@ async function generateHealthSummary({ patientText, language = 'en', extraNotes 
         }
 
         failures.push({ model, status: 502, body: 'Model returned malformed JSON.' });
-        break; // try the next model
+        break;
       }
 
-      failures.push({ model, status: result.status, body: result.body });
+      failures.push({ model, status: result.status, body: result.body, keyIndex: keySlot.index + 1 });
 
-      // Some model tiers reject thinkingConfig: retry this model without it.
       if (result.status === 400 && withThinking) {
         withThinking = false;
         attempt -= 1;
         continue;
       }
 
-      // A rejected key (or a request the API refuses outright) fails on every
-      // model, so stop walking the chain instead of burning the time budget.
-      if (result.status === 401 || result.status === 403 || result.status === 400) {
-        fatalFailure = { model, status: result.status, body: result.body };
+      if (result.status === 429 || result.status === 401 || result.status === 403) {
+        geminiPool.markKeyCooldown(keySlot.index, result.status, result.retryAfterMs || 0);
+        if ((result.status === 401 || result.status === 403) && totalKeys <= 1) {
+          fatalFailure = { model, status: result.status, body: result.body, keyIndex: keySlot.index + 1 };
+          break;
+        }
+        // Rotate to next key immediately if another key is available
+        if (attempt < maxAttempts) {
+          if (result.status === 429 && totalKeys <= 1) {
+            await sleep(backoffDelayMs(attempt, result.retryAfterMs));
+          }
+          continue;
+        }
+      }
+
+      if (result.status === 400) {
+        fatalFailure = { model, status: result.status, body: result.body, keyIndex: keySlot.index + 1 };
         break;
       }
 
@@ -1323,28 +1372,22 @@ async function generateHealthSummary({ patientText, language = 'en', extraNotes 
         break;
       }
 
-      // 503/404 are model-level problems (overloaded, retired): switch models now
-      // instead of waiting on the same saturated model again.
-      if (result.status === 503 || result.status === 404) {
+      if (result.status === 404) {
         break;
       }
 
-      if (attempt < ATTEMPTS_PER_MODEL) {
-        await sleep(700 * attempt);
+      if (attempt < maxAttempts) {
+        await sleep(backoffDelayMs(attempt, result.retryAfterMs));
       }
     }
 
     if (fatalFailure) break;
   }
 
-  // A bad key is a deployment problem, not the patient's: log it and still hand
-  // back a usable local summary when the fallback is enabled. Before this, one
-  // stale deployment key turned every tap on "Generate Summary" into an error
-  // even though the local extractor was ready to work.
   if (fatalFailure) {
     console.warn(
-      `[VoiceCare] Gemini call was rejected (${fatalFailure.status} on ${fatalFailure.model}). ` +
-        `Check GEMINI_API_KEY on the server. ${allowDemoFallback ? 'Using local structured fallback.' : ''}`
+      `[VoiceCare] Gemini call was rejected (${fatalFailure.status} on ${fatalFailure.model}, key#${fatalFailure.keyIndex || 1}). ` +
+        `Check GEMINI_API_KEY/GEMINI_API_KEYS on the server. ${allowDemoFallback ? 'Using local structured fallback.' : ''}`
     );
     recordGeminiFailure('summary', fatalFailure.status, fatalFailure.body);
 
@@ -1372,8 +1415,6 @@ async function generateHealthSummary({ patientText, language = 'en', extraNotes 
   );
   recordGeminiFailure('summary', lastFailure.status, lastFailure.body);
 
-  // If a model did answer, even with "not mentioned", prefer that honest answer
-  // over the local extractor.
   if (emptySummary) return ensureEnglishSummary(emptySummary);
 
   if (allowDemoFallback) {
@@ -1384,6 +1425,8 @@ async function generateHealthSummary({ patientText, language = 'en', extraNotes 
     'The AI service is temporarily busy. Please try again in a moment.'
   );
   err.statusCode = lastFailure.status === 429 ? 429 : 503;
+  err.retryable = true;
+  err.retryAfter = Math.max(2, Math.ceil((lastFailure.retryAfterMs || 5000) / 1000));
   throw err;
 }
 
@@ -1493,7 +1536,7 @@ async function callTranscribeModel({ model, apiKey, audioBase64, mimeType, withT
 
     if (!response.ok) {
       const body = await response.text().catch(() => '');
-      return { ok: false, status: response.status, body };
+      return { ok: false, status: response.status, body, retryAfterMs: parseRetryAfterMs(response) };
     }
 
     const data = await response.json();
@@ -1521,31 +1564,43 @@ async function callTranscribeModel({ model, apiKey, audioBase64, mimeType, withT
  * @returns {Promise<{ text: string, model: string }>}
  */
 async function transcribeAudio({ audioBase64, mimeType, language = 'auto' }) {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  const isKeyConfigured =
-    Boolean(apiKey) &&
-    apiKey !== 'your_gemini_api_key_here' &&
-    !apiKey.startsWith('REPLACE_');
-
-  if (!isKeyConfigured) {
+  if (!geminiPool.hasConfiguredKeys()) {
     const err = new Error('GEMINI_API_KEY is not configured on the backend server.');
     err.statusCode = 503;
     throw err;
   }
 
+  let audioRef = audioBase64;
+  try {
+    return await geminiPool.enqueue(() =>
+      executeTranscribe({ audioBase64: audioRef, mimeType, language })
+    );
+  } finally {
+    // Release large audio buffer reference immediately on completion or error
+    audioRef = '';
+  }
+}
+
+async function executeTranscribe({ audioBase64, mimeType, language = 'auto' }) {
   const startedAt = Date.now();
   let lastFailure = null;
   let fatalFailure = null;
+  const totalKeys = geminiPool.getKeys().length;
 
   for (const model of getTranscribeChain()) {
     if (Date.now() - startedAt > TRANSCRIBE_BUDGET_MS) break;
 
     let withThinking = false;
+    const maxAttempts = Math.max(2, totalKeys);
 
-    for (let attempt = 1; attempt <= 2; attempt += 1) {
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      if (Date.now() - startedAt > TRANSCRIBE_BUDGET_MS) break;
+      const keySlot = geminiPool.acquireKey();
+      if (!keySlot) break;
+
       const result = await callTranscribeModel({
         model,
-        apiKey,
+        apiKey: keySlot.key,
         audioBase64,
         mimeType,
         withThinking,
@@ -1557,25 +1612,37 @@ async function transcribeAudio({ audioBase64, mimeType, language = 'auto' }) {
         return { text: result.text, model: result.model };
       }
 
-      lastFailure = { model, ...result };
+      lastFailure = { model, ...result, keyIndex: keySlot.index + 1 };
 
-      // Some model tiers reject thinkingConfig: retry this model without it.
       if (result.status === 400 && withThinking) {
         withThinking = false;
         attempt -= 1;
         continue;
       }
 
-      // Rejected key or an unusable request: no model will work, so stop.
-      if (result.status === 400 || result.status === 401 || result.status === 403) {
-        fatalFailure = { model, status: result.status, body: result.body };
+      if (result.status === 429 || result.status === 401 || result.status === 403) {
+        geminiPool.markKeyCooldown(keySlot.index, result.status, result.retryAfterMs || 0);
+        if ((result.status === 401 || result.status === 403) && totalKeys <= 1) {
+          fatalFailure = { model, status: result.status, body: result.body, keyIndex: keySlot.index + 1 };
+          break;
+        }
+        if (attempt < maxAttempts) {
+          if (result.status === 429 && totalKeys <= 1) {
+            await sleep(backoffDelayMs(attempt, result.retryAfterMs));
+          }
+          continue;
+        }
+      }
+
+      if (result.status === 400) {
+        fatalFailure = { model, status: result.status, body: result.body, keyIndex: keySlot.index + 1 };
         break;
       }
 
       if (!RETRYABLE_STATUS.has(result.status)) break;
-      if (result.status === 503 || result.status === 404) break;
-      if (attempt < 2) {
-        await sleep(500 * attempt);
+      if (result.status === 404) break;
+      if (attempt < maxAttempts) {
+        await sleep(backoffDelayMs(attempt, result.retryAfterMs));
       }
     }
 
@@ -1584,8 +1651,8 @@ async function transcribeAudio({ audioBase64, mimeType, language = 'auto' }) {
 
   if (fatalFailure) {
     console.warn(
-      `[VoiceCare] Speech-to-text was rejected by Gemini (${fatalFailure.status} on ${fatalFailure.model}). ` +
-        'Check GEMINI_API_KEY on the server.'
+      `[VoiceCare] Speech-to-text was rejected by Gemini (${fatalFailure.status} on ${fatalFailure.model}, key#${fatalFailure.keyIndex || 1}). ` +
+        'Check GEMINI_API_KEY/GEMINI_API_KEYS on the server.'
     );
     recordGeminiFailure('transcribe', fatalFailure.status, fatalFailure.body);
   } else {
@@ -1599,6 +1666,8 @@ async function transcribeAudio({ audioBase64, mimeType, language = 'auto' }) {
 
   const err = new Error('Could not turn the recording into text right now.');
   err.statusCode = lastFailure?.status === 429 ? 429 : 503;
+  err.retryable = true;
+  err.retryAfter = Math.max(2, Math.ceil((lastFailure?.retryAfterMs || 5000) / 1000));
   throw err;
 }
 
@@ -1657,17 +1726,14 @@ function buildLocalFollowUps(patientText) {
  */
 async function generateFollowUpQuestions({ patientText, language = 'en' }) {
   const localFallback = { ...buildLocalFollowUps(patientText), source: 'local-rules' };
-
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  const isKeyConfigured =
-    Boolean(apiKey) && apiKey !== 'your_gemini_api_key_here' && !apiKey.startsWith('REPLACE_');
-
-  if (!isKeyConfigured) return localFallback;
+  if (process.env.DEMO_MODE === 'true' || !geminiPool.hasConfiguredKeys()) return localFallback;
 
   const startedAt = Date.now();
 
   for (const model of getTranscribeChain()) {
     if (Date.now() - startedAt > FOLLOW_UP_BUDGET_MS) break;
+    const keySlot = geminiPool.acquireKey();
+    if (!keySlot) break;
 
     const payload = {
       systemInstruction: { parts: [{ text: FOLLOW_UP_INSTRUCTION }] },
@@ -1696,7 +1762,7 @@ async function generateFollowUpQuestions({ patientText, language = 'en' }) {
       const response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
           model
-        )}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        )}:generateContent?key=${encodeURIComponent(keySlot.key)}`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1810,11 +1876,7 @@ async function generateConsultationQuestions({ patientText, conversation = [], l
     source: 'local-rules'
   };
 
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  const isKeyConfigured =
-    Boolean(apiKey) && apiKey !== 'your_gemini_api_key_here' && !apiKey.startsWith('REPLACE_');
-
-  if (!isKeyConfigured) return localFallback;
+  if (process.env.DEMO_MODE === 'true' || !geminiPool.hasConfiguredKeys()) return localFallback;
 
   const startedAt = Date.now();
   const transcript = buildConversationTranscript(turns);
@@ -1822,6 +1884,8 @@ async function generateConsultationQuestions({ patientText, conversation = [], l
 
   for (const model of getTranscribeChain()) {
     if (Date.now() - startedAt > CONSULTATION_BUDGET_MS) break;
+    const keySlot = geminiPool.acquireKey();
+    if (!keySlot) break;
 
     const payload = {
       systemInstruction: { parts: [{ text: CONSULTATION_INSTRUCTION }] },
@@ -1856,7 +1920,7 @@ async function generateConsultationQuestions({ patientText, conversation = [], l
       const response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
           model
-        )}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        )}:generateContent?key=${encodeURIComponent(keySlot.key)}`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1914,5 +1978,8 @@ module.exports = {
   getModelChain,
   getTranscribeChain,
   getLastGeminiFailure,
-  transcribeAudio
+  transcribeAudio,
+  getPoolMetrics: () => geminiPool.getMetrics(),
+  hasConfiguredKeys: () => geminiPool.hasConfiguredKeys(),
+  geminiPool
 };

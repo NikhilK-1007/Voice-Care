@@ -9,14 +9,28 @@ const summaryRoutes = require('./routes/summary');
 const transcribeRoutes = require('./routes/transcribe');
 const followUpRoutes = require('./routes/followup');
 const translateRoutes = require('./routes/translate');
-const { getModelChain, getLastGeminiFailure } = require('./services/geminiService');
+const {
+  getModelChain,
+  getLastGeminiFailure,
+  getPoolMetrics,
+  hasConfiguredKeys
+} = require('./services/geminiService');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
+function parseTrustProxy(raw) {
+  const value = String(raw ?? '').trim().toLowerCase();
+  if (!value) return 1;
+  if (value === 'true') return true;
+  if (value === 'false') return false;
+  const num = Number(value);
+  return Number.isFinite(num) && num >= 0 ? num : 1;
+}
+
 app.disable('x-powered-by');
-// Trust Render's reverse proxy so rate-limiting applies per client IP
-app.set('trust proxy', 1);
+// Trust Render/Docker reverse proxy so req.ip reflects the real client IP
+app.set('trust proxy', parseTrustProxy(process.env.TRUST_PROXY));
 
 // Security headers with strict CSP compatible with Capacitor & Supabase
 app.use(
@@ -72,7 +86,7 @@ app.use(
       return callback(new Error('Origin not allowed by CORS'));
     },
     methods: ['GET', 'POST', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization']
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Client-Id']
   })
 );
 
@@ -81,53 +95,91 @@ app.use(
 app.use('/api/transcribe', express.json({ limit: '12mb' }));
 app.use(express.json({ limit: '100kb' }));
 
-// Rate limit API endpoints to protect backend and Gemini quota
-const apiLimiter = rateLimit({
-  windowMs: 60 * 1000,
-  max: 30,
+// Rate limit API endpoints by anonymous X-Client-Id (when valid) or IP,
+// plus a global ceiling so spoofed IDs cannot bypass server capacity.
+const RATE_LIMIT_WINDOW_MS = Number(process.env.RATE_LIMIT_WINDOW_MS) || 60 * 1000;
+const CLIENT_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
+
+function extractClientKey(req) {
+  const raw = req.get('x-client-id');
+  if (typeof raw === 'string' && CLIENT_ID_RE.test(raw.trim())) {
+    return `cid:${raw.trim()}`;
+  }
+  return `ip:${req.ip || 'unknown'}`;
+}
+
+function createRateLimitHandler(defaultMessage) {
+  return (_req, res, _next, options) => {
+    const retryAfter = Math.max(1, Math.ceil((options.windowMs || RATE_LIMIT_WINDOW_MS) / 1000));
+    res.set('Retry-After', String(retryAfter));
+    res.status(429).json({
+      success: false,
+      error: defaultMessage,
+      retryable: true,
+      retryAfter
+    });
+  };
+}
+
+const globalLimiter = rateLimit({
+  windowMs: RATE_LIMIT_WINDOW_MS,
+  max: () => Number(process.env.GLOBAL_RATE_LIMIT) || 300,
+  keyGenerator: () => 'global',
   standardHeaders: true,
   legacyHeaders: false,
-  message: {
-    success: false,
-    error: 'Too many requests. Please wait a minute and try again.'
-  }
+  skip: (req) => req.path === '/health' || req.path === '/status',
+  handler: createRateLimitHandler('Server is busy across all users. Please wait a moment and try again.')
+});
+
+const apiLimiter = rateLimit({
+  windowMs: RATE_LIMIT_WINDOW_MS,
+  max: () => Number(process.env.API_RATE_LIMIT) || 60,
+  keyGenerator: extractClientKey,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) => req.path === '/health' || req.path === '/status',
+  handler: createRateLimitHandler('Too many requests from this device. Please wait a moment and try again.')
 });
 
 const transcribeLimiter = rateLimit({
-  windowMs: 60 * 1000,
-  max: 15,
+  windowMs: RATE_LIMIT_WINDOW_MS,
+  max: () => Number(process.env.VOICE_RATE_LIMIT) || 25,
+  keyGenerator: extractClientKey,
   standardHeaders: true,
   legacyHeaders: false,
-  message: {
-    success: false,
-    error: 'Too many voice recordings. Please wait a minute and try again.'
-  }
+  handler: createRateLimitHandler('Too many voice recordings from this device. Please wait a moment and try again.')
 });
 
+app.use('/api', globalLimiter);
 app.use('/api', apiLimiter);
 app.use('/api/transcribe', transcribeLimiter);
 
-// Health check endpoint (never exposes secrets)
-app.get('/api/health', (_req, res) => {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  const geminiConfigured =
-    Boolean(apiKey) &&
-    apiKey !== 'your_gemini_api_key_here' &&
-    !apiKey.startsWith('REPLACE_');
-
+function buildHealthPayload() {
+  const geminiConfigured = hasConfiguredKeys();
   const chain = getModelChain();
-  res.json({
+  return {
     status: 'ok',
     service: 'VoiceCare Backend',
     geminiConfigured,
+    demoMode: process.env.DEMO_MODE === 'true',
     demoFallbackEnabled: process.env.ALLOW_DEMO_FALLBACK !== 'false',
-    model: chain[0] || process.env.GEMINI_MODEL?.trim() || 'gemini-3.1-flash-lite',
+    model: chain[0] || process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite',
     modelChain: chain,
-    // A deployment can be "up" with a revoked key: this is the last rejection
-    // Gemini gave us, so a broken key is diagnosable without server logs.
+    queue: getPoolMetrics(),
     lastGeminiFailure: getLastGeminiFailure(),
     timestamp: new Date().toISOString()
-  });
+  };
+}
+
+// Health & lightweight status endpoints (never expose secrets or PHI)
+app.get('/api/health', (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(buildHealthPayload());
+});
+
+app.get('/api/status', (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(buildHealthPayload());
 });
 
 app.use('/api', summaryRoutes);

@@ -65,7 +65,11 @@
     // True when the Sample button filled the input box so it stays a demo preview
     // and never gets written into any real patient's record or history.
     isSampleDemo: false,
-    // Patient keys whose visit dropdown is expanded in Doctor view.
+    demoMode: localStorage.getItem('voicecare_demo_mode') === '1',
+    serverDemoMode: false,
+    sampleIndex: 0,
+    readbackText: '',
+    readbackLang: 'en',
     expandedDoctorPatients: new Set()
   };
 
@@ -90,11 +94,29 @@
       .replace(/'/g, '&#39;');
   }
 
+  function safeMediaDataUrl(value, allowPdf = false) {
+    const raw = String(value || '').trim();
+    if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=\s]+$/i.test(raw)) {
+      return raw;
+    }
+    if (allowPdf && /^data:application\/pdf;base64,[A-Za-z0-9+/=\s]+$/i.test(raw)) {
+      return raw;
+    }
+    return '';
+  }
+
   function sanitizeInput(value, maxLen = 200) {
     return String(value ?? '')
       .replace(/[\u0000-\u001F\u007F]/g, ' ')
       .trim()
       .slice(0, maxLen);
+  }
+
+  function applyDemoMode() {
+    const active = Boolean(state.demoMode || state.serverDemoMode);
+    $('demo-mode-banner')?.classList.toggle('hidden', !active);
+    const toggle = $('acc-demo-mode');
+    if (toggle) toggle.checked = Boolean(state.demoMode);
   }
 
   function applyAccessibility() {
@@ -175,6 +197,9 @@
     const langContinueBtn = $('btn-lang-continue');
     if (langContinueBtn && t.langContinueBtn) langContinueBtn.textContent = t.langContinueBtn;
     $('btn-generate-summary').innerHTML = `<svg class="icon icon-sm" aria-hidden="true"><use href="#i-sparkles"></use></svg> ${escapeHtml(t.generateBtn)}`;
+    const queueBtnLabel = $('btn-queue-summary-label');
+    if (queueBtnLabel && t.queueBtn) queueBtnLabel.textContent = t.queueBtn;
+    renderQueueStrips();
     $('btn-clear-input').textContent = t.clearBtn;
     $('input-lang-indicator').textContent = t.nativeName;
     $('input-disclaimer').textContent = t.disclaimerShort;
@@ -345,6 +370,64 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  function queueChipInfo(job, t) {
+    const S = window.VOICECARE_QUEUE?.JOB_STATES || {};
+    if (job.state === S.TRANSCRIBING) return { label: t.queueTranscribing || 'Transcribing…', cls: 'is-busy' };
+    if (job.state === S.SUMMARIZING) return { label: t.queueSummarizing || 'Summarizing…', cls: 'is-busy' };
+    if (job.state === S.READY) return { label: t.queueReady || 'Ready for review', cls: 'is-ready' };
+    if (job.state === S.NEEDS_REVIEW) return { label: t.queueNeedsReview || 'Needs review', cls: 'is-busy' };
+    if (job.state === S.FAILED) return { label: t.queueFailed || 'Failed', cls: 'is-failed' };
+    return { label: t.queueQueued || 'Queued', cls: '' };
+  }
+
+  function renderQueueStrips() {
+    const jobs = window.VOICECARE_QUEUE?.getJobs?.() || [];
+    const t = window.VOICECARE_I18N[state.language] || window.VOICECARE_I18N.en;
+    const S = window.VOICECARE_QUEUE?.JOB_STATES || {};
+    const readyCount = jobs.filter((j) => j.state === S.READY || j.state === S.NEEDS_REVIEW).length;
+
+    const html = jobs.length
+      ? `
+      <div class="queue-panel-head">
+        <p class="queue-panel-title">${escapeHtml(t.queueTitle || 'Background consultations')} (${jobs.length})</p>
+        ${readyCount ? `<span class="queue-chip is-ready">${readyCount} ${escapeHtml(t.queueReady || 'Ready for review')}</span>` : ''}
+      </div>
+      <div class="queue-list">
+        ${jobs
+          .map((job) => {
+            const chip = queueChipInfo(job, t);
+            const isDone = job.state === S.READY || job.state === S.NEEDS_REVIEW;
+            const isFailed = job.state === S.FAILED;
+            const snippet = String(job.patientText || '').slice(0, 60);
+            return `
+            <div class="queue-item${job.hasUrgentFlags ? ' is-urgent' : ''}">
+              <div class="queue-item-main">
+                <p class="queue-item-name">${escapeHtml(job.patientName || 'Patient')}</p>
+                <p class="queue-item-meta">${escapeHtml(job.error || snippet || 'Voice recording')}</p>
+                <div class="queue-chips">
+                  <span class="queue-chip ${chip.cls}">${escapeHtml(chip.label)}</span>
+                  ${job.hasUrgentFlags ? `<span class="queue-chip is-urgent">108 · ${escapeHtml(t.queueUrgent || 'Urgent words')}</span>` : ''}
+                </div>
+              </div>
+              <div class="queue-actions">
+                ${isDone ? `<button class="btn btn-primary btn-sm" type="button" data-queue-open="${escapeHtml(job.id)}">Review</button>` : ''}
+                ${isFailed ? `<button class="btn btn-secondary btn-sm" type="button" data-queue-retry="${escapeHtml(job.id)}">${escapeHtml(t.queueRetry || 'Retry')}</button>` : ''}
+                <button class="btn btn-quiet btn-sm" type="button" data-queue-cancel="${escapeHtml(job.id)}" aria-label="${escapeHtml(t.queueCancel || 'Cancel')}">×</button>
+              </div>
+            </div>`;
+          })
+          .join('')}
+      </div>`
+      : '';
+
+    ['home-queue-strip', 'input-queue-strip'].forEach((id) => {
+      const el = $(id);
+      if (!el) return;
+      el.classList.toggle('hidden', !jobs.length);
+      el.innerHTML = html;
+    });
+  }
+
   function renderHomeStats() {
     const history = window.VOICECARE_STORAGE.getHistory();
     const profile = window.VOICECARE_STORAGE.getProfile();
@@ -478,11 +561,15 @@
         const files = window.VOICECARE_STORAGE.getPrescriptions(patient.id);
         const thumbs = files
           .slice(0, 4)
-          .map((file) =>
-            file.kind === 'image'
-              ? `<img class="photo-thumb-sm" src="${escapeHtml(file.dataUrl)}" alt="Prescription photo" />`
-              : `<span class="rx-doc-chip">PDF</span>`
-          )
+          .map((file) => {
+            if (file.kind === 'image') {
+              const safeSrc = safeMediaDataUrl(file.dataUrl);
+              return safeSrc
+                ? `<img class="photo-thumb-sm" src="${escapeHtml(safeSrc)}" alt="Prescription photo" />`
+                : `<span class="rx-doc-chip">IMG</span>`;
+            }
+            return `<span class="rx-doc-chip">PDF</span>`;
+          })
           .join('');
         const historyHtml = patientHistorySummaryHtml(patient, sortedHistory);
         return `
@@ -548,18 +635,20 @@
       return;
     }
     list.innerHTML = state.pendingRx
-      .map((file) =>
-        file.kind === 'image'
-          ? `<figure class="photo-item">
-               <img class="photo-thumb" src="${escapeHtml(file.dataUrl)}" alt="Prescription photo" />
+      .map((file) => {
+        if (file.kind === 'image') {
+          const safeSrc = safeMediaDataUrl(file.dataUrl);
+          return `<figure class="photo-item">
+               ${safeSrc ? `<img class="photo-thumb" src="${escapeHtml(safeSrc)}" alt="Prescription photo" />` : '<span class="rx-doc-chip">IMG</span>'}
                <button class="photo-remove" type="button" data-rx-remove="${escapeHtml(file.id)}" aria-label="Remove prescription">×</button>
-             </figure>`
-          : `<div class="rx-doc-row">
-               <span class="rx-doc-chip">PDF</span>
-               <span class="rx-doc-name">${escapeHtml(file.name || 'Prescription document')}</span>
-               <button class="photo-remove photo-remove-inline" type="button" data-rx-remove="${escapeHtml(file.id)}" aria-label="Remove prescription">×</button>
-             </div>`
-      )
+             </figure>`;
+        }
+        return `<div class="rx-doc-row">
+             <span class="rx-doc-chip">PDF</span>
+             <span class="rx-doc-name">${escapeHtml(file.name || 'Prescription document')}</span>
+             <button class="photo-remove photo-remove-inline" type="button" data-rx-remove="${escapeHtml(file.id)}" aria-label="Remove prescription">×</button>
+           </div>`;
+      })
       .join('');
   }
 
@@ -619,16 +708,16 @@
     window.VOICECARE_STORAGE.setDraftText(text);
   }
 
-  function buildSummarySectionHtml(s) {
+  function buildSummarySectionHtml(s, { traceable = false } = {}) {
     const rows = [
-      { title: 'Main health concern', icon: 'i-target', type: 'text', value: s.mainHealthConcern },
-      { title: 'Symptoms', icon: 'i-file', type: 'list', value: s.symptoms },
-      { title: 'Duration', icon: 'i-calendar', type: 'text', value: s.duration },
-      { title: 'Severity', icon: 'i-alert', type: 'text', value: s.severity },
-      { title: 'Relevant medical history', icon: 'i-history', type: 'text', value: s.relevantMedicalHistory },
-      { title: 'Current medications', icon: 'i-pill', type: 'text', value: s.currentMedications },
-      { title: 'Additional observations', icon: 'i-eye', type: 'text', value: s.additionalObservations },
-      { title: 'Questions to ask the doctor', icon: 'i-help', type: 'list', value: s.questionsToAskDoctor, isQuestions: true }
+      { key: 'mainHealthConcern', title: 'Main health concern', icon: 'i-target', type: 'text', value: s.mainHealthConcern },
+      { key: 'symptoms', title: 'Symptoms', icon: 'i-file', type: 'list', value: s.symptoms },
+      { key: 'duration', title: 'Duration', icon: 'i-calendar', type: 'text', value: s.duration },
+      { key: 'severity', title: 'Severity', icon: 'i-alert', type: 'text', value: s.severity },
+      { key: 'relevantMedicalHistory', title: 'Relevant medical history', icon: 'i-history', type: 'text', value: s.relevantMedicalHistory },
+      { key: 'currentMedications', title: 'Current medications', icon: 'i-pill', type: 'text', value: s.currentMedications },
+      { key: 'additionalObservations', title: 'Additional observations', icon: 'i-eye', type: 'text', value: s.additionalObservations },
+      { key: 'questionsToAskDoctor', title: 'Questions to ask the doctor', icon: 'i-help', type: 'list', value: s.questionsToAskDoctor, isQuestions: true }
     ];
 
     return rows
@@ -643,17 +732,108 @@
           bodyHtml = `<p class="record-text">${escapeHtml(row.value || 'Not mentioned by patient')}</p>`;
         }
 
+        const canTrace = traceable && !row.isQuestions;
         return `
-          <div class="record-card${row.isQuestions ? ' is-questions' : ''}">
+          <div class="record-card${row.isQuestions ? ' is-questions' : ''}${canTrace ? ' is-traceable' : ''}"${canTrace ? ` data-trace-field="${row.key}"` : ''}>
             <div class="record-head">
               <span class="record-icon"><svg class="icon icon-sm" aria-hidden="true"><use href="#${row.icon}"></use></svg></span>
               <span class="record-title">${escapeHtml(row.title)}</span>
+              ${canTrace ? '<span class="trace-hint">Tap for source</span>' : ''}
             </div>
             ${bodyHtml}
+            ${canTrace ? '<div class="trace-drawer hidden"></div>' : ''}
           </div>
         `;
       })
       .join('');
+  }
+
+  function highlightSourceText(sourceText, fieldValue) {
+    const rawSource = String(sourceText || '').trim();
+    if (!rawSource) return 'Original patient words unavailable.';
+    const rawVal = Array.isArray(fieldValue) ? fieldValue.join(' ') : String(fieldValue || '');
+    const tokens = [...new Set(
+      rawVal
+        .toLowerCase()
+        .split(/[\s,.;:!?()]+/)
+        .map((w) => w.trim())
+        .filter((w) => (w.length >= 3 || /^\d+$/.test(w)) && !/^(not|mentioned|patient|the|and|for|with|from|since)$/i.test(w))
+    )].slice(0, 12);
+
+    if (!tokens.length) return escapeHtml(rawSource);
+    const escapedTokens = tokens.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    const re = new RegExp(`(${escapedTokens.join('|')})`, 'gi');
+    const parts = rawSource.split(re);
+    return parts
+      .map((part, idx) =>
+        idx % 2 === 1 ? `<mark class="trace-mark">${escapeHtml(part)}</mark>` : escapeHtml(part)
+      )
+      .join('');
+  }
+
+  function buildReadbackEnglishText(entry, english) {
+    const concern = String(english?.mainHealthConcern || '').trim();
+    const syms = (Array.isArray(english?.symptoms) ? english.symptoms : [])
+      .filter((s) => s && !/^not mentioned/i.test(s))
+      .slice(0, 4);
+    const duration = String(english?.duration || '').trim();
+    const parts = [];
+    if (concern && !/^not mentioned/i.test(concern)) parts.push(`Main concern: ${concern}.`);
+    if (syms.length) parts.push(`Symptoms: ${syms.join(', ')}.`);
+    if (duration && !/^not mentioned/i.test(duration)) parts.push(`Duration: ${duration}.`);
+    return parts.join(' ');
+  }
+
+  async function renderReadbackPanel(entry) {
+    const panel = $('summary-readback-panel');
+    const textEl = $('readback-text');
+    const badge = $('readback-confirmed-badge');
+    const confirmBtn = $('btn-patient-confirm');
+    const confirmLabel = $('btn-patient-confirm-label');
+    if (!panel || !textEl) return;
+
+    const english = englishSummarySections(entry);
+    const baseText = buildReadbackEnglishText(entry, english);
+    if (!baseText) {
+      panel.classList.add('hidden');
+      return;
+    }
+
+    panel.classList.remove('hidden');
+    const confirmed = Boolean(entry.patientConfirmed);
+    badge?.classList.toggle('hidden', !confirmed);
+    if (confirmLabel) confirmLabel.textContent = confirmed ? 'Confirmed by patient ✓' : 'Patient confirmed';
+    confirmBtn?.classList.toggle('btn-secondary', confirmed);
+    confirmBtn?.classList.toggle('btn-primary', !confirmed);
+
+    const detected = entry.detectedLanguage || detectPatientLanguage(entry.patientText);
+    const uiLang = state.language === 'hi' || state.language === 'kn' ? state.language : 'en';
+    const targetLang = detected && detected !== 'en' ? detected : uiLang;
+    state.readbackLang = targetLang;
+    state.readbackText = baseText;
+
+    if (targetLang === 'en' || navigator.onLine === false) {
+      textEl.textContent = baseText;
+      return;
+    }
+
+    textEl.textContent = `${baseText} (Translating for read-back…)`;
+    const entryId = entry.id;
+    try {
+      const res = await window.VOICECARE_API.translate({ text: baseText, target: targetLang });
+      if (state.currentEntry?.id !== entryId) return;
+      if (res?.translated && res.text) {
+        state.readbackText = res.text;
+        textEl.textContent = res.text;
+      } else {
+        textEl.textContent = baseText;
+        state.readbackLang = 'en';
+      }
+    } catch {
+      if (state.currentEntry?.id !== entryId) return;
+      textEl.textContent = baseText;
+      state.readbackLang = 'en';
+    }
   }
 
   function renderSummaryScreen() {
@@ -685,12 +865,13 @@
     // "Patient's words" tab, but no second-language summary is ever shown.
     const english = englishSummarySections(entry);
     $('summary-english-container').innerHTML = english
-      ? buildSummarySectionHtml(english)
+      ? buildSummarySectionHtml(english, { traceable: true })
       : `<div class="alert alert-warning" style="display: block;">
            <p class="alert-title">English summary not ready</p>
            <p>The AI could not translate this visit yet. Tap <strong>Regenerate</strong> to try again.</p>
          </div>`;
 
+    renderReadbackPanel(entry);
     renderPossibleSymptoms(entry);
 
     renderQuickInfoStrip(entry);
@@ -1512,6 +1693,7 @@
         language: state.language,
         extraNotes,
         followUpAnswers: answers,
+        demoMode: Boolean(isDemo || state.demoMode),
         endpoint,
         signal: controller.signal
       });
@@ -1613,7 +1795,7 @@
       ?.then((res) => {
         if (isCloudOk(res)) {
           window.VOICECARE_STORAGE.saveHistoryEntry({ ...entry, synced: true }, user.uid);
-          state.syncStatusText = 'All summaries & reminders synced';
+          state.syncStatusText = 'All summaries synced';
         } else if (res?.error) {
           state.syncStatusText = res.error;
         }
@@ -1991,7 +2173,10 @@
                 ${entry.doctorNote ? `<p class="doctor-note"><strong>Doctor's note:</strong> ${escapeHtml(entry.doctorNote)}</p>` : ''}
                 ${entry.prescribedMeds ? `<p class="doctor-note"><strong>Medicines:</strong> ${escapeHtml(entry.prescribedMeds)}</p>` : ''}
                 ${entry.nextVisitAt ? `<p class="doctor-meta">Next visit: ${escapeHtml(entry.nextVisitAt)}</p>` : ''}
-                ${photos.length ? `<div class="photo-strip">${photos.map((photo) => `<img class="photo-thumb-sm" src="${escapeHtml(photo.dataUrl)}" alt="Attached report photo" />`).join('')}</div>` : ''}
+                ${photos.length ? `<div class="photo-strip">${photos.map((photo) => {
+                  const safeSrc = safeMediaDataUrl(photo.dataUrl);
+                  return safeSrc ? `<img class="photo-thumb-sm" src="${escapeHtml(safeSrc)}" alt="Attached report photo" />` : '';
+                }).join('')}</div>` : ''}
                 <div class="item-actions">
                   <button class="btn btn-secondary btn-sm" data-doctor-open="${escapeHtml(entry.id)}" type="button">Open summary</button>
                   <button class="btn btn-quiet btn-sm" data-doctor-notes="${escapeHtml(entry.id)}" type="button">Visit notes</button>
@@ -2103,13 +2288,15 @@
       return;
     }
     grid.innerHTML = photos
-      .map(
-        (photo) => `
+      .map((photo) => {
+        const safeSrc = safeMediaDataUrl(photo.dataUrl);
+        if (!safeSrc) return '';
+        return `
         <figure class="photo-item">
-          <img class="photo-thumb" src="${escapeHtml(photo.dataUrl)}" alt="Attached report photo" />
+          <img class="photo-thumb" src="${escapeHtml(safeSrc)}" alt="Attached report photo" />
           <button class="photo-remove" type="button" data-photo-remove="${escapeHtml(photo.id)}" aria-label="Remove photo">×</button>
-        </figure>`
-      )
+        </figure>`;
+      })
       .join('');
   }
 
@@ -2693,16 +2880,32 @@
       inputBox.focus();
     });
 
+    const DEMO_SAMPLES = [
+      { label: 'English', text: window.VOICECARE_I18N.en.sampleText },
+      { label: 'Hindi', text: window.VOICECARE_I18N.hi.sampleText },
+      { label: 'Kannada', text: window.VOICECARE_I18N.kn.sampleText },
+      {
+        label: 'Hinglish',
+        text: 'Mujhe 3 din se bukhar aur sar dard hai. Sugar ke liye Metformin 500mg le raha hoon. Chalne par bahut kamzori lagti hai.'
+      }
+    ];
+
     $('btn-fill-sample').addEventListener('click', () => {
       const t = window.VOICECARE_I18N[state.language] || window.VOICECARE_I18N.en;
+      const sample =
+        state.sampleIndex === 0 && t.sampleText
+          ? { label: t.nativeName || 'Sample', text: t.sampleText }
+          : DEMO_SAMPLES[state.sampleIndex % DEMO_SAMPLES.length];
+      state.sampleIndex = (state.sampleIndex + 1) % DEMO_SAMPLES.length;
       state.isSampleDemo = true;
-      inputBox.value = t.sampleText;
+      inputBox.value = sample.text;
       renderInputPatientBar();
       updateInputMeta();
-      showToast('Demo sample loaded — it will not be added to any patient record.');
+      showToast(`Demo sample (${sample.label}) loaded — tap again to cycle languages.`);
     });
 
     $('btn-generate-summary').addEventListener('click', () => {
+      if (state.activeSummaryAbortController) return;
       const isDemo = Boolean(state.isSampleDemo);
       if (!isDemo && !ensurePatientBeforeInput()) return;
       if (window.VOICECARE_VOICE?.isRecording?.()) {
@@ -2737,6 +2940,81 @@
       state.isSampleDemo = false;
       renderInputPatientBar();
       runAiSummarization({ patientText: text, endpoint: 'summarize', isDemo });
+    });
+
+    $('btn-queue-summary')?.addEventListener('click', () => {
+      const isDemo = Boolean(state.isSampleDemo);
+      if (!isDemo && !ensurePatientBeforeInput()) return;
+      if (window.VOICECARE_VOICE?.isRecording?.()) {
+        showToast('Tap the microphone to finish your recording first.');
+        return;
+      }
+      if (window.VOICECARE_VOICE?.isBusy?.()) {
+        showToast('Please wait while your recording is written down.');
+        return;
+      }
+      const text = inputBox.value.trim();
+      if (text.length < 3) {
+        showToast('Please tap the mic to speak, or type your health concern first.');
+        inputBox.focus();
+        return;
+      }
+      if (text.length > 5000) {
+        showToast('Please keep your description under 5,000 characters.');
+        inputBox.focus();
+        return;
+      }
+
+      const activePatient = window.VOICECARE_STORAGE.getActivePatient();
+      window.VOICECARE_QUEUE?.enqueue?.({
+        patientId: isDemo ? null : activePatient?.id || null,
+        patientName: isDemo ? 'Demo sample' : activePatient?.name || state.user?.name || 'Patient',
+        quickInfo: isDemo ? null : window.VOICECARE_STORAGE.getProfile(),
+        patientText: text,
+        language: state.language,
+        demoMode: isDemo || Boolean(state.demoMode)
+      });
+
+      state.currentEntry = null;
+      state.pendingFollowUpAnswers = [];
+      state.isSampleDemo = false;
+      inputBox.value = '';
+      updateInputMeta();
+      renderInputPatientBar();
+      showToast(
+        navigator.onLine === false
+          ? 'Saved to offline queue — will send automatically when online.'
+          : 'Queued in background! Ready for the next patient.'
+      );
+    });
+
+    ['home-queue-strip', 'input-queue-strip'].forEach((stripId) => {
+      $(stripId)?.addEventListener('click', (event) => {
+        const openBtn = event.target.closest('[data-queue-open]');
+        if (openBtn) {
+          const jobId = openBtn.getAttribute('data-queue-open');
+          const job = (window.VOICECARE_QUEUE?.getJobs?.() || []).find((j) => j.id === jobId);
+          if (job?.resultEntry) {
+            state.currentEntry = job.resultEntry;
+            window.VOICECARE_QUEUE.dismiss(jobId);
+            populateEditForm();
+            navigate('edit');
+            if (job.hasUrgentFlags) {
+              showToast('Urgent words detected in this consultation — check red banner.');
+            }
+          }
+          return;
+        }
+        const retryBtn = event.target.closest('[data-queue-retry]');
+        if (retryBtn) {
+          window.VOICECARE_QUEUE?.retry?.(retryBtn.getAttribute('data-queue-retry'));
+          return;
+        }
+        const cancelBtn = event.target.closest('[data-queue-cancel]');
+        if (cancelBtn) {
+          window.VOICECARE_QUEUE?.cancel?.(cancelBtn.getAttribute('data-queue-cancel'));
+        }
+      });
     });
 
     $('btn-conversation-show').addEventListener('click', showQuestionToPatient);
@@ -3017,9 +3295,55 @@
       renderPendingPrescriptions();
     });
 
-    // 5d. Original words vs AI summary
+    // 5d. Original words vs AI summary + source traceability + patient read-back
     document.querySelectorAll('[data-summary-view]').forEach((btn) => {
       btn.addEventListener('click', () => setSummaryView(btn.getAttribute('data-summary-view')));
+    });
+
+    $('summary-english-container')?.addEventListener('click', (event) => {
+      const card = event.target.closest('.record-card[data-trace-field]');
+      if (!card || !state.currentEntry) return;
+      const drawer = card.querySelector('.trace-drawer');
+      if (!drawer) return;
+      const wasOpen = !drawer.classList.contains('hidden');
+      $('summary-english-container')
+        ?.querySelectorAll('.trace-drawer')
+        .forEach((d) => d.classList.add('hidden'));
+      if (wasOpen) return;
+
+      const field = card.getAttribute('data-trace-field');
+      const english = englishSummarySections(state.currentEntry) || {};
+      const answerLines = (state.currentEntry.followUpAnswers || [])
+        .map((a) => a?.answerEnglish || a?.answer || '')
+        .filter(Boolean);
+      const sourceText = [state.currentEntry.patientText || '', ...answerLines]
+        .filter(Boolean)
+        .join('\n');
+      drawer.innerHTML = `<p class="trace-drawer-label">Source in patient's words</p><div>${highlightSourceText(
+        sourceText,
+        english[field]
+      )}</div>`;
+      drawer.classList.remove('hidden');
+    });
+
+    $('btn-readback-play')?.addEventListener('click', () => {
+      if (!state.readbackText) return;
+      if (!speakText(state.readbackText, state.readbackLang || 'en')) {
+        showToast('Audio read-back unavailable on this device.');
+      }
+    });
+
+    $('btn-patient-confirm')?.addEventListener('click', () => {
+      if (!state.currentEntry) return;
+      state.currentEntry.patientConfirmed = !state.currentEntry.patientConfirmed;
+      state.currentEntry.updatedAt = new Date().toISOString();
+      saveNonDemoEntry(state.currentEntry);
+      renderReadbackPanel(state.currentEntry);
+      showToast(
+        state.currentEntry.patientConfirmed
+          ? 'Marked as confirmed by patient.'
+          : 'Patient confirmation cleared.'
+      );
     });
 
     // 6. AI Processing cancel
@@ -3297,6 +3621,21 @@
     $('acc-high-contrast').addEventListener('change', saveAcc);
     $('acc-reduced-motion').addEventListener('change', saveAcc);
 
+    $('acc-demo-mode')?.addEventListener('change', () => {
+      state.demoMode = Boolean($('acc-demo-mode').checked);
+      try {
+        localStorage.setItem('voicecare_demo_mode', state.demoMode ? '1' : '0');
+      } catch {
+        // ignore
+      }
+      applyDemoMode();
+      showToast(
+        state.demoMode
+          ? 'Demo mode ON — using offline deterministic summaries.'
+          : 'Demo mode OFF — using live AI when online.'
+      );
+    });
+
     document.querySelectorAll('[data-text-size]').forEach((btn) => {
       btn.addEventListener('click', () => {
         $('acc-text-size').value = btn.getAttribute('data-text-size');
@@ -3354,6 +3693,7 @@
 
   function init() {
     applyAccessibility();
+    applyDemoMode();
     applyLanguage();
     wireEvents();
     updateOfflineBanner();
@@ -3376,10 +3716,19 @@
       splashStartBtn.classList.toggle('hidden', !isFirstInstall);
     }
 
-    if (!window.VOICECARE_SUPABASE.isConfigured() && $('firebase-status-note')) {
-      $('firebase-status-note').textContent =
-        'Sign in to save and sync your doctor consultation summaries across devices.';
-    }
+    window.VOICECARE_STORAGE.initMediaStore?.().then(() => {
+      if (state.currentScreen === 'profile') renderPatientScreen();
+      if (state.currentScreen === 'doctor') renderDoctorView();
+      if (state.currentScreen === 'notes') renderPhotos();
+    }).catch(() => {});
+
+    window.VOICECARE_QUEUE?.subscribe?.(() => {
+      renderQueueStrips();
+      if (state.currentScreen === 'home') renderHomeStats();
+      if (state.currentScreen === 'history') renderHistory();
+      if (state.currentScreen === 'doctor') renderDoctorView();
+    });
+    window.VOICECARE_QUEUE?.init?.().catch(() => {});
 
     if (window.Capacitor?.Plugins?.App) {
       window.Capacitor.Plugins.App.addListener('appStateChange', ({ isActive }) => {
@@ -3431,6 +3780,13 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     init();
-    window.VOICECARE_API?.checkHealth?.().catch(() => {});
+    window.VOICECARE_API?.checkHealth?.()
+      ?.then((health) => {
+        if (health?.demoMode) {
+          state.serverDemoMode = true;
+          applyDemoMode();
+        }
+      })
+      ?.catch(() => {});
   });
 })();

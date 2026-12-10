@@ -76,6 +76,195 @@ function scopedKey(baseKey, uid = getActiveUid()) {
   return `${baseKey}_${uid}`;
 }
 
+/* ------------------------------------------------------------------ *
+ * IndexedDB Media Store (prescriptions & visit photos)
+ *
+ * Keeps large base64 attachments out of localStorage (~5 MB quota) while
+ * maintaining a synchronous in-memory cache for existing UI renderers.
+ * ------------------------------------------------------------------ */
+const MEDIA_DB_NAME = 'voicecare_media';
+const MEDIA_DB_VERSION = 1;
+const STORE_PHOTOS = 'photos';
+const STORE_RX = 'prescriptions';
+
+const mediaCache = {
+  photos: {}, // { [entryId]: Array }
+  prescriptions: {} // { [scopedPatientKey]: Array }
+};
+
+let mediaDbPromise = null;
+let mediaInitPromise = null;
+
+function notifyStorageError(err, key) {
+  const message = isQuotaError(err)
+    ? 'Phone storage is full. Delete old prescriptions, photos or visits so new data can save.'
+    : 'Could not save data on this device.';
+  lastWriteError = message;
+  if (
+    typeof window !== 'undefined' &&
+    typeof window.dispatchEvent === 'function' &&
+    typeof CustomEvent === 'function'
+  ) {
+    window.dispatchEvent(
+      new CustomEvent('voicecare:storage-error', { detail: { message, key, error: err } })
+    );
+  }
+}
+
+function openMediaDb() {
+  if (mediaDbPromise) return mediaDbPromise;
+  if (typeof indexedDB === 'undefined') {
+    return Promise.resolve(null);
+  }
+  mediaDbPromise = new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(MEDIA_DB_NAME, MEDIA_DB_VERSION);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(STORE_PHOTOS)) {
+          db.createObjectStore(STORE_PHOTOS);
+        }
+        if (!db.objectStoreNames.contains(STORE_RX)) {
+          db.createObjectStore(STORE_RX);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+  return mediaDbPromise;
+}
+
+function idbPut(storeName, key, value) {
+  openMediaDb().then((db) => {
+    if (!db) return;
+    try {
+      const tx = db.transaction(storeName, 'readwrite');
+      const store = tx.objectStore(storeName);
+      if (value === undefined || value === null || (Array.isArray(value) && value.length === 0)) {
+        store.delete(key);
+      } else {
+        store.put(value, key);
+      }
+      tx.onerror = () => notifyStorageError(tx.error, key);
+    } catch (err) {
+      notifyStorageError(err, key);
+    }
+  });
+}
+
+function idbReadAll(db, storeName) {
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(storeName, 'readonly');
+      const store = tx.objectStore(storeName);
+      const out = {};
+      const req = store.openCursor();
+      req.onsuccess = (e) => {
+        const cursor = e.target.result;
+        if (cursor) {
+          out[cursor.key] = cursor.value;
+          cursor.continue();
+        } else {
+          resolve(out);
+        }
+      };
+      req.onerror = () => resolve({});
+    } catch {
+      resolve({});
+    }
+  });
+}
+
+function rxScopedId(patientId, uid = getActiveUid()) {
+  return `${uid || 'guest-demo'}::${patientId}`;
+}
+
+function initMediaStore() {
+  if (mediaInitPromise) return mediaInitPromise;
+  mediaInitPromise = (async () => {
+    // Seed memory cache from any legacy localStorage data first
+    const legacyPhotos = safeRead(KEYS.PHOTOS, null);
+    if (legacyPhotos && typeof legacyPhotos === 'object') {
+      Object.assign(mediaCache.photos, legacyPhotos);
+    }
+    const legacyRxKeys = [];
+    try {
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(KEYS.PRESCRIPTIONS)) {
+          legacyRxKeys.push(k);
+        }
+      }
+    } catch {
+      // ignore
+    }
+    for (const k of legacyRxKeys) {
+      const uid = k === KEYS.PRESCRIPTIONS ? 'guest-demo' : k.slice(KEYS.PRESCRIPTIONS.length + 1);
+      const map = safeRead(k, null);
+      if (map && typeof map === 'object') {
+        for (const [pid, files] of Object.entries(map)) {
+          if (Array.isArray(files) && files.length) {
+            mediaCache.prescriptions[rxScopedId(pid, uid)] = files;
+          }
+        }
+      }
+    }
+
+    const db = await openMediaDb();
+    if (!db) return false;
+
+    const [dbPhotos, dbRx] = await Promise.all([
+      idbReadAll(db, STORE_PHOTOS),
+      idbReadAll(db, STORE_RX)
+    ]);
+
+    Object.assign(mediaCache.photos, dbPhotos);
+    Object.assign(mediaCache.prescriptions, dbRx);
+
+    // One-time migration from localStorage -> IndexedDB, then free localStorage quota
+    if (legacyPhotos && typeof legacyPhotos === 'object') {
+      for (const [entryId, list] of Object.entries(legacyPhotos)) {
+        if (Array.isArray(list) && list.length && !dbPhotos[entryId]) {
+          idbPut(STORE_PHOTOS, entryId, list);
+        }
+      }
+      try {
+        localStorage.removeItem(KEYS.PHOTOS);
+      } catch {
+        // ignore
+      }
+    }
+
+    for (const k of legacyRxKeys) {
+      const uid = k === KEYS.PRESCRIPTIONS ? 'guest-demo' : k.slice(KEYS.PRESCRIPTIONS.length + 1);
+      const map = safeRead(k, null);
+      if (map && typeof map === 'object') {
+        for (const [pid, files] of Object.entries(map)) {
+          const sk = rxScopedId(pid, uid);
+          if (Array.isArray(files) && files.length && !dbRx[sk]) {
+            idbPut(STORE_RX, sk, files);
+          }
+        }
+      }
+      try {
+        localStorage.removeItem(k);
+      } catch {
+        // ignore
+      }
+    }
+
+    return true;
+  })();
+  return mediaInitPromise;
+}
+
+if (typeof window !== 'undefined') {
+  initMediaStore().catch(() => {});
+}
+
 window.VOICECARE_STORAGE = {
   consumeLastWriteError() {
     const err = lastWriteError;
@@ -187,25 +376,31 @@ window.VOICECARE_STORAGE = {
    * @param {string} entryId
    * @returns {Array<{ id: string, dataUrl: string, addedAt: string }>}
    */
+  initMediaStore,
+  openMediaDb,
   getPhotos(entryId) {
-    const map = safeRead(KEYS.PHOTOS, {}) || {};
-    const list = map[entryId];
+    if (!entryId) return [];
+    const list = mediaCache.photos[entryId] ?? (safeRead(KEYS.PHOTOS, {}) || {})[entryId];
     return Array.isArray(list) ? list.filter((p) => p && p.dataUrl) : [];
   },
   savePhotos(entryId, photos) {
     if (!entryId) return [];
-    const map = safeRead(KEYS.PHOTOS, {}) || {};
     const list = (Array.isArray(photos) ? photos : [])
       .filter((p) => p && typeof p.dataUrl === 'string')
       .slice(0, 4);
-    if (list.length) map[entryId] = list;
-    else delete map[entryId];
-    safeWrite(KEYS.PHOTOS, map);
+    if (list.length) mediaCache.photos[entryId] = list;
+    else delete mediaCache.photos[entryId];
+    idbPut(STORE_PHOTOS, entryId, list);
     return list;
   },
   deletePhotos(entryId) {
-    const map = safeRead(KEYS.PHOTOS, {}) || {};
-    if (map[entryId]) {
+    if (!entryId) return;
+    if (mediaCache.photos[entryId]) {
+      delete mediaCache.photos[entryId];
+    }
+    idbPut(STORE_PHOTOS, entryId, null);
+    const map = safeRead(KEYS.PHOTOS, null);
+    if (map && map[entryId]) {
       delete map[entryId];
       safeWrite(KEYS.PHOTOS, map);
     }
@@ -312,6 +507,11 @@ window.VOICECARE_STORAGE = {
     const list = window.VOICECARE_STORAGE.getPatients().filter((item) => item.id !== id);
     safeWrite(scopedKey(KEYS.PATIENTS), list);
 
+    const rxKey = rxScopedId(id);
+    if (mediaCache.prescriptions[rxKey]) {
+      delete mediaCache.prescriptions[rxKey];
+    }
+    idbPut(STORE_RX, rxKey, null);
     const rxMap = safeRead(scopedKey(KEYS.PRESCRIPTIONS), {}) || {};
     if (rxMap[id]) {
       delete rxMap[id];
@@ -342,20 +542,21 @@ window.VOICECARE_STORAGE = {
    */
   getPrescriptions(patientId) {
     if (!patientId) return [];
-    const map = safeRead(scopedKey(KEYS.PRESCRIPTIONS), {}) || {};
-    const list = map[patientId];
+    const sk = rxScopedId(patientId);
+    const list =
+      mediaCache.prescriptions[sk] ?? (safeRead(scopedKey(KEYS.PRESCRIPTIONS), {}) || {})[patientId];
     return Array.isArray(list) ? list.filter((item) => item && item.dataUrl) : [];
   },
 
   savePrescriptions(patientId, files) {
     if (!patientId) return [];
-    const map = safeRead(scopedKey(KEYS.PRESCRIPTIONS), {}) || {};
+    const sk = rxScopedId(patientId);
     const list = (Array.isArray(files) ? files : [])
       .filter((item) => item && typeof item.dataUrl === 'string')
       .slice(0, 6);
-    if (list.length) map[patientId] = list;
-    else delete map[patientId];
-    safeWrite(scopedKey(KEYS.PRESCRIPTIONS), map);
+    if (list.length) mediaCache.prescriptions[sk] = list;
+    else delete mediaCache.prescriptions[sk];
+    idbPut(STORE_RX, sk, list);
     return list;
   },
 
@@ -426,8 +627,26 @@ window.VOICECARE_STORAGE = {
       }
       const guestRx = safeRead(KEYS.PRESCRIPTIONS, {});
       if (guestRx && typeof guestRx === 'object' && Object.keys(guestRx).length) {
-        const userRx = safeRead(scopedKey(KEYS.PRESCRIPTIONS, uid), {});
-        safeWrite(scopedKey(KEYS.PRESCRIPTIONS, uid), { ...guestRx, ...(userRx || {}) });
+        for (const [pid, files] of Object.entries(guestRx)) {
+          if (Array.isArray(files) && files.length) {
+            const targetSk = rxScopedId(pid, uid);
+            if (!mediaCache.prescriptions[targetSk]) {
+              mediaCache.prescriptions[targetSk] = files;
+              idbPut(STORE_RX, targetSk, files);
+            }
+          }
+        }
+      }
+      for (const p of guestPatients) {
+        if (!p?.id) continue;
+        const gSk = rxScopedId(p.id, 'guest-demo');
+        const uSk = rxScopedId(p.id, uid);
+        if (mediaCache.prescriptions[gSk]?.length && !mediaCache.prescriptions[uSk]) {
+          mediaCache.prescriptions[uSk] = mediaCache.prescriptions[gSk];
+          idbPut(STORE_RX, uSk, mediaCache.prescriptions[gSk]);
+          delete mediaCache.prescriptions[gSk];
+          idbPut(STORE_RX, gSk, null);
+        }
       }
       localStorage.removeItem(scopedKey(KEYS.PROFILE_CLEARED, uid));
     } else {

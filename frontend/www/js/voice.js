@@ -236,7 +236,7 @@ window.VOICECARE_VOICE = (() => {
       return;
     }
 
-    recognition.lang = deviceSpeechLang(activeTargetId);
+    recognition.lang = deviceSpeechLang(targetId);
     recognition.interimResults = false;
     recognition.continuous = false;
     recognition.maxAlternatives = 1;

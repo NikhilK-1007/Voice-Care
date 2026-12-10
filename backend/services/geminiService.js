@@ -272,10 +272,16 @@ function rememberWorkingModel(model) {
  * symptoms or diagnoses.
  * @param {string} language
  */
+const systemInstructionCache = new Map();
+
 function buildSystemInstruction(language) {
+  const cacheKey = String(language || 'en');
+  if (systemInstructionCache.has(cacheKey)) {
+    return systemInstructionCache.get(cacheKey);
+  }
   const langLabel = LANGUAGE_NAMES[language] || ANY_LANGUAGE_LABEL;
 
-  return `You are VoiceCare, an AI healthcare communication assistant for Indian patients.
+  const instruction = `You are VoiceCare, an AI healthcare communication assistant for Indian patients.
 Your job is to organise what the patient described into a clear, simple summary a doctor can read in ten seconds. The doctor is the primary reader.
 
 You always return TWO versions of the same eight sections:
@@ -299,6 +305,8 @@ UNREADABLE INPUT RULE:
 If the description is empty of health information, contains only punctuation, question marks, or mojibake, or is written in a script you cannot read, then state nothing medical: set EVERY field (in both languages) to "${NOT_MENTIONED}", set questionsToAskDoctor to ["Could you please describe your health concern again?"], and return [] for urgent_flags and follow_up_questions. Never substitute a plausible illness.
 
 The patient description always contains at least one real health concern, so do not answer "${NOT_MENTIONED}" for the main concern or symptoms when the patient clearly described something.`;
+  systemInstructionCache.set(cacheKey, instruction);
+  return instruction;
 }
 
 /**

@@ -67,9 +67,21 @@ begin
   end if;
 end $$;
 
--- 3. Fast "my visits, newest first" queries.
+-- 3. Fast "my visits, newest first" and search/filter queries.
 create index if not exists summaries_user_updated_idx
   on public.summaries (user_id, updated_at desc);
+
+create index if not exists summaries_user_created_idx
+  on public.summaries (user_id, created_at desc);
+
+create index if not exists summaries_user_reviewed_idx
+  on public.summaries (user_id, reviewed_at);
+
+create index if not exists summaries_user_patient_name_idx
+  on public.summaries (user_id, patient_name);
+
+create index if not exists summaries_english_summary_gin_idx
+  on public.summaries using gin (english_summary);
 
 -- 4. Row Level Security: a patient can only ever touch their own rows.
 --    This is what makes the public anon key in the app safe.

@@ -2673,3 +2673,22 @@ svg.icon-sm { width: 16px; height: 16px; stroke-width: 1.9; }
   color: #065f46;
   font-size: 0.82rem;
 }
+
+/* ------------------------------------------- 17 · UI PERF & CONTAINMENT --- */
+button,
+.btn,
+.tab,
+.quick-tile,
+.choice,
+.record-card.is-traceable {
+  touch-action: manipulation;
+}
+
+.item,
+.doctor-card,
+.patient-card,
+.timeline-item,
+.record-card {
+  content-visibility: auto;
+  contain-intrinsic-size: 120px;
+}

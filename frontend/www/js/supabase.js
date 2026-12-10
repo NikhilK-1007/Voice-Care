@@ -254,6 +254,65 @@ window.VOICECARE_SUPABASE = (() => {
     }
   }
 
+  /**
+   * Batch upsert to eliminate N+1 network requests during sync or patient edits.
+   */
+  async function syncSummariesBatchToCloud(user, entries = []) {
+    if (!user || user.mode !== 'supabase' || !isConfigured()) {
+      return { ok: false, skipped: true };
+    }
+    const list = (Array.isArray(entries) ? entries : []).filter((e) => e && e.id && !e.isDemo);
+    if (!list.length) return { ok: true, count: 0 };
+
+    const sb = await getClient();
+    if (!sb) return { ok: false, error: 'Offline or Supabase unavailable.' };
+
+    const session = await hasValidSession(sb);
+    if (!session) {
+      return { ok: false, authExpired: true, error: 'Sign-in session expired. Please sign in again.' };
+    }
+
+    const uid = session.user?.id || user.uid;
+    const toExtended = (entry) => ({
+      id: entry.id,
+      user_id: uid,
+      patient_name: entry.patientName || user.name || '',
+      patient_text: entry.patientText || '',
+      language: entry.language || 'en',
+      language_label: entry.languageLabel || 'English',
+      summary: entry.summary || {},
+      metadata: entry.metadata || {},
+      confirmed: Boolean(entry.confirmed),
+      updated_at: entry.updatedAt || new Date().toISOString(),
+      english_summary: entry.englishSummary || null,
+      urgent_flags: Array.isArray(entry.urgentFlags) ? entry.urgentFlags : [],
+      missing_info: Array.isArray(entry.missingInfo) ? entry.missingInfo : [],
+      follow_up_answers: Array.isArray(entry.followUpAnswers) ? entry.followUpAnswers : [],
+      quick_info: entry.quickInfo || {},
+      reviewed_at: entry.reviewedAt || null,
+      doctor_note: entry.doctorNote || '',
+      prescribed_medicines: entry.prescribedMeds || '',
+      next_visit_at: entry.nextVisitAt || null
+    });
+
+    try {
+      const { error } = await sb.from('summaries').upsert(list.map(toExtended), { onConflict: 'id' });
+      if (!error) return { ok: true, count: list.length };
+
+      // Fallback to single upserts only if schema mismatch / RLS edge case occurs
+      let okCount = 0;
+      let lastErr = error.message;
+      for (const entry of list) {
+        const res = await syncSummaryToCloud(user, entry);
+        if (res.ok) okCount += 1;
+        else if (res.error) lastErr = res.error;
+      }
+      return okCount === list.length ? { ok: true, count: okCount } : { ok: false, error: lastErr };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  }
+
   async function loadCloudSummaries(user) {
     if (!user || user.mode !== 'supabase' || !isConfigured()) {
       return { ok: false, skipped: true };
@@ -329,6 +388,32 @@ window.VOICECARE_SUPABASE = (() => {
       return true;
     } catch (err) {
       console.warn('[VoiceCare Supabase] Cloud delete skipped:', err.message);
+      return false;
+    }
+  }
+
+  /** Batch delete to avoid N+1 DELETE queries on offline-delete sync. */
+  async function deleteCloudSummariesBatch(user, entryIds = []) {
+    if (!user || user.mode !== 'supabase' || !isConfigured()) return false;
+    const ids = (Array.isArray(entryIds) ? entryIds : []).filter(Boolean);
+    if (!ids.length) return true;
+
+    const sb = await getClient();
+    if (!sb) return false;
+
+    try {
+      const { error } = await sb
+        .from('summaries')
+        .delete()
+        .in('id', ids)
+        .eq('user_id', user.uid);
+      if (error) {
+        console.warn('[VoiceCare Supabase] Batch cloud delete error:', error.message);
+        return false;
+      }
+      return true;
+    } catch (err) {
+      console.warn('[VoiceCare Supabase] Batch cloud delete skipped:', err.message);
       return false;
     }
   }
@@ -610,7 +695,9 @@ window.VOICECARE_SUPABASE = (() => {
     restoreSession,
     signOut,
     syncSummaryToCloud,
+    syncSummariesBatchToCloud,
     deleteCloudSummary,
+    deleteCloudSummariesBatch,
     loadCloudSummaries,
     syncProfileToCloud,
     loadCloudProfile

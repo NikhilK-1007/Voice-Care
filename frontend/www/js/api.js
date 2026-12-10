@@ -95,7 +95,13 @@ window.VOICECARE_API = {
     }
   },
 
-  async checkHealth() {
+  _healthCache: null,
+  _healthCacheAt: 0,
+
+  async checkHealth({ force = false } = {}) {
+    if (!force && this._healthCache && Date.now() - this._healthCacheAt < 60_000) {
+      return this._healthCache;
+    }
     const baseUrl = window.VOICECARE_CONFIG.getApiBaseUrl();
     const res = await this.fetchWithTimeout(
       `${baseUrl}/api/health`,
@@ -108,7 +114,10 @@ window.VOICECARE_API = {
     if (!res.ok) {
       throw new Error(`Backend responded with status ${res.status}`);
     }
-    return res.json();
+    const data = await res.json();
+    this._healthCache = data;
+    this._healthCacheAt = Date.now();
+    return data;
   },
 
   async generateSummary({ patientText, language, extraNotes = '', followUpAnswers, demoMode = false, endpoint = 'summarize', signal }) {

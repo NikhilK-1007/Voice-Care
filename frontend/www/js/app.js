@@ -77,6 +77,24 @@
   // DOM helpers
   const $ = (id) => document.getElementById(id);
 
+  const IN_DATE_FMT = new Intl.DateTimeFormat('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric'
+  });
+  const IN_MONTH_FMT = new Intl.DateTimeFormat('en-IN', {
+    month: 'long',
+    year: 'numeric'
+  });
+
+  function debounce(fn, delayMs) {
+    let timer = null;
+    return (...args) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => fn(...args), delayMs);
+    };
+  }
+
   let toastTimer = null;
   function showToast(message) {
     const el = $('toast');
@@ -511,14 +529,30 @@
     return symptoms.slice(0, 4).join(', ');
   }
 
-  function patientHistorySummaryHtml(patient, sortedHistory) {
+  function buildPatientVisitIndex(sortedHistory) {
+    const byId = new Map();
+    const byName = new Map();
+    for (const entry of sortedHistory || []) {
+      if (!entry) continue;
+      if (entry.patientId) {
+        if (!byId.has(entry.patientId)) byId.set(entry.patientId, []);
+        byId.get(entry.patientId).push(entry);
+      } else {
+        const cleanName = String(entry.quickInfo?.name || '').trim().toLowerCase();
+        if (cleanName) {
+          if (!byName.has(cleanName)) byName.set(cleanName, []);
+          byName.get(cleanName).push(entry);
+        }
+      }
+    }
+    return { byId, byName };
+  }
+
+  function patientHistorySummaryHtml(patient, visitIndex) {
     const cleanName = String(patient?.name || '').trim().toLowerCase();
-    const visits = (sortedHistory || []).filter(
-      (entry) =>
-        entry &&
-        (entry.patientId === patient.id ||
-          (!entry.patientId && cleanName && String(entry.quickInfo?.name || '').trim().toLowerCase() === cleanName))
-    );
+    const byIdList = visitIndex.byId.get(patient.id) || [];
+    const byNameList = cleanName ? visitIndex.byName.get(cleanName) || [] : [];
+    const visits = byNameList.length ? [...byIdList, ...byNameList] : byIdList;
     if (!visits.length) return '';
 
     const rows = visits
@@ -554,6 +588,7 @@
     const patients = window.VOICECARE_STORAGE.getPatients();
     const activeId = window.VOICECARE_STORAGE.getActivePatientId();
     const sortedHistory = sortVisitsNewestFirst(window.VOICECARE_STORAGE.getHistory());
+    const visitIndex = buildPatientVisitIndex(sortedHistory);
     $('patient-empty')?.classList.toggle('hidden', patients.length > 0);
 
     container.innerHTML = patients
@@ -566,13 +601,13 @@
             if (file.kind === 'image') {
               const safeSrc = safeMediaDataUrl(file.dataUrl);
               return safeSrc
-                ? `<img class="photo-thumb-sm" src="${escapeHtml(safeSrc)}" alt="Prescription photo" />`
+                ? `<img class="photo-thumb-sm" loading="lazy" decoding="async" src="${escapeHtml(safeSrc)}" alt="Prescription photo" />`
                 : `<span class="rx-doc-chip">IMG</span>`;
             }
             return `<span class="rx-doc-chip">PDF</span>`;
           })
           .join('');
-        const historyHtml = patientHistorySummaryHtml(patient, sortedHistory);
+        const historyHtml = patientHistorySummaryHtml(patient, visitIndex);
         return `
           <article class="patient-card${active ? ' is-active' : ''}">
             <div class="patient-head">
@@ -640,7 +675,7 @@
         if (file.kind === 'image') {
           const safeSrc = safeMediaDataUrl(file.dataUrl);
           return `<figure class="photo-item">
-               ${safeSrc ? `<img class="photo-thumb" src="${escapeHtml(safeSrc)}" alt="Prescription photo" />` : '<span class="rx-doc-chip">IMG</span>'}
+               ${safeSrc ? `<img class="photo-thumb" loading="lazy" decoding="async" src="${escapeHtml(safeSrc)}" alt="Prescription photo" />` : '<span class="rx-doc-chip">IMG</span>'}
                <button class="photo-remove" type="button" data-rx-remove="${escapeHtml(file.id)}" aria-label="Remove prescription">×</button>
              </figure>`;
         }
@@ -703,10 +738,14 @@
     renderPendingPrescriptions();
   }
 
+  const persistDraftDebounced = debounce((text) => {
+    window.VOICECARE_STORAGE.setDraftText(text);
+  }, 250);
+
   function updateInputMeta() {
     const text = $('patient-input-box').value || '';
     $('input-char-count').textContent = `${text.length} / 5000 characters`;
-    window.VOICECARE_STORAGE.setDraftText(text);
+    persistDraftDebounced(text);
   }
 
   function buildSummarySectionHtml(s, { traceable = false } = {}) {
@@ -930,9 +969,11 @@
    * that patient's record (name, blood group, allergies) show on old summaries
    * too instead of the short details captured when the visit was created.
    */
-  function entryQuickInfo(entry) {
+  function entryQuickInfo(entry, patientsById = null) {
     if (entry?.patientId) {
-      const live = window.VOICECARE_STORAGE.getPatientById(entry.patientId);
+      const live = patientsById
+        ? patientsById.get(entry.patientId)
+        : window.VOICECARE_STORAGE.getPatientById(entry.patientId);
       if (live) return live;
       return entry?.quickInfo || {};
     }
@@ -1863,10 +1904,10 @@
         // A visit deleted on this phone must not come back from the cloud.
         const deletedIds = window.VOICECARE_STORAGE.getDeletedIds();
         const deletedSet = new Set(deletedIds);
-        for (const id of deletedIds) {
-          window.VOICECARE_SUPABASE.deleteCloudSummary?.(user, id);
+        if (deletedIds.length) {
+          await window.VOICECARE_SUPABASE.deleteCloudSummariesBatch?.(user, deletedIds);
+          window.VOICECARE_STORAGE.clearDeletedIds();
         }
-        if (deletedIds.length) window.VOICECARE_STORAGE.clearDeletedIds();
 
         const cloudSummaries = sumRes.items.filter((c) => c?.id && !deletedSet.has(c.id));
         const localList = window.VOICECARE_STORAGE.getHistory(user.uid);
@@ -1902,16 +1943,19 @@
         window.VOICECARE_STORAGE.replaceHistory(sortedSummaries, user.uid);
 
         if (unsyncedToUpload.length > 0) {
-          await Promise.all(
-            unsyncedToUpload.map(async (entry) => {
-              const res = await window.VOICECARE_SUPABASE.syncSummaryToCloud(user, entry);
-              if (isCloudOk(res)) {
-                window.VOICECARE_STORAGE.saveHistoryEntry({ ...entry, synced: true }, user.uid);
-              } else if (res?.error) {
-                syncErrors.push(res.error);
-              }
-            })
+          const batchRes = await window.VOICECARE_SUPABASE.syncSummariesBatchToCloud?.(
+            user,
+            unsyncedToUpload
           );
+          if (batchRes?.ok) {
+            const uploadedIds = new Set(unsyncedToUpload.map((e) => e.id));
+            const nextList = window.VOICECARE_STORAGE.getHistory(user.uid).map((item) =>
+              uploadedIds.has(item.id) ? { ...item, synced: true } : item
+            );
+            window.VOICECARE_STORAGE.replaceHistory(nextList, user.uid);
+          } else if (batchRes?.error) {
+            syncErrors.push(batchRes.error);
+          }
         }
       } else if (sumRes.error) {
         syncErrors.push(sumRes.error);
@@ -1966,11 +2010,7 @@
 
     container.innerHTML = list
       .map((item) => {
-        const dateStr = new Date(item.updatedAt || item.createdAt).toLocaleDateString('en-IN', {
-          day: 'numeric',
-          month: 'short',
-          year: 'numeric'
-        });
+        const dateStr = IN_DATE_FMT.format(new Date(item.updatedAt || item.createdAt));
         return `
           <div class="item">
             <div class="item-head">
@@ -2017,11 +2057,7 @@
   }
 
   function formatEntryDate(entry) {
-    return new Date(entry?.updatedAt || entry?.createdAt || Date.now()).toLocaleDateString('en-IN', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric'
-    });
+    return IN_DATE_FMT.format(new Date(entry?.updatedAt || entry?.createdAt || Date.now()));
   }
 
   /**
@@ -2119,7 +2155,9 @@
     }
 
     const activeByName = new Map();
+    const patientsById = new Map();
     patients.forEach((p) => {
+      if (p?.id) patientsById.set(p.id, p);
       const norm = String(p?.name || '').trim().toLowerCase();
       if (norm && p?.id && !activeByName.has(norm)) activeByName.set(norm, `id:${p.id}`);
     });
@@ -2142,7 +2180,7 @@
     container.innerHTML = groups
       .map((group) => {
         const latest = group.visits[0];
-        const info = entryQuickInfo(latest);
+        const info = entryQuickInfo(latest, patientsById);
         const quick = [
           info.age ? `${info.age} yrs` : '',
           info.gender || '',
@@ -2176,7 +2214,7 @@
                 ${entry.nextVisitAt ? `<p class="doctor-meta">Next visit: ${escapeHtml(entry.nextVisitAt)}</p>` : ''}
                 ${photos.length ? `<div class="photo-strip">${photos.map((photo) => {
                   const safeSrc = safeMediaDataUrl(photo.dataUrl);
-                  return safeSrc ? `<img class="photo-thumb-sm" src="${escapeHtml(safeSrc)}" alt="Attached report photo" />` : '';
+                  return safeSrc ? `<img class="photo-thumb-sm" loading="lazy" decoding="async" src="${escapeHtml(safeSrc)}" alt="Attached report photo" />` : '';
                 }).join('')}</div>` : ''}
                 <div class="item-actions">
                   <button class="btn btn-secondary btn-sm" data-doctor-open="${escapeHtml(entry.id)}" type="button">Open summary</button>
@@ -2294,7 +2332,7 @@
         if (!safeSrc) return '';
         return `
         <figure class="photo-item">
-          <img class="photo-thumb" src="${escapeHtml(safeSrc)}" alt="Attached report photo" />
+          <img class="photo-thumb" loading="lazy" decoding="async" src="${escapeHtml(safeSrc)}" alt="Attached report photo" />
           <button class="photo-remove" type="button" data-photo-remove="${escapeHtml(photo.id)}" aria-label="Remove photo">×</button>
         </figure>`;
       })
@@ -2382,7 +2420,7 @@
       if (!byMonth.has(key)) {
         const group = {
           key,
-          label: date.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }),
+          label: IN_MONTH_FMT.format(date),
           items: []
         };
         byMonth.set(key, group);
@@ -3195,14 +3233,15 @@
       window.VOICECARE_STORAGE.setActivePatient(patient.id);
       const profile = window.VOICECARE_STORAGE.getProfile();
 
-      // Keep every visit of this patient in step with the corrected/merged details, so
-      // old and new visits share the same patientId and never duplicate counts.
+      // Keep every visit of this patient in step with the corrected/merged details in one batch.
       const matchName = String(previous?.name || returningSourceInfo?.name || patient.name || '').trim().toLowerCase();
-      for (const item of window.VOICECARE_STORAGE.getHistory()) {
+      const historyList = window.VOICECARE_STORAGE.getHistory();
+      const changedEntries = [];
+      const nextHistory = historyList.map((item) => {
         const linked = item.patientId === patient.id;
         const itemName = String(item.quickInfo?.name || item.patientName || '').trim().toLowerCase();
         const byOldName = !item.patientId && matchName && itemName === matchName;
-        if (!linked && !byOldName) continue;
+        if (!linked && !byOldName) return item;
         const updated = {
           ...item,
           patientId: patient.id,
@@ -3210,9 +3249,13 @@
           synced: false,
           updatedAt: new Date().toISOString()
         };
-        window.VOICECARE_STORAGE.saveHistoryEntry(updated);
         if (state.currentEntry?.id === item.id) state.currentEntry = updated;
-        persistEntryToCloud(updated);
+        changedEntries.push(updated);
+        return updated;
+      });
+      if (changedEntries.length) {
+        window.VOICECARE_STORAGE.replaceHistory(nextHistory);
+        window.VOICECARE_SUPABASE?.syncSummariesBatchToCloud?.(state.user, changedEntries)?.catch?.(() => {});
       }
 
       closePatientForm();
@@ -3296,13 +3339,14 @@
 
         removePatientFromStorageAndCloud(id);
 
-        // Remove deleted patient's identity from existing visits so opening an old
-        // summary never shows or revives the deleted patient record.
-        for (const item of window.VOICECARE_STORAGE.getHistory()) {
+        // Remove deleted patient's identity from existing visits in one batch.
+        const historyList = window.VOICECARE_STORAGE.getHistory();
+        const cleanedEntries = [];
+        const nextHistory = historyList.map((item) => {
           const matchesId = item.patientId === id;
           const matchesName =
             !item.patientId && patient.name && item.quickInfo?.name === patient.name;
-          if (!matchesId && !matchesName) continue;
+          if (!matchesId && !matchesName) return item;
           const cleaned = {
             ...item,
             patientId: null,
@@ -3310,9 +3354,13 @@
             synced: false,
             updatedAt: new Date().toISOString()
           };
-          window.VOICECARE_STORAGE.saveHistoryEntry(cleaned);
           if (state.currentEntry?.id === item.id) state.currentEntry = cleaned;
-          persistEntryToCloud(cleaned);
+          cleanedEntries.push(cleaned);
+          return cleaned;
+        });
+        if (cleanedEntries.length) {
+          window.VOICECARE_STORAGE.replaceHistory(nextHistory);
+          window.VOICECARE_SUPABASE?.syncSummariesBatchToCloud?.(state.user, cleanedEntries)?.catch?.(() => {});
         }
 
         renderPatientScreen();
@@ -3560,8 +3608,8 @@
       }
     });
 
-    // 11. History search
-    $('history-search').addEventListener('input', renderHistory);
+    // 11. History search (debounced to keep typing smooth on mobile)
+    $('history-search').addEventListener('input', debounce(renderHistory, 120));
 
     // 11b. Doctor view, visit notes, photos and timeline
     $('btn-doctor-timeline')?.addEventListener('click', () => navigate('timeline'));

@@ -111,6 +111,10 @@ router.post('/translate', async (req, res) => {
   }
 });
 
+const ttsCache = new Map();
+const TTS_CACHE_MAX = 50;
+const TTS_CACHE_TTL_MS = 5 * 60 * 1000;
+
 /**
  * GET /api/tts?text=...&lang=...
  * Streams spoken audio (MP3) for the translated question so Android WebView
@@ -122,6 +126,15 @@ router.get('/tts', async (req, res) => {
     return res.status(400).json({ success: false, error: 'Missing text parameter.' });
   }
   const lang = sanitizeTarget(req.query.lang);
+  const cacheKey = `${lang}:${rawText}`;
+  const cached = ttsCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    res.set('Content-Type', 'audio/mpeg');
+    res.set('Cache-Control', 'no-store');
+    return res.send(cached.buffer);
+  }
+  if (cached) ttsCache.delete(cacheKey);
+
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 10000);
 
@@ -137,6 +150,13 @@ router.get('/tts', async (req, res) => {
       return res.status(502).json({ success: false, error: 'TTS provider unavailable.' });
     }
     const audioBuffer = Buffer.from(await response.arrayBuffer());
+    if (audioBuffer.length > 0 && audioBuffer.length <= 128 * 1024) {
+      if (ttsCache.size >= TTS_CACHE_MAX) {
+        const oldestKey = ttsCache.keys().next().value;
+        if (oldestKey) ttsCache.delete(oldestKey);
+      }
+      ttsCache.set(cacheKey, { buffer: audioBuffer, expiresAt: Date.now() + TTS_CACHE_TTL_MS });
+    }
     res.set('Content-Type', 'audio/mpeg');
     res.set('Cache-Control', 'no-store');
     return res.send(audioBuffer);

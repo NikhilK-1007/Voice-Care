@@ -18,10 +18,27 @@ function getAdminEmails() {
     .filter(Boolean);
 }
 
+function getAdminUserIds() {
+  return String(process.env.ADMIN_USER_IDS || '')
+    .split(',')
+    .map((id) => id.trim().toLowerCase())
+    .filter(Boolean);
+}
+
 function isAdminEmail(email) {
   const admins = getAdminEmails();
   if (!admins.length) return false;
   return admins.includes(String(email || '').trim().toLowerCase());
+}
+
+function isAdminUserId(id) {
+  const ids = getAdminUserIds();
+  if (!ids.length) return false;
+  return ids.includes(String(id || '').trim().toLowerCase());
+}
+
+function hasAdminAllowlist() {
+  return getAdminEmails().length > 0 || getAdminUserIds().length > 0;
 }
 
 async function resolveSupabaseUser(req) {
@@ -60,20 +77,20 @@ async function resolveSupabaseUser(req) {
 }
 
 async function requireAdmin(req, res, next) {
-  const admins = getAdminEmails();
+  const configured = hasAdminAllowlist();
   const isProd = process.env.NODE_ENV === 'production';
 
   // Local dev / test ergonomics: allow when no allowlist is configured outside production
-  if (!admins.length && !isProd) {
+  if (!configured && !isProd) {
     req.isAdmin = true;
     req.adminEmail = 'local-dev';
     return next();
   }
 
-  if (!admins.length && isProd) {
+  if (!configured && isProd) {
     return res.status(403).json({
       success: false,
-      error: 'Admin access is disabled (ADMIN_EMAILS is not configured).'
+      error: 'Admin access is disabled (ADMIN_USER_IDS / ADMIN_EMAILS is not configured).'
     });
   }
 
@@ -82,8 +99,8 @@ async function requireAdmin(req, res, next) {
     return res.status(resolved.status).json({ success: false, error: resolved.error });
   }
 
-  const email = resolved.user && resolved.user.email;
-  if (!isAdminEmail(email)) {
+  const user = resolved.user || {};
+  if (!isAdminUserId(user.id) && !isAdminEmail(user.email)) {
     return res.status(403).json({
       success: false,
       error: 'Admin account required for this action.'
@@ -91,12 +108,16 @@ async function requireAdmin(req, res, next) {
   }
 
   req.isAdmin = true;
-  req.adminEmail = String(email).toLowerCase();
+  req.adminUserId = user.id || null;
+  req.adminEmail = user.email ? String(user.email).toLowerCase() : null;
   return next();
 }
 
 module.exports = {
   getAdminEmails,
+  getAdminUserIds,
   isAdminEmail,
+  isAdminUserId,
+  hasAdminAllowlist,
   requireAdmin
 };

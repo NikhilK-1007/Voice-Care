@@ -1,20 +1,26 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { getAdminEmails, isAdminEmail } = require('../middleware/requireAdmin');
+const { getAdminEmails, isAdminEmail, getAdminUserIds, isAdminUserId } = require('../middleware/requireAdmin');
 const app = require('../server');
 
-test('Admin allowlist matches emails case-insensitively and rejects others', () => {
-  const prev = process.env.ADMIN_EMAILS;
+test('Admin allowlist matches Supabase user IDs and emails safely', () => {
+  const prevEmails = process.env.ADMIN_EMAILS;
+  const prevIds = process.env.ADMIN_USER_IDS;
   process.env.ADMIN_EMAILS = ' Admin@VoiceCare.in , sec-ops@clinic.org ';
+  process.env.ADMIN_USER_IDS = ' 063d81ff-a2d3-45a6-a0ef-708a01168ebe ';
   try {
     assert.deepEqual(getAdminEmails(), ['admin@voicecare.in', 'sec-ops@clinic.org']);
     assert.equal(isAdminEmail('admin@voicecare.in'), true);
     assert.equal(isAdminEmail('ADMIN@VOICECARE.IN'), true);
     assert.equal(isAdminEmail('doctor@clinic.org'), false);
-    assert.equal(isAdminEmail(''), false);
+    assert.deepEqual(getAdminUserIds(), ['063d81ff-a2d3-45a6-a0ef-708a01168ebe']);
+    assert.equal(isAdminUserId('063d81ff-a2d3-45a6-a0ef-708a01168ebe'), true);
+    assert.equal(isAdminUserId('00000000-0000-0000-0000-000000000000'), false);
   } finally {
-    if (prev === undefined) delete process.env.ADMIN_EMAILS;
-    else process.env.ADMIN_EMAILS = prev;
+    if (prevEmails === undefined) delete process.env.ADMIN_EMAILS;
+    else process.env.ADMIN_EMAILS = prevEmails;
+    if (prevIds === undefined) delete process.env.ADMIN_USER_IDS;
+    else process.env.ADMIN_USER_IDS = prevIds;
   }
 });
 

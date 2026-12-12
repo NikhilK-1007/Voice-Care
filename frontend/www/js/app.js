@@ -65,7 +65,7 @@
     // True when the Sample button filled the input box so it stays a demo preview
     // and never gets written into any real patient's record or history.
     isSampleDemo: false,
-    demoMode: localStorage.getItem('voicecare_demo_mode') === '1',
+    demoMode: false,
     serverDemoMode: false,
     sampleIndex: 0,
     readbackText: '',
@@ -132,10 +132,13 @@
   }
 
   function applyDemoMode() {
-    const active = Boolean(state.demoMode || state.serverDemoMode);
-    $('demo-mode-banner')?.classList.toggle('hidden', !active);
-    const toggle = $('acc-demo-mode');
-    if (toggle) toggle.checked = Boolean(state.demoMode);
+    state.demoMode = false;
+    try {
+      localStorage.removeItem('voicecare_demo_mode');
+    } catch {
+      // ignore
+    }
+    $('demo-mode-banner')?.classList.add('hidden');
   }
 
   function applyAccessibility() {
@@ -1734,7 +1737,7 @@
         language: state.language,
         extraNotes,
         followUpAnswers: answers,
-        demoMode: Boolean(isDemo || state.demoMode),
+        demoMode: Boolean(isDemo),
         endpoint,
         signal: controller.signal
       });
@@ -3846,21 +3849,6 @@
     $('acc-text-size').addEventListener('change', saveAcc);
     $('acc-high-contrast').addEventListener('change', saveAcc);
     $('acc-reduced-motion').addEventListener('change', saveAcc);
-
-    $('acc-demo-mode')?.addEventListener('change', () => {
-      state.demoMode = Boolean($('acc-demo-mode').checked);
-      try {
-        localStorage.setItem('voicecare_demo_mode', state.demoMode ? '1' : '0');
-      } catch {
-        // ignore
-      }
-      applyDemoMode();
-      showToast(
-        state.demoMode
-          ? 'Demo mode ON — using offline deterministic summaries.'
-          : 'Demo mode OFF — using live AI when online.'
-      );
-    });
 
     document.querySelectorAll('[data-text-size]').forEach((btn) => {
       btn.addEventListener('click', () => {

@@ -53,11 +53,6 @@
       <span>You are offline. Your description is saved as a draft — generate the summary when the internet returns.</span>
     </div>
 
-    <div id="demo-mode-banner" class="demo-banner hidden" role="status" aria-live="polite">
-      <svg class="icon icon-sm" aria-hidden="true"><use href="#i-sparkles"></use></svg>
-      <span><strong>Demo mode active</strong> — using deterministic local summaries (no live AI quota).</span>
-    </div>
-
     <!-- Hidden topbar preserved for DOM safety -->
     <header id="topbar" class="appbar hidden" aria-hidden="true">
       <button id="btn-back" class="icon-button" type="button" aria-label="Go back">
@@ -1192,14 +1187,6 @@
               <span class="row-meta">Reduce screen animations</span>
             </span>
             <input id="acc-reduced-motion" type="checkbox" class="switch" />
-          </label>
-
-          <label class="switch-row">
-            <span class="switch-body">
-              <span class="row-title">Demo Mode (Offline Fallback)</span>
-              <span class="row-meta">Use deterministic local extractor for live demos without API quota</span>
-            </span>
-            <input id="acc-demo-mode" type="checkbox" class="switch" />
           </label>
         </section>
 

@@ -11,8 +11,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Kannada:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=12" />
-  <link rel="stylesheet" href="css/redesign-v2.css?v=12" />
+  <link rel="stylesheet" href="css/styles.css?v=15" />
+  <link rel="stylesheet" href="css/redesign-v2.css?v=15" />
 </head>
 <body class="text-large">
   <!-- Clean icon sprite -->
@@ -1306,9 +1306,22 @@
           </details>
         </section>
 
-        <button id="btn-open-privacy-center" class="btn btn-primary btn-replay-tutorial" type="button">
+        <section class="panel" id="security-overview-card" style="margin-bottom: 12px;">
+          <div class="panel-head">
+            <h3 class="panel-title">How VoiceCare protects your data</h3>
+            <p class="panel-sub">Built local-first and aligned with India's DPDP Act.</p>
+          </div>
+          <ul class="checklist" style="margin-top: 8px;">
+            <li><strong>Private before AI:</strong> Names, phone numbers, ages, addresses, and Aadhaar-style numbers are swapped for tokens before reaching the cloud AI.</li>
+            <li><strong>Local records:</strong> Full patient cards and prescription photos stay only on your phone — never uploaded.</li>
+            <li><strong>No diagnosis or guesses:</strong> Unmentioned fields stay "Not mentioned by patient", and denied red flags (like "no chest pain") never trigger false 108/112 alerts.</li>
+            <li><strong>Tamper-evident safety:</strong> Admin security diagnostics, audit-chain verification, and district outbreak aggregates are restricted to the verified admin account.</li>
+          </ul>
+        </section>
+
+        <button id="btn-open-privacy-center" class="btn btn-primary btn-replay-tutorial hidden" type="button">
           <svg class="icon icon-sm" aria-hidden="true"><use href="#i-shield"></use></svg>
-          Privacy &amp; Security Center
+          Privacy &amp; Security Center (Admin)
         </button>
 
         <button id="btn-replay-tutorial" class="btn btn-secondary btn-replay-tutorial" type="button">
@@ -1373,7 +1386,7 @@
   <script src="js/pdf.js"></script>
   <script src="js/app.js"></script>
   <script src="js/redesign-v2.js?v=6"></script>
-  <script src="js/tutorial.js?v=14"></script>
-  <script src="js/privacyVault.js?v=13"></script>
+  <script src="js/tutorial.js?v=15"></script>
+  <script src="js/privacyVault.js?v=15"></script>
 </body>
 </html>

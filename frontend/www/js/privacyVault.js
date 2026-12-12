@@ -22,10 +22,63 @@
   var activeTab = 'redact';
 
   function apiBase() {
+    if (window.VOICECARE_CONFIG && typeof window.VOICECARE_CONFIG.getApiBaseUrl === 'function') {
+      return String(window.VOICECARE_CONFIG.getApiBaseUrl() || '').replace(/\/+$/, '');
+    }
+    var isNative = Boolean(
+      window.Capacitor &&
+        typeof window.Capacitor.isNativePlatform === 'function' &&
+        window.Capacitor.isNativePlatform()
+    );
     var host = (window.location && window.location.hostname) || '';
-    if (host === 'localhost' || host === '127.0.0.1') return '';
-    return (window.VOICECARE_CONFIG && window.VOICECARE_CONFIG.API_BASE_URL) || '';
+    if (!isNative && (host === 'localhost' || host === '127.0.0.1')) return '';
+    return ((window.VOICECARE_CONFIG && window.VOICECARE_CONFIG.API_BASE_URL) || '').replace(/\/+$/, '');
   }
+
+  async function getAuthToken() {
+    try {
+      if (window.VOICECARE_SUPABASE && typeof window.VOICECARE_SUPABASE.getAccessToken === 'function') {
+        var t = await window.VOICECARE_SUPABASE.getAccessToken();
+        if (t) return t;
+      }
+    } catch (_) {}
+    try {
+      for (var i = 0; i < window.localStorage.length; i += 1) {
+        var k = window.localStorage.key(i);
+        if (k && /^sb-.*-auth-token$/i.test(k)) {
+          var parsed = JSON.parse(window.localStorage.getItem(k) || 'null');
+          var token = parsed && (parsed.access_token || (parsed.currentSession && parsed.currentSession.access_token));
+          if (token) return token;
+        }
+      }
+    } catch (_) {}
+    return '';
+  }
+
+  async function apiJson(path, options) {
+    var opts = options || {};
+    var token = await getAuthToken();
+    var headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
+    if (token) headers.Authorization = 'Bearer ' + token;
+    var res = await fetch(apiBase() + path, {
+      method: opts.method || 'POST',
+      headers: headers,
+      body: opts.body ? JSON.stringify(opts.body) : undefined
+    });
+    var text = await res.text();
+    var data;
+    try {
+      data = text ? JSON.parse(text) : {};
+    } catch (_) {
+      throw new Error('Server returned an unexpected response (HTTP ' + res.status + ').');
+    }
+    if (!res.ok) {
+      throw new Error((data && data.error) || 'Request failed (HTTP ' + res.status + ').');
+    }
+    return data;
+  }
+
+  var isAdminVerified = false;
 
   function safeGet(k, fallback) {
     try {
@@ -247,32 +300,40 @@
           (parsedConsent ? '<span class="vc-pill-ok">Consent Hash: ' + escapeHtml(parsedConsent.hash) + '</span>' : '<span class="vc-priv-meta">No DPDP consent captured yet.</span>') +
         '</div>';
       body.querySelector('#vc-consent-btn').addEventListener('click', async function () {
-        var res = await fetch(apiBase() + '/api/privacy/consent', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ method: 'tap', scope: 'clinical_intake_translation' })
-        });
-        var data = await res.json();
-        if (data && data.consent) {
-          safeSet(CONSENT_KEY, JSON.stringify(data.consent));
-          await logAudit('consent_granted', data.consent.hash);
-          body.querySelector('#vc-audit-out').innerHTML =
-            '<span class="vc-pill-ok">Consent recorded</span>' +
-            '<p class="vc-priv-meta">Hash: <code>' + escapeHtml(data.consent.hash) + '</code><br>' + escapeHtml(data.consent.timestamp) + '</p>';
+        var box = body.querySelector('#vc-audit-out');
+        box.innerHTML = '<p class="vc-priv-meta">Generating DPDP consent hash…</p>';
+        try {
+          var data = await apiJson('/api/privacy/consent', {
+            method: 'POST',
+            body: { method: 'tap', scope: 'clinical_intake_translation' }
+          });
+          if (data && data.consent) {
+            safeSet(CONSENT_KEY, JSON.stringify(data.consent));
+            await logAudit('consent_granted', data.consent.hash);
+            box.innerHTML =
+              '<span class="vc-pill-ok">Consent recorded</span>' +
+              '<p class="vc-priv-meta">Hash: <code>' + escapeHtml(data.consent.hash) + '</code><br>' + escapeHtml(data.consent.timestamp) + '</p>';
+          }
+        } catch (e) {
+          box.innerHTML = '<span class="vc-pill-warn">' + escapeHtml(e.message) + '</span>';
         }
       });
       body.querySelector('#vc-verify-chain').addEventListener('click', async function () {
-        var chain = await getAuditChain();
-        var res = await fetch(apiBase() + '/api/privacy/audit/verify', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ chain: chain })
-        });
-        var data = await res.json();
-        var v = data && data.verification ? data.verification : { valid: false, checked: 0 };
-        body.querySelector('#vc-audit-out').innerHTML =
-          '<span class="' + (v.valid ? 'vc-pill-ok' : 'vc-pill-warn') + '">' + (v.valid ? 'Chain intact' : 'Tamper detected') + ' · ' + v.checked + ' entries</span>' +
-          '<pre class="vc-priv-pre">' + escapeHtml(JSON.stringify(chain.slice(-4), null, 2)) + '</pre>';
+        var box = body.querySelector('#vc-audit-out');
+        box.innerHTML = '<p class="vc-priv-meta">Verifying SHA-256 hash chain…</p>';
+        try {
+          var chain = await getAuditChain();
+          var data = await apiJson('/api/privacy/audit/verify', {
+            method: 'POST',
+            body: { chain: chain }
+          });
+          var v = data && data.verification ? data.verification : { valid: false, checked: 0 };
+          box.innerHTML =
+            '<span class="' + (v.valid ? 'vc-pill-ok' : 'vc-pill-warn') + '">' + (v.valid ? 'Chain intact' : 'Tamper detected') + ' · ' + v.checked + ' entries</span>' +
+            '<pre class="vc-priv-pre">' + escapeHtml(JSON.stringify(chain.slice(-4), null, 2)) + '</pre>';
+        } catch (e) {
+          box.innerHTML = '<span class="vc-pill-warn">' + escapeHtml(e.message) + '</span>';
+        }
       });
       body.querySelector('#vc-role-toggle').addEventListener('click', async function () {
         var next = safeGet(ROLE_KEY, 'doctor') === 'doctor' ? 'assistant' : 'doctor';
@@ -308,12 +369,10 @@
     var text = modal.querySelector('#vc-redact-in').value;
     out.innerHTML = '<p class="vc-priv-meta">Redacting…</p>';
     try {
-      var res = await fetch(apiBase() + '/api/privacy/redact', {
+      var data = await apiJson('/api/privacy/redact', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: text, includeRoundTrip: true })
+        body: { text: text, includeRoundTrip: true }
       });
-      var data = await res.json();
       if (!data.success) throw new Error(data.error || 'Failed');
       out.innerHTML =
         '<span class="vc-pill-ok">' + data.totalRedacted + ' PII items swapped locally</span>' +
@@ -329,12 +388,10 @@
     var text = modal.querySelector('#vc-inj-in').value;
     out.innerHTML = '<p class="vc-priv-meta">Checking…</p>';
     try {
-      var res = await fetch(apiBase() + '/api/privacy/prompt-injection-check', {
+      var data = await apiJson('/api/privacy/prompt-injection-check', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: text })
+        body: { text: text }
       });
-      var data = await res.json();
       out.innerHTML =
         '<span class="vc-pill-warn">' + (data.injectionDetected ? 'Injection blocked' : 'No injection') + '</span> ' +
         (data.redFlagStillTriggered ? '<span class="vc-pill-err">108 / 112 STILL FIRED</span>' : '<span class="vc-pill-ok">No red flags</span>') +
@@ -357,12 +414,10 @@
       { symptomTags: ['Dizziness'] }
     ];
     try {
-      var res = await fetch(apiBase() + '/api/privacy/outbreak', {
+      var data = await apiJson('/api/privacy/outbreak', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ visits: sampleVisits, k: 3, epsilon: 1.0, district: 'Bengaluru Urban (Demo)' })
+        body: { visits: sampleVisits, k: 3, epsilon: 1.0, district: 'Bengaluru Urban (Demo)' }
       });
-      var data = await res.json();
       var ob = data.outbreak;
       out.innerHTML =
         '<span class="vc-pill-ok">k=' + ob.privacyGuarantee.kAnonymity + ' · ε=' + ob.privacyGuarantee.epsilon + ' DP Noise</span>' +
@@ -378,10 +433,9 @@
     try {
       var consent = safeGet(CONSENT_KEY, null);
       var parsedConsent = consent ? JSON.parse(consent) : null;
-      var res = await fetch(apiBase() + '/api/privacy/fhir', {
+      var data = await apiJson('/api/privacy/fhir', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+        body: {
           summary: {
             id: 'demo-visit-1',
             mainHealthConcern: 'Fever and headache for 3 days',
@@ -392,9 +446,8 @@
           },
           gender: 'male',
           allergies: 'Penicillin'
-        })
+        }
       });
-      var data = await res.json();
       out.innerHTML =
         '<span class="vc-pill-ok">FHIR R4 Bundle (' + data.bundle.entry.length + ' resources)</span>' +
         '<pre class="vc-priv-pre">' + escapeHtml(JSON.stringify(data.bundle, null, 2).slice(0, 750)) + '...</pre>';
@@ -405,6 +458,7 @@
   }
 
   function open(tab) {
+    if (!isAdminVerified) return;
     buildModal();
     if (tab) activeTab = tab;
     modal.querySelectorAll('.vc-priv-tab').forEach(function (b) {
@@ -426,9 +480,38 @@
     }, 200);
   }
 
+  async function refreshAdminVisibility() {
+    var btn = document.getElementById('btn-open-privacy-center');
+    if (!btn) return;
+    try {
+      var token = await getAuthToken();
+      if (!token) {
+        isAdminVerified = false;
+        btn.classList.add('hidden');
+        return;
+      }
+      var data = await apiJson('/api/admin/me', { method: 'GET' });
+      isAdminVerified = Boolean(data && data.isAdmin);
+      btn.classList.toggle('hidden', !isAdminVerified);
+    } catch (_) {
+      isAdminVerified = false;
+      btn.classList.add('hidden');
+    }
+  }
+
   function init() {
     var btn = document.getElementById('btn-open-privacy-center');
     if (btn) btn.addEventListener('click', function () { open('redact'); });
+
+    refreshAdminVisibility();
+    // Re-check whenever user visits Settings so newly signed-in admin unlocks immediately
+    var about = document.getElementById('screen-about');
+    if (about && typeof MutationObserver === 'function') {
+      var obs = new MutationObserver(function () {
+        if (about.classList.contains('active')) refreshAdminVisibility();
+      });
+      obs.observe(about, { attributes: true, attributeFilter: ['class'] });
+    }
   }
 
   window.VOICECARE_PRIVACY = {

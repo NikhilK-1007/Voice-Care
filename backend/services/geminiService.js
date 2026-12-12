@@ -1480,11 +1480,10 @@ async function executeHealthSummary({ patientText, language, extraNotes, allowDe
  * Speech to text — audio in, verbatim transcript out
  * ------------------------------------------------------------------ */
 
-// Speech-to-text is usually fast, but longer clips or busy models can take
-// past 10 s. Allow 20 s per attempt and 38 s total (within the 45 s client
-// timeout) so the chain can try a second model before failing.
-const TRANSCRIBE_TIMEOUT_MS = 20000;
-const TRANSCRIBE_BUDGET_MS = 38000;
+// Keep per-attempt timeout snappy so one slow model fails over quickly to the
+// next model in the chain instead of eating the whole request budget.
+const TRANSCRIBE_TIMEOUT_MS = 12000;
+const TRANSCRIBE_BUDGET_MS = 28000;
 
 /**
  * Models for transcription, lite tier first. The summary chain is ordered for
@@ -1542,10 +1541,10 @@ function buildTranscribePromptText(language = 'auto') {
 
 function buildTranscribePayload(audioBase64, mimeType, withThinking, language = 'auto') {
   const generationConfig = { temperature: 0, maxOutputTokens: 1024 };
-  // Reasoning adds nothing to a verbatim transcript, but it did add 10-20 s of
-  // silence before the first word. Keep it at the cheapest setting.
+  // Reasoning adds nothing to a verbatim transcript, and leaving it at the
+  // model default adds 10-20 s of silence before the first word.
   if (withThinking) {
-    generationConfig.thinkingConfig = { thinkingLevel: 'low' };
+    generationConfig.thinkingConfig = { thinkingBudget: 0 };
   }
 
   return {
@@ -1639,7 +1638,9 @@ async function executeTranscribe({ audioBase64, mimeType, language = 'auto' }) {
   for (const model of getTranscribeChain()) {
     if (Date.now() - startedAt > TRANSCRIBE_BUDGET_MS) break;
 
-    let withThinking = false;
+    // Start with thinkingBudget: 0 for fast verbatim transcription; if a model
+    // rejects thinkingConfig with HTTP 400, retry cleanly without it.
+    let withThinking = true;
     const maxAttempts = Math.max(2, totalKeys);
 
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
@@ -1689,7 +1690,7 @@ async function executeTranscribe({ audioBase64, mimeType, language = 'auto' }) {
       }
 
       if (!RETRYABLE_STATUS.has(result.status)) break;
-      if (result.status === 404) break;
+      if (result.status === 404 || result.status === 504) break;
       if (attempt < maxAttempts) {
         await sleep(backoffDelayMs(attempt, result.retryAfterMs));
       }

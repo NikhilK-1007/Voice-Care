@@ -2705,27 +2705,3 @@ button,
 .faq-item[open] > summary::after { content: '–'; }
 
 .faq-item .body-text { margin: 8px 0 2px; }
-
-.ticket-error {
-  margin: 0;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  background: var(--danger-soft);
-  border: 1px solid #f2c4c0;
-  color: var(--danger-dark);
-  font-size: 0.86rem;
-  font-weight: 600;
-}
-
-.ticket-last {
-  margin: 0;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-  font-size: 0.86rem;
-  font-weight: 600;
-}
-
-.ticket-last.hidden,
-.ticket-error.hidden { display: none; }

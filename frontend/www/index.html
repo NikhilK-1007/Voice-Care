@@ -1314,54 +1314,6 @@
           </details>
         </section>
 
-        <section class="panel" id="ticket-card">
-          <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 6px;">
-            <span class="row-icon"><svg class="icon icon-sm"><use href="#i-mail"></use></svg></span>
-            <h3 class="panel-title">Raise a ticket</h3>
-          </div>
-          <p class="panel-sub">
-            Tell us about a bug, a question or an idea. Do not write patient names, phone numbers or health details. Nothing patient-related is sent.
-          </p>
-
-          <form id="ticket-form" class="stack" novalidate>
-            <div class="field">
-              <label class="field-label" for="ticket-name">Your name</label>
-              <input id="ticket-name" class="input" type="text" maxlength="60" autocomplete="name" placeholder="e.g. Dr. Rao" />
-            </div>
-
-            <div class="field">
-              <label class="field-label" for="ticket-category">Category</label>
-              <select id="ticket-category" class="input">
-                <option value="">Choose one</option>
-                <option value="Bug">Bug</option>
-                <option value="Question">Question</option>
-                <option value="Suggestion">Suggestion</option>
-              </select>
-            </div>
-
-            <div class="field">
-              <label class="field-label" for="ticket-description">Description</label>
-              <textarea id="ticket-description" class="textarea" rows="4" maxlength="600"
-                        placeholder="What happened? What did you expect?"></textarea>
-            </div>
-
-            <p id="ticket-error" class="ticket-error hidden" role="alert"></p>
-
-            <button id="btn-ticket-submit" class="btn btn-primary" type="submit">
-              <svg class="icon icon-sm" aria-hidden="true"><use href="#i-mail"></use></svg>
-              Send ticket to support
-            </button>
-            <p class="panel-sub">
-              Your ticket goes straight to the VoiceCare support number. You do not need to open WhatsApp.
-            </p>
-            <p id="ticket-last" class="ticket-last hidden" aria-live="polite"></p>
-            <a id="ticket-whatsapp-fallback" class="btn btn-secondary hidden" href="#" target="_blank" rel="noopener">
-              <svg class="icon icon-sm" aria-hidden="true"><use href="#i-phone"></use></svg>
-              Send it on WhatsApp instead
-            </a>
-          </form>
-        </section>
-
         <button id="btn-logout" class="btn btn-danger" type="button">Sign out / switch profile</button>
       </section>
     </main>

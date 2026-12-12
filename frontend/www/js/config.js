@@ -15,13 +15,6 @@ window.VOICECARE_CONFIG = {
   API_BASE_URL: 'https://voice-care-v2-backend.onrender.com',
 
   /**
-   * Support number, with country code and no spaces or plus sign. The server
-   * sends tickets to this number by itself; the app only uses it for the manual
-   * WhatsApp fallback when the server has no delivery channel.
-   */
-  SUPPORT_WHATSAPP: '918431324704',
-
-  /**
    * Resolves the backend API base URL automatically:
    * 1. Same origin when served in a browser by the VoiceCare Express/Docker backend
    * 2. Explicit API_BASE_URL (e.g. Render URL for the packaged Android APK, or custom override)

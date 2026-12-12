@@ -23,8 +23,6 @@ This audit uses the Round 1 mentor criteria that were supplied: **Build Depth (5
 | Storage | IndexedDB media store with migration and quota-error surfacing. | `frontend/www/js/storage.js` |
 | Data model | `patients` and `summaries` (`patient_id` foreign key, `version`, `symptom_tags` with a GIN index), four RLS policies per table. | `supabase/schema.sql` |
 | Sync engine | Pure row/version rules with tests, optimistic version check, and a 20-entry retry list that survives a failed upload. | `frontend/www/js/syncLogic.js`, `js/supabase.js` |
-| Support flow | FAQ, ticket form with validation, ticket ID, local ticket store, and a `wa.me` hand-off through the Capacitor Browser plugin. | `frontend/www/index.html`, `js/app.js` |
-| Ticket delivery | Server-side push to the owner: CallMeBot WhatsApp, webhook, Telegram, Twilio WhatsApp or SMS, Fast2SMS, first configured channel wins, 8 s timeout, no patient data. | `backend/services/ticketDelivery.js`, `backend/routes/tickets.js` *(new)* |
 | Server wake-up | One quiet `/api/health` ping on start and on Settings, with a visible state: ready, latency, or not reachable. | `js/app.js` |
 | Security | `helmet` CSP, CORS allowlist, `X-Client-Id` rate limiting, body limits, JSON 404/500 handlers, PHI-free logs. | `backend/server.js` |
 
@@ -49,7 +47,7 @@ npm run eval   14 cases   45 checks   100.0% (threshold 85%)
 | Error handling and fallbacks | 7 / 8 | Model chain, key cooldown, backoff, local summary, translation last resort, backup read path, JSON error contract. No explicit circuit breaker per provider. |
 | Database design and persistence | 7 / 7 | Two linked tables, indexes, RLS on both, version check, retry list, symptom tags with a GIN index, and a server read API over the same rows. |
 | AI implementation | 6 / 6 | Verified model chain, dual-language schema, English repair pass, possible-symptom suggestions, schema-enforced symptom tags. |
-| Features genuinely functional | 3 / 3 | Summary, follow-up chat, PDF, history, symptom tabs, FAQ, tickets, demo mode. |
+| Features genuinely functional | 3 / 3 | Summary, follow-up chat, PDF, history, symptom tabs, FAQ, demo mode. |
 | Edge cases | 2 / 2 | 59 tests, 14 eval cases, negation in three languages. |
 
 ### Live Reliability — 19 / 20
@@ -87,7 +85,7 @@ The fourth Round 1 criterion (15 points) is still missing from the request, so t
 3. `supabase/schema.sql` — `symptom_tags text[]` plus a GIN index (section 8).
 4. `frontend/www/js/symptomTabs.js` — tab list, per-tab patient counts, urgent-first order, search and date filter.
 5. History page — symptom tabs, patient name search, date filter, one card per record.
-6. Settings — six-question FAQ and a support ticket form (validation, ticket ID, local store, `wa.me` hand-off through Capacitor Browser).
+6. Settings — six-question FAQ.
 7. Summary screen — **Read aloud** for the doctor-ready sections.
 8. Settings — **AI server** row with a wake-up ping and latency.
 9. Client — the cloud read now falls back to `/api/visits` when the direct read fails.
@@ -102,7 +100,7 @@ The fourth Round 1 criterion (15 points) is still missing from the request, so t
 3. Open **History**: the patient is under Fever and Headache, not Chest Pain.
 4. Tap **Fever** and **Headache** — the same record, one card.
 5. Type a name in the search box; pick **Today**.
-6. Settings: open one FAQ, then create a ticket and show the WhatsApp message.
+6. Settings: open and close one FAQ.
 
 ---
 

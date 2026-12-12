@@ -233,7 +233,11 @@ create index if not exists summaries_user_patient_idx
 --
 --   select policyname, cmd from pg_policies where tablename = 'summaries';
 --
--- Expected: 20 columns including english_summary, urgent_flags, quick_info,
+--   select indexname from pg_indexes where tablename = 'summaries'
+--     and indexname = 'summaries_user_symptom_idx';
+--
+-- Expected: 23 columns including english_summary, urgent_flags, quick_info,
+-- patient_id, version and symptom_tags (text[]); the GIN index
 -- reviewed_at, doctor_note, next_visit_at; and exactly four policies
 -- (select, insert, update, delete) all named summaries_*_own.
 -- =====================================================================
@@ -256,3 +260,9 @@ create index if not exists summaries_user_patient_idx
 alter table public.summaries add column if not exists symptom_tags text[] not null default '{}';
 create index if not exists summaries_user_symptom_idx
   on public.summaries using gin (symptom_tags);
+
+-- PostgREST keeps its own copy of the column list. Without this line the app
+-- can still see "Could not find the 'symptom_tags' column ... schema cache"
+-- even after the column exists. Safe to run many times.
+notify pgrst, 'reload schema';
+

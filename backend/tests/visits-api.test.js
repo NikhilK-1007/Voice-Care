@@ -191,3 +191,47 @@ test('the visits API reports a missing configuration and an upstream failure', a
     restore();
   }
 });
+
+test('the visits API still reads rows when the project has no symptom_tags column', async () => {
+  process.env.SUPABASE_URL = 'https://example.supabase.co';
+  process.env.SUPABASE_ANON_KEY = 'anon_test_key';
+  const original = global.fetch;
+  const asked = [];
+
+  global.fetch = async (url, options = {}) => {
+    const target = String(url);
+    if (!target.includes('/rest/v1/summaries')) return original(url, options);
+    asked.push(target);
+    if (target.includes('symptom_tags')) {
+      // What PostgREST says before section 8 of schema.sql has been run.
+      return {
+        ok: false,
+        status: 400,
+        text: async () =>
+          '{"code":"PGRST204","message":"Could not find the \'symptom_tags\' column of \'summaries\' in the schema cache"}'
+      };
+    }
+    const rows = ROWS.map(({ symptom_tags, ...rest }) => rest);
+    return { ok: true, status: 200, json: async () => rows };
+  };
+
+  try {
+    await withServer(async (base) => {
+      const res = await fetch(`${base}/api/visits?limit=10`, {
+        headers: { Authorization: 'Bearer test_token', 'X-Client-Id': 'visits_test_7' }
+      });
+      assert.equal(res.status, 200);
+      const json = await res.json();
+      assert.equal(json.success, true);
+      assert.equal(json.data.count, 2);
+      // Tags are rebuilt from the patient's own words, and the denial is kept out.
+      const ravi = json.data.visits.find((v) => v.id === 'vc_2');
+      assert.deepEqual(ravi.symptomTags, ['Chest Pain']);
+      assert.equal(asked.length, 2);
+      assert.ok(asked[0].includes('symptom_tags'));
+      assert.ok(!asked[1].includes('symptom_tags'));
+    });
+  } finally {
+    global.fetch = original;
+  }
+});

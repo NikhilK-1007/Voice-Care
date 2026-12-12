@@ -445,6 +445,7 @@ window.VOICECARE_SUPABASE = (() => {
       updated_at: entry.updatedAt || new Date().toISOString(),
       english_summary: entry.englishSummary || null,
       urgent_flags: Array.isArray(entry.urgentFlags) ? entry.urgentFlags : [],
+      symptom_tags: Array.isArray(entry.symptoms) ? entry.symptoms : [],
       missing_info: Array.isArray(entry.missingInfo) ? entry.missingInfo : [],
       follow_up_answers: Array.isArray(entry.followUpAnswers) ? entry.followUpAnswers : [],
       quick_info: entry.quickInfo || {},

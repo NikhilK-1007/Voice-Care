@@ -38,6 +38,11 @@ const SELECT_COLUMNS = [
   'symptom_tags'
 ].join(',');
 
+// Same list without symptom_tags, for a project that has not run section 8.
+const LEGACY_COLUMNS = SELECT_COLUMNS.split(',')
+  .filter((name) => name !== 'symptom_tags')
+  .join(',');
+
 function supabaseConfig() {
   return {
     url: String(process.env.SUPABASE_URL || '').replace(/\/+$/, ''),
@@ -79,13 +84,13 @@ function mapRow(row) {
   };
 }
 
-async function fetchVisits(token, limit) {
+async function fetchVisits(token, limit, columns = SELECT_COLUMNS) {
   const { url, key } = supabaseConfig();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
     const res = await fetch(
-      `${url}/rest/v1/summaries?select=${SELECT_COLUMNS}&order=created_at.desc&limit=${limit}`,
+      `${url}/rest/v1/summaries?select=${columns}&order=created_at.desc&limit=${limit}`,
       {
         headers: {
           apikey: key,
@@ -97,6 +102,12 @@ async function fetchVisits(token, limit) {
     );
     if (!res.ok) {
       const body = await res.text().catch(() => '');
+      // A project that has not run section 8 of schema.sql has no symptom_tags.
+      // Read the other columns instead of failing the whole list.
+      if (columns === SELECT_COLUMNS && /symptom_tags/i.test(body)) {
+        clearTimeout(timer);
+        return fetchVisits(token, limit, LEGACY_COLUMNS);
+      }
       throw new Error(`Cloud store answered ${res.status}${body ? `: ${body.slice(0, 120)}` : ''}`);
     }
     const rows = await res.json();

@@ -100,12 +100,15 @@ body {
 /* Typography refinement */
 .home-greeting-title,
 .page-title,
-.splash-title,
 .auth-title {
   font-family: var(--font-sans);
   font-weight: 800;
   letter-spacing: -0.025em;
   color: var(--ink);
+}
+
+.splash-title {
+  color: #ffffff !important;
 }
 
 .home-time-label,

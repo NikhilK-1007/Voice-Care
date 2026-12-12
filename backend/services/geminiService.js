@@ -1480,10 +1480,11 @@ async function executeHealthSummary({ patientText, language, extraNotes, allowDe
  * Speech to text — audio in, verbatim transcript out
  * ------------------------------------------------------------------ */
 
-// Speech-to-text is a mechanical task: it never needs 45 s per attempt, and a
-// caller should not wait a minute to be told it failed.
-const TRANSCRIBE_TIMEOUT_MS = 10000;
-const TRANSCRIBE_BUDGET_MS = 18000;
+// Speech-to-text is usually fast, but longer clips or busy models can take
+// past 10 s. Allow 20 s per attempt and 38 s total (within the 45 s client
+// timeout) so the chain can try a second model before failing.
+const TRANSCRIBE_TIMEOUT_MS = 20000;
+const TRANSCRIBE_BUDGET_MS = 38000;
 
 /**
  * Models for transcription, lite tier first. The summary chain is ordered for

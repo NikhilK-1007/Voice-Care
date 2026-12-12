@@ -1,6 +1,6 @@
 {
   "name": "voicecare-frontend",
-  "version": "1.0.0",
+  "version": "1.0.5",
   "description": "VoiceCare Capacitor mobile frontend (HTML, CSS, JS)",
   "scripts": {
     "prepare:vendor": "node scripts/copy-vendor.js",

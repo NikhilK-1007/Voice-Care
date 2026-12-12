@@ -26,6 +26,13 @@ window.VOICECARE_I18N = {
       'Microphone permission is off. Allow the microphone for VoiceCare in your phone settings.',
     voiceUnsupported: 'This device cannot record audio here. Please type instead.',
     voiceUploadFailed: 'Could not write down the recording. Check your connection and try again.',
+    voiceDeviceReady:
+      'Voice transcription timed out. Tap the mic again to use your phone’s voice typing.',
+    voiceDeviceTimeout:
+      'Voice transcription took too long. Tap the mic again to use your phone’s voice typing.',
+    voiceDeviceListening: 'Listening on your phone…',
+    voiceDeviceFailed: 'Your phone could not write that down. Please type it instead.',
+    voiceAutoStop: 'Got it. Writing down your words…',
     inputPageSub:
       'Tap the mic and record the patient, or type. Short, everyday words are enough — we organise the rest.',
     inputPlaceholder:
@@ -68,6 +75,13 @@ window.VOICECARE_I18N = {
     voiceDenied: 'माइक्रोफ़ोन की अनुमति बंद है। फ़ोन सेटिंग्स में VoiceCare को माइक्रोफ़ोन की अनुमति दें।',
     voiceUnsupported: 'यह डिवाइस यहाँ आवाज़ रिकॉर्ड नहीं कर सकता। कृपया टाइप करें।',
     voiceUploadFailed: 'रिकॉर्डिंग लिखी नहीं जा सकी। कनेक्शन जाँचें और फिर कोशिश करें।',
+    voiceDeviceReady:
+      'AI सेवा अभी उपलब्ध नहीं है। फिर से माइक पर टैप करें, आपका फ़ोन आपकी बात लिख देगा।',
+    voiceDeviceTimeout:
+      'आवाज़ लिखने में ज़्यादा समय लगा। फिर से माइक पर टैप करें, आपका फ़ोन आपकी बात लिख देगा।',
+    voiceDeviceListening: 'आपके फ़ोन पर सुन रहे हैं…',
+    voiceDeviceFailed: 'आपका फ़ोन इसे लिख नहीं सका। कृपया टाइप करें।',
+    voiceAutoStop: 'समझ गया। आपकी बात लिखी जा रही है…',
     inputPageSub: 'माइक पर टैप करके बोलें, या टाइप करें। छोटे रोज़मर्रा के शब्द काफ़ी हैं।',
     inputPlaceholder:
       'उदाहरण: मुझे 3 दिनों से बुखार और शरीर में दर्द है। मैं रोज सुबह बीपी की गोली लेता हूँ...',
@@ -109,6 +123,13 @@ window.VOICECARE_I18N = {
     voiceDenied: 'ಮೈಕ್ರೊಫೋನ್ ಅನುಮತಿ ಆಫ್ ಇದೆ. ಫೋನ್ ಸೆಟ್ಟಿಂಗ್ಸ್‌ನಲ್ಲಿ VoiceCare ಗೆ ಮೈಕ್ರೊಫೋನ್ ಅನುಮತಿ ನೀಡಿ.',
     voiceUnsupported: 'ಈ ಸಾಧನದಲ್ಲಿ ಧ್ವನಿ ರೆಕಾರ್ಡ್ ಮಾಡಲು ಸಾಧ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ಟೈಪ್ ಮಾಡಿ.',
     voiceUploadFailed: 'ರೆಕಾರ್ಡಿಂಗ್ ಬರೆಯಲಾಗಲಿಲ್ಲ. ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+    voiceDeviceReady:
+      'AI ಸೇವೆ ಈಗ ಲಭ್ಯವಿಲ್ಲ. ಮೈಕ್ ಅನ್ನು ಮತ್ತೆ ಟ್ಯಾಪ್ ಮಾಡಿ, ನಿಮ್ಮ ಫೋನ್ ನಿಮ್ಮ ಮಾತನ್ನು ಬರೆಯುತ್ತದೆ.',
+    voiceDeviceTimeout:
+      'ಧ್ವನಿಯನ್ನು ಬರೆಯಲು ಹೆಚ್ಚು ಸಮಯ ತೆಗೆದುಕೊಂಡಿತು. ಮೈಕ್ ಅನ್ನು ಮತ್ತೆ ಟ್ಯಾಪ್ ಮಾಡಿ, ನಿಮ್ಮ ಫೋನ್ ನಿಮ್ಮ ಮಾತನ್ನು ಬರೆಯುತ್ತದೆ.',
+    voiceDeviceListening: 'ನಿಮ್ಮ ಫೋನ್‌ನಲ್ಲಿ ಕೇಳುತ್ತಿದ್ದೇವೆ…',
+    voiceDeviceFailed: 'ನಿಮ್ಮ ಫೋನ್ ಅದನ್ನು ಬರೆಯಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಟೈಪ್ ಮಾಡಿ.',
+    voiceAutoStop: 'ಅರ್ಥವಾಯಿತು. ನಿಮ್ಮ ಪದಗಳನ್ನು ಬರೆಯಲಾಗುತ್ತಿದೆ…',
     inputPageSub: 'ಮೈಕ್ ಟ್ಯಾಪ್ ಮಾಡಿ ಮಾತನಾಡಿ, ಅಥವಾ ಟೈಪ್ ಮಾಡಿ. ಸಣ್ಣ ದಿನನಿತ್ಯದ ಪದಗಳು ಸಾಕು.',
     inputPlaceholder:
       'ಉದಾಹರಣೆ: ನನಗೆ 3 ದಿನಗಳಿಂದ ಜ್ವರ ಮತ್ತು ಮೈಕೈ ನೋವು ಇದೆ. ನಾನು ಪ್ರತಿದಿನ ಬೆಳಿಗ್ಗೆ ಬಿಪಿ ಮಾತ್ರೆ ತೆಗೆದುಕೊಳ್ಳುತ್ತೇನೆ...',

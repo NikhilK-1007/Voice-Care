@@ -28,10 +28,12 @@ window.VOICECARE_VOICE = (() => {
   // Which text field the transcript goes into. The main description box by
   // default; the follow-up conversation switches it to the patient's answer.
   let targetId = 'patient-input-box';
-  // Set once the server's speech-to-text fails: the next tap uses the phone's
-  // own dictation instead of uploading audio that cannot be transcribed.
-  let preferDeviceSpeech = false;
+  // Set once the server's speech-to-text fails: for the next minute, use the
+  // phone's own dictation instead of repeatedly hitting a slow/failing endpoint.
+  let serverSpeechCooldownUntil = 0;
+  const SERVER_SPEECH_COOLDOWN_MS = 60_000;
   let recognition = null;
+  const MIN_BLOB_BYTES = 600;
   // Automatic stop: the patient speaks, pauses, and the recording ends without
   // a second tap. Falls back to tap-to-stop when audio levels are unavailable.
   let audioCtx = null;
@@ -103,6 +105,10 @@ window.VOICECARE_VOICE = (() => {
         'voiceDeviceReady',
         'The AI service cannot be reached right now. Tap the mic again and your phone will write down what you say.'
       ),
+      deviceTimeout: pick(
+        'voiceDeviceTimeout',
+        'Voice transcription took too long. Tap the mic again and your phone will write down what you say.'
+      ),
       deviceListening: pick('voiceDeviceListening', 'Listening on your phone…'),
       deviceFailed: pick('voiceDeviceFailed', 'Your phone could not write that down. Please type it instead.'),
       autoStop: pick('voiceAutoStop', 'Got it. Writing down your words…')
@@ -123,6 +129,21 @@ window.VOICECARE_VOICE = (() => {
    */
   function setTarget(inputId) {
     targetId = inputId || 'patient-input-box';
+  }
+
+  function clearAllControls() {
+    Object.values(CONTROLS).forEach((control) => {
+      const button = $(control.buttonId);
+      const timer = $(control.timerId);
+      const title = $(control.titleId);
+      if (button) {
+        button.disabled = false;
+        button.classList.remove('is-recording');
+        button.setAttribute('aria-pressed', 'false');
+      }
+      if (timer) timer.hidden = true;
+      if (title) title.textContent = strings().start;
+    });
   }
 
   function setBusy(value) {
@@ -161,7 +182,10 @@ window.VOICECARE_VOICE = (() => {
     analyser = null;
     if (audioCtx) {
       try {
-        audioCtx.close();
+        const maybePromise = audioCtx.close();
+        if (maybePromise && typeof maybePromise.catch === 'function') {
+          maybePromise.catch(() => {});
+        }
       } catch {
         /* already closed */
       }
@@ -205,6 +229,7 @@ window.VOICECARE_VOICE = (() => {
           return;
         }
         if (GATE.shouldAutoStop({ rms, speechFrames, quietForMs: Date.now() - lastLoudAt })) {
+          stopSilenceMonitor();
           setStatus(strings().autoStop);
           stop();
         }
@@ -262,8 +287,7 @@ window.VOICECARE_VOICE = (() => {
         );
       }
     }
-    const existing = box.value.trim();
-    box.value = existing ? `${existing} ${finalChunk}` : finalChunk;
+    box.value = finalChunk;
     box.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
@@ -347,6 +371,10 @@ window.VOICECARE_VOICE = (() => {
 
     recognition.onend = () => {
       recognition = null;
+      if (tickId) {
+        clearInterval(tickId);
+        tickId = null;
+      }
       setRecording(false);
       setBusy(false);
       const text = finalText.trim();
@@ -360,12 +388,21 @@ window.VOICECARE_VOICE = (() => {
     };
 
     try {
-      setBusy(true);
+      // Do NOT set busy=true here: busy disables the mic button and would
+      // prevent the user from tapping to stop device dictation.
+      if (tickId) clearInterval(tickId);
+      startedAt = Date.now();
       setRecording(true);
+      updateTimer();
+      tickId = setInterval(updateTimer, 500);
       setStatus(copy.deviceListening);
       recognition.start();
     } catch {
       recognition = null;
+      if (tickId) {
+        clearInterval(tickId);
+        tickId = null;
+      }
       setRecording(false);
       setBusy(false);
       setStatus(copy.deviceFailed, true);
@@ -401,12 +438,15 @@ window.VOICECARE_VOICE = (() => {
       setStatus(controlFor(targetId).doneText || strings().done);
     } catch (error) {
       const message = String(error?.message || '');
-      // A server-side failure (AI down, key rejected, network) is not the
-      // patient's fault: offer the phone's own dictation for the next tap.
-      const serverFailure = !/insecure connection/i.test(message);
+      const status = Number(error?.status || 0);
+      // Only treat real server/network failures (not 400 too-short or 415 format
+      // errors) as reasons to fall back to the phone's own dictation.
+      const isClientError = status >= 400 && status < 500 && status !== 429;
+      const serverFailure = !isClientError && !/insecure connection/i.test(message);
       if (serverFailure && deviceSpeechCtor()) {
-        preferDeviceSpeech = true;
-        setStatus(strings().deviceReady, true);
+        serverSpeechCooldownUntil = Date.now() + SERVER_SPEECH_COOLDOWN_MS;
+        const isTimeout = status === 504 || /timed? ?out|too long/i.test(message);
+        setStatus(isTimeout ? strings().deviceTimeout : strings().deviceReady, true);
       } else {
         setStatus(message || strings().failed, true);
       }
@@ -421,9 +461,9 @@ window.VOICECARE_VOICE = (() => {
   async function start() {
     if (busy || recorder || recognition) return;
 
-    // After a server-side failure, dictation happens on the phone itself for one tap.
-    if (preferDeviceSpeech && deviceSpeechCtor()) {
-      preferDeviceSpeech = false;
+    // After a server-side failure, use the phone's own dictation for a short
+    // cooldown so the user doesn't ping-pong back into a failing endpoint.
+    if (Date.now() < serverSpeechCooldownUntil && deviceSpeechCtor()) {
       startDeviceDictation();
       return;
     }
@@ -498,7 +538,7 @@ window.VOICECARE_VOICE = (() => {
       const blob = new Blob(chunks, { type });
       chunks = [];
 
-      if (durationMs < MIN_RECORD_MS || blob.size === 0) {
+      if (durationMs < MIN_RECORD_MS || blob.size < MIN_BLOB_BYTES) {
         setStatus(strings().tooShort, true);
         return;
       }
@@ -526,10 +566,22 @@ window.VOICECARE_VOICE = (() => {
 
   function stop() {
     if (!recorder) return;
+    stopSilenceMonitor();
+    const activeRecorder = recorder;
+    if (activeRecorder.state === 'inactive') {
+      recorder = null;
+      chunks = [];
+      releaseStream();
+      setRecording(false);
+      return;
+    }
     try {
-      recorder.stop();
+      activeRecorder.stop();
     } catch {
-      /* already stopped */
+      recorder = null;
+      chunks = [];
+      releaseStream();
+      setRecording(false);
     }
   }
 
@@ -545,23 +597,26 @@ window.VOICECARE_VOICE = (() => {
         /* already stopped */
       }
       recognition = null;
-      setRecording(false);
-      setBusy(false);
+      busy = false;
+      clearAllControls();
       setStatus('');
       return;
     }
-    if (!recorder) return;
-    recorder.ondataavailable = null;
-    recorder.onstop = null;
-    try {
-      recorder.stop();
-    } catch {
-      /* already stopped */
+    if (recorder) {
+      recorder.ondataavailable = null;
+      recorder.onstop = null;
+      recorder.onerror = null;
+      try {
+        if (recorder.state !== 'inactive') recorder.stop();
+      } catch {
+        /* already stopped */
+      }
+      recorder = null;
     }
-    recorder = null;
     chunks = [];
     releaseStream();
-    setRecording(false);
+    busy = false;
+    clearAllControls();
     setStatus('');
   }
 
@@ -593,10 +648,17 @@ window.VOICECARE_VOICE = (() => {
     button.setAttribute('aria-label', label);
     button.addEventListener('click', () => {
       if (busy) return;
-      if (!recorder && !recognition) {
-        if (targetId !== target) preferDeviceSpeech = false;
-        setTarget(target);
+      if (recorder || recognition) {
+        if (targetId === target) {
+          toggle();
+        } else {
+          abort();
+          setTarget(target);
+          start();
+        }
+        return;
       }
+      setTarget(target);
       toggle();
     });
     return true;

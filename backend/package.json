@@ -1,6 +1,6 @@
 {
   "name": "voicecare-backend",
-  "version": "1.0.0",
+  "version": "1.0.5",
   "description": "VoiceCare AI-powered healthcare communication backend using Express and Gemini API",
   "main": "server.js",
   "scripts": {

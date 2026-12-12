@@ -2981,14 +2981,106 @@
     inputBox.value = window.VOICECARE_STORAGE.getDraftText();
     updateInputMeta();
 
-    inputBox.addEventListener('input', () => {
+    let autocorrectTimer = null;
+    let isImeComposing = false;
+    let revertedAutocorrectText = null;
+
+    function runAutoCorrect({ onlyCompletedWords = true } = {}) {
+      if (isImeComposing) return false;
+      const autocorrect = window.VOICECARE_AUTOCORRECT;
+      if (!autocorrect?.correctTranscript) return false;
+
+      const current = inputBox.value || '';
+      if (!current.trim() || current === revertedAutocorrectText) return false;
+
+      let targetText = current;
+      let tail = '';
+      if (onlyCompletedWords) {
+        const lastSpace = Math.max(
+          current.lastIndexOf(' '),
+          current.lastIndexOf('\n'),
+          current.lastIndexOf('\t'),
+          current.lastIndexOf('.'),
+          current.lastIndexOf(','),
+          current.lastIndexOf('?'),
+          current.lastIndexOf('!')
+        );
+        if (lastSpace < 0) return false;
+        targetText = current.slice(0, lastSpace + 1);
+        tail = current.slice(lastSpace + 1);
+      }
+
+      const res = autocorrect.correctTranscript(targetText);
+      if (!res?.changed) return false;
+
+      const nextValue = res.text + tail;
+      if (nextValue === current) return false;
+
+      const selStart = inputBox.selectionStart;
+      const selEnd = inputBox.selectionEnd;
+      const hadFocus = document.activeElement === inputBox;
+      let nextStart = selStart;
+      let nextEnd = selEnd;
+      if (hadFocus && typeof selStart === 'number' && selStart <= targetText.length) {
+        const correctedBeforeCursor = autocorrect.correctTranscript(current.slice(0, selStart));
+        const delta = correctedBeforeCursor.text.length - selStart;
+        nextStart = Math.max(0, Math.min(nextValue.length, selStart + delta));
+        nextEnd = Math.max(0, Math.min(nextValue.length, (selEnd ?? selStart) + delta));
+      }
+
+      inputBox.value = nextValue;
+      if (hadFocus && typeof nextStart === 'number') {
+        try {
+          inputBox.setSelectionRange(nextStart, nextEnd);
+        } catch {}
+      }
+      updateInputMeta();
+      showAutocorrectNotice(res.changes, current);
+      return true;
+    }
+
+    function scheduleAutoCorrect() {
+      if (autocorrectTimer) clearTimeout(autocorrectTimer);
+      autocorrectTimer = setTimeout(() => {
+        autocorrectTimer = null;
+        runAutoCorrect({ onlyCompletedWords: true });
+      }, 650);
+    }
+
+    inputBox.addEventListener('compositionstart', () => {
+      isImeComposing = true;
+      if (autocorrectTimer) clearTimeout(autocorrectTimer);
+    });
+
+    inputBox.addEventListener('input', (event) => {
       if (state.isSampleDemo && !inputBox.value.trim()) {
         state.isSampleDemo = false;
         renderInputPatientBar();
       }
+      if (revertedAutocorrectText !== null && inputBox.value !== revertedAutocorrectText) {
+        revertedAutocorrectText = null;
+      }
+      updateInputMeta();
+      if (!isImeComposing) {
+        if (event?.data && /[\s.,?!;:]/.test(event.data)) {
+          if (autocorrectTimer) clearTimeout(autocorrectTimer);
+          runAutoCorrect({ onlyCompletedWords: true });
+        } else {
+          scheduleAutoCorrect();
+        }
+      }
+    });
+    inputBox.addEventListener('compositionend', () => {
+      isImeComposing = false;
       updateInputMeta();
     });
-    inputBox.addEventListener('compositionend', updateInputMeta);
+    inputBox.addEventListener('blur', () => {
+      if (autocorrectTimer) {
+        clearTimeout(autocorrectTimer);
+        autocorrectTimer = null;
+      }
+      runAutoCorrect({ onlyCompletedWords: false });
+    });
 
     // The on-screen keyboard opens over the page on phones. Keep the box (and the
     // Generate button) visible after it appears.
@@ -3001,6 +3093,11 @@
     $('btn-clear-input').addEventListener('click', () => {
       state.isSampleDemo = false;
       state.lastAutocorrectOriginal = null;
+      revertedAutocorrectText = null;
+      if (autocorrectTimer) {
+        clearTimeout(autocorrectTimer);
+        autocorrectTimer = null;
+      }
       $('autocorrect-notice')?.classList.add('hidden');
       inputBox.value = '';
       renderInputPatientBar();
@@ -3017,22 +3114,11 @@
       notice.classList.remove('hidden');
     }
 
-    $('btn-fix-typos')?.addEventListener('click', () => {
-      const current = inputBox.value || '';
-      const res = window.VOICECARE_AUTOCORRECT?.correctTranscript?.(current);
-      if (!res?.changed) {
-        showToast('No speech-to-text typos detected.');
-        return;
-      }
-      inputBox.value = res.text;
-      updateInputMeta();
-      showAutocorrectNotice(res.changes, current);
-      showToast(`Fixed: ${res.changes.slice(0, 2).join(', ')}`);
-    });
-
     $('btn-autocorrect-undo')?.addEventListener('click', () => {
       if (state.lastAutocorrectOriginal === null) return;
-      inputBox.value = state.lastAutocorrectOriginal;
+      const reverted = state.lastAutocorrectOriginal;
+      inputBox.value = reverted;
+      revertedAutocorrectText = reverted;
       state.lastAutocorrectOriginal = null;
       $('autocorrect-notice')?.classList.add('hidden');
       updateInputMeta();
@@ -3087,6 +3173,11 @@
         showToast('Please wait while your recording is written down.');
         return;
       }
+      if (autocorrectTimer) {
+        clearTimeout(autocorrectTimer);
+        autocorrectTimer = null;
+      }
+      runAutoCorrect({ onlyCompletedWords: false });
       const text = inputBox.value.trim();
       if (text.length < 3) {
         showToast('Please tap the mic to speak, or type your health concern first.');
@@ -3624,7 +3715,6 @@
     $('history-search').addEventListener('input', debounce(renderHistory, 120));
 
     $('settings-server-row')?.addEventListener('click', warmBackend);
-    $('btn-read-summary')?.addEventListener('click', readSummaryAloud);
     $('history-date-filter')?.addEventListener('change', renderHistory);
 
     // Symptom tabs: the selected tab is kept while the page stays open.

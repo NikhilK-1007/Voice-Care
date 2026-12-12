@@ -1,6 +1,8 @@
 const express = require('express');
 const { validatePatientInput } = require('../services/safetyValidator');
 const { generateHealthSummary } = require('../services/geminiService');
+const { redactPII, reinsertTokens } = require('../services/piiRedactor');
+const { classifyTriage, checkAllergyConflicts } = require('../services/triageEngine');
 
 const router = express.Router();
 
@@ -50,7 +52,10 @@ async function summarizeValidatedItem({
   language = 'en',
   extraNotes = '',
   followUpAnswers,
-  demoMode = false
+  demoMode = false,
+  patientAge = null,
+  patientAllergies = '',
+  knownName = ''
 }) {
   const validation = validatePatientInput(patientText);
   if (!validation.valid) {
@@ -60,6 +65,7 @@ async function summarizeValidatedItem({
     throw err;
   }
 
+  const redaction = redactPII(validation.text, { knownName });
   const safeLanguage = sanitizeLanguage(language);
   const answersNote = buildAnswersNote(followUpAnswers);
   const safeExtraNotes = [
@@ -70,12 +76,30 @@ async function summarizeValidatedItem({
     .join('\n')
     .slice(0, 1400);
 
-  return generateHealthSummary({
-    patientText: validation.text,
+  const summary = await generateHealthSummary({
+    patientText: redaction.redactedText,
     language: safeLanguage,
     extraNotes: safeExtraNotes,
     demoMode: Boolean(demoMode)
   });
+
+  const restored = redaction.totalRedacted > 0 ? reinsertTokens(summary, redaction.tokenMap) : summary;
+  const triage = classifyTriage(validation.text, {
+    age: patientAge,
+    emergencyWarning: Boolean(restored?.emergencyWarning?.detected || restored?.emergencyWarning?.triggered)
+  });
+  const allergyFlags = checkAllergyConflicts(patientAllergies, validation.text);
+
+  return {
+    ...restored,
+    triage,
+    allergyFlags,
+    piiRedaction: {
+      totalRedacted: redaction.totalRedacted,
+      counts: redaction.counts,
+      tokensUsed: Object.keys(redaction.tokenMap)
+    }
+  };
 }
 
 function sendErrorResponse(res, error, fallbackMessage) {

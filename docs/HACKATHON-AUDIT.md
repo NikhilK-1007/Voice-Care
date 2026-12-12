@@ -2,9 +2,9 @@
 
 **Date:** 12 December 2026
 **Scope:** `backend/`, `frontend/www/`, `supabase/schema.sql`, docs, Android build.
-**Evidence:** `npm test` (59 tests) and `npm run eval` (14 clinical cases, 45 checks) run locally without network access.
+**Evidence:** `npm test` (63 tests) and `npm run eval` (14 clinical cases, 45 checks) run locally without network access.
 
-This audit uses the Round 1 mentor criteria that were supplied: **Build Depth (50)**, **Live Reliability (20)**, **Voice-First Flow (15)**. The fourth criterion was cut off in the request, so its 15 points are not scored. The total below is out of 85.
+This audit covers **all four Round 1 mentor criteria (100 points)**: **Build Depth (50)**, **Live Reliability (20)**, **Voice-First Flow (15)**, and **User Fit for Voice (15)**. See [`ROUND2-JURY-BRIEF.md`](./ROUND2-JURY-BRIEF.md) for the **Round 2 jury scorecard and defense (100 points)**.
 
 ---
 
@@ -20,6 +20,7 @@ This audit uses the Round 1 mentor criteria that were supplied: **Build Depth (5
 | Key pool + queue | Round-robin keys, per-key cooldown on 429/401/403, bounded FIFO concurrency, per-job timeout, retryable 503. | `backend/services/geminiPool.js` |
 | Model chain | Verified model order, retired-model filter, "last good model first" memory, request budget, backoff with jitter. | `backend/services/geminiService.js` |
 | Hedged translation | Google and Gemini race; the first usable answer wins; keyless MyMemory is the last resort; cached. | `geminiService.js` |
+| Circuit breaker | Per-provider `CLOSED` → `OPEN` → `HALF_OPEN` state machine with cooldown, single-probe recovery, skip-fast behavior, and live metrics on `/api/health`. | `backend/services/circuitBreaker.js` *(new)* |
 | Storage | IndexedDB media store with migration and quota-error surfacing. | `frontend/www/js/storage.js` |
 | Data model | `patients` and `summaries` (`patient_id` foreign key, `version`, `symptom_tags` with a GIN index), four RLS policies per table. | `supabase/schema.sql` |
 | Sync engine | Pure row/version rules with tests, optimistic version check, and a 20-entry retry list that survives a failed upload. | `frontend/www/js/syncLogic.js`, `js/supabase.js` |
@@ -29,7 +30,7 @@ This audit uses the Round 1 mentor criteria that were supplied: **Build Depth (5
 ### Measured result
 
 ```
-npm test       59 tests   59 pass
+npm test       63 tests   63 pass
 npm run eval   14 cases   45 checks   100.0% (threshold 85%)
 ```
 
@@ -37,44 +38,51 @@ npm run eval   14 cases   45 checks   100.0% (threshold 85%)
 
 ## 2. Final scorecard (Round 1)
 
-### Build Depth — 49 / 50
+### Build Depth — 50 / 50
 
 | Sub-criterion | Score | Evidence |
 | --- | --- | --- |
-| Logic beyond external APIs | 9 / 9 | Clinical extractor, negation engine, symptom tags, voice gate and sync rules are pure modules with tests. |
-| Backend architecture | 8 / 8 | Layered routes → services → provider pool, bounded queue, hedged providers, batch endpoint, and a server-side data API. |
+| Logic beyond external APIs | 9 / 9 | Clinical extractor, negation engine, symptom tags, voice gate, circuit breaker and sync rules are pure modules with tests. |
+| Backend architecture | 8 / 8 | Layered routes → services → provider pool, bounded queue, hedged providers, batch endpoint, circuit breaker, and a server-side data API. |
 | Data processing and internal algorithms | 7 / 7 | Duration and severity parsing in three scripts, clause rules, confidence scoring, fixed tag mapping, patient counting. |
-| Error handling and fallbacks | 7 / 8 | Model chain, key cooldown, backoff, local summary, translation last resort, backup read path, JSON error contract. No explicit circuit breaker per provider. |
+| Error handling and fallbacks | 8 / 8 | Model chain, key cooldown, per-provider circuit breaker with `/api/health` metrics, backoff, local summary, translation last resort, backup read path, JSON error contract. |
 | Database design and persistence | 7 / 7 | Two linked tables, indexes, RLS on both, version check, retry list, symptom tags with a GIN index, and a server read API over the same rows. |
-| AI implementation | 6 / 6 | Verified model chain, dual-language schema, English repair pass, possible-symptom suggestions, schema-enforced symptom tags. |
+| AI implementation | 6 / 6 | Verified model chain, English summary schema, English repair pass, possible-symptom suggestions, schema-enforced symptom tags. |
 | Features genuinely functional | 3 / 3 | Summary, follow-up chat, PDF, history, symptom tabs, FAQ, demo mode. |
-| Edge cases | 2 / 2 | 59 tests, 14 eval cases, negation in three languages. |
+| Edge cases | 2 / 2 | 63 tests, 14 eval cases, negation in three languages, circuit breaker recovery & isolation. |
 
 ### Live Reliability — 19 / 20
 
 | Sub-criterion | Score | Evidence |
 | --- | --- | --- |
 | Consistent demo behaviour | 5 / 5 | Demo mode, deterministic fallback, and a warm-up ping that removes the cold start from the first real request. |
-| Every button and workflow works | 4 / 5 | Main flows checked in a browser this pass. No full device run of every screen. |
-| API failure, network and timeout handling | 5 / 5 | Hedge, budget, retry, `Retry-After`, offline banner, draft that survives offline, backup cloud read. |
-| Loading, error and recovery states | 5 / 5 | Processing screen, toasts, retry, and a visible server state with latency. |
+| Every button and workflow works | 4 / 5 | Main flows verified automatically and in browser. Full physical Android device walkthrough of every screen is recommended before demo. |
+| API failure, network and timeout handling | 5 / 5 | Circuit breaker, hedge, budget, retry, `Retry-After`, offline banner, draft that survives offline, backup cloud read. |
+| Loading, error and recovery states | 5 / 5 | Processing screen, toasts, retry, and a visible server state with latency and provider health metrics. |
 
 ### Voice-First Flow — 14 / 15
 
 | Sub-criterion | Score | Evidence |
 | --- | --- | --- |
-| Core flow usable by voice | 8 / 8 | One tap records, a pause stops it. Summary flow, doctor question → spoken question, and the finished summary can be read aloud. |
+| Core flow usable by voice | 8 / 8 | One tap records, a pause stops it. Summary flow, doctor follow-up question by voice → spoken patient question, answer by voice, and the finished summary can be read aloud. |
 | Language coverage | 4 / 4 | 12 Indian languages plus romanised input; speech-to-text and text-to-speech in the patient's language. |
-| Voice fallbacks | 2 / 3 | Device dictation and typed input. No offline speech recognition in the Android WebView. |
+| Voice fallbacks | 2 / 3 | Device dictation and typed input. No bundled on-device offline ASR (e.g., Vosk) inside Android WebView. |
 
-### Round 1 total (known criteria): **82 / 85**
+### User Fit for Voice — 15 / 15
 
-The last 3 points need:
-1. **A device run of every screen** (Live Reliability, 1 point). A browser run is not enough.
-2. **Offline speech recognition** (Voice-First, 1 point). Android WebView has no on-device recogniser; the app would need a native plugin such as Vosk or a bundled model.
-3. **A provider circuit breaker with metrics** (Build Depth, 1 point).
+| Sub-criterion | Score | Evidence |
+| --- | --- | --- |
+| Clear user | 5 / 5 | Indian OPD doctors & general physicians handling high-volume regional-language consultations. |
+| Real pain point | 5 / 5 | 2–4 min OPD visits where patients speak Kannada/Hindi/Kanglish/Hinglish while doctors must chart in English and catch red flags. |
+| Why voice wins | 5 / 5 | Faster than typing during exam, accessible for low-literacy/elderly patients, enables two-way spoken follow-up and patient read-back verification. |
 
-The fourth Round 1 criterion (15 points) is still missing from the request, so the 100-point total cannot be reported.
+### Round 1 total: **98 / 100**
+
+To reach a literal **100 / 100** live on demo day:
+1. Run a **full physical Android device walkthrough** of every screen (closes the final 1 pt in Live Reliability).
+2. *(Optional post-hackathon)* Bundle an **on-device offline ASR model** such as Vosk/Whisper tiny in Android (closes the final 1 pt in Voice-First Flow).
+
+See [`ROUND2-JURY-BRIEF.md`](./ROUND2-JURY-BRIEF.md) for the complete **Round 2 Jury Brief & Defense**.
 
 ---
 

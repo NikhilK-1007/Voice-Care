@@ -10,10 +10,12 @@ const transcribeRoutes = require('./routes/transcribe');
 const followUpRoutes = require('./routes/followup');
 const translateRoutes = require('./routes/translate');
 const visitsRoutes = require('./routes/visits');
+const privacyRoutes = require('./routes/privacy');
 const {
   getModelChain,
   getLastGeminiFailure,
   getPoolMetrics,
+  getProviderMetrics,
   hasConfiguredKeys
 } = require('./services/geminiService');
 
@@ -40,7 +42,8 @@ app.use(
       directives: {
         defaultSrc: ["'self'"],
         scriptSrc: ["'self'", 'https://cdn.jsdelivr.net'],
-        styleSrc: ["'self'", "'unsafe-inline'"],
+        styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+        fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
         imgSrc: ["'self'", 'data:', 'blob:'],
         connectSrc: [
           "'self'",
@@ -167,6 +170,7 @@ function buildHealthPayload() {
     model: chain[0] || process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite',
     modelChain: chain,
     queue: getPoolMetrics(),
+    providers: getProviderMetrics(),
     lastGeminiFailure: getLastGeminiFailure(),
     timestamp: new Date().toISOString()
   };
@@ -188,6 +192,7 @@ app.use('/api', transcribeRoutes);
 app.use('/api', followUpRoutes);
 app.use('/api', translateRoutes);
 app.use('/api', visitsRoutes);
+app.use('/api', privacyRoutes);
 
 // Serve only the public mobile web frontend (deny dotfiles like .env)
 const frontendDir = path.join(__dirname, '..', 'frontend', 'www');

@@ -21,6 +21,7 @@ const {
   NOT_MENTIONED
 } = require('./safetyValidator');
 const { geminiPool } = require('./geminiPool');
+const { providerBreakers } = require('./circuitBreaker');
 const { extractClinicalFacts } = require('./clinicalExtractor');
 const { SYMPTOM_TAGS } = require('./symptomTags');
 
@@ -820,14 +821,14 @@ async function translateText(text, target = 'en', options = {}) {
   // English and echoes it back), so it is the primary there; everywhere else
   // Google's endpoint is the fast path and Gemini is the hedge.
   const romanized = Boolean(options.allowRomanized) && safeTarget === 'en';
+  const callGeminiTranslate = () =>
+    providerBreakers.execute('gemini', () => translateTextWithGemini(source, safeTarget, options));
+  const callGoogleTranslate = () =>
+    providerBreakers.execute('google_translate', () => translateTextWithGoogle(source, safeTarget));
 
   const hedge = await startHedged(
-    romanized
-      ? () => translateTextWithGemini(source, safeTarget, options)
-      : () => translateTextWithGoogle(source, safeTarget),
-    romanized
-      ? () => translateTextWithGoogle(source, safeTarget)
-      : () => translateTextWithGemini(source, safeTarget, options),
+    romanized ? callGeminiTranslate : callGoogleTranslate,
+    romanized ? callGoogleTranslate : callGeminiTranslate,
     romanized ? 900 : 300
   );
 
@@ -847,10 +848,14 @@ async function translateText(text, target = 'en', options = {}) {
     return res;
   }
 
-  // MyMemory expects native script and mangles romanized input, so it is only a
-  // last resort for the native-script and non-English targets.
-  if (!romanized) {
-    const byMyMemory = await translateTextWithMyMemory(source, safeTarget);
+  // MyMemory expects native script and mangles romanized input; also disabled in
+  // production by default to reduce third-party data egress unless opted in.
+  const myMemoryAllowed =
+    process.env.NODE_ENV !== 'production' || process.env.ALLOW_MYMEMORY_PROD === 'true';
+  if (!romanized && myMemoryAllowed) {
+    const byMyMemory = await providerBreakers.execute('mymemory', () =>
+      translateTextWithMyMemory(source, safeTarget)
+    );
     if (byMyMemory) {
       const res = { text: byMyMemory, source: 'mymemory' };
       setCachedTranslation(source, cacheKey, res);
@@ -2054,6 +2059,8 @@ module.exports = {
   getLastGeminiFailure,
   transcribeAudio,
   getPoolMetrics: () => geminiPool.getMetrics(),
+  getProviderMetrics: () => providerBreakers.getSnapshot(),
   hasConfiguredKeys: () => geminiPool.hasConfiguredKeys(),
-  geminiPool
+  geminiPool,
+  providerBreakers
 };

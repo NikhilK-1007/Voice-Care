@@ -20,60 +20,70 @@
     home: {
       screenId: 'screen-home',
       target: '#btn-home-describe',
-      kicker: 'Quick tip · Home',
+      kicker: 'Quick tip 1/8 · Home',
       title: 'Start a consultation in 1 tap',
       text: 'Tap New consultation to record a patient complaint in any language (Kannada, Hindi, Kanglish, Hinglish, English) and get a clean English summary.'
     },
     profile: {
       screenId: 'screen-profile',
       target: '#screen-profile .btn-primary, #screen-profile .panel',
-      kicker: 'Quick tip · Patients',
+      kicker: 'Quick tip 2/8 · Patients',
       title: 'Add details & prescriptions privately',
       text: 'Save name, age, allergies & up to 6 prescription photos/PDFs. Everything here stays privately on your phone — never uploaded.'
     },
     input: {
       screenId: 'screen-input',
       target: '#btn-voice',
-      kicker: 'Quick tip · Record',
+      kicker: 'Quick tip 3/8 · Record',
       title: 'Tap once — stops when you pause',
       text: 'Tap the green mic and let the patient speak naturally. Recording stops automatically on pause. Want to test safely? Tap Sample below.'
+    },
+    history: {
+      screenId: 'screen-history',
+      target: '#history-date-pills',
+      kicker: 'Quick tip 4/8 · History',
+      title: 'Filter visits by symptom or date',
+      text: 'Use the 12 symptom tabs, patient name search, or these date pills (All, Today, 7 days, 30 days). Urgent red-flag visits always appear first.'
+    },
+    doctor: {
+      screenId: 'screen-doctor',
+      target: '#screen-doctor .panel, #screen-doctor',
+      kicker: 'Quick tip 5/8 · Doctor view',
+      title: 'Grouped visits & one-tap cleanup',
+      text: 'Returning patients merge onto one card with their visit count. Tap Mark reviewed when done.'
     },
     summary: {
       screenId: 'screen-summary',
       target: '#screen-summary .summary-section, #screen-summary',
-      kicker: 'Quick tip · Summary',
+      kicker: 'Quick tip 6/8 · Summary',
       title: 'Tap any section to check exact words',
       text: 'Patient facts live in the 8 English sections. Amber suggestions are AI ideas kept strictly separate. Denied symptoms (like “no chest pain”) never trigger false 108/112 alerts.'
     },
     conversation: {
       screenId: 'screen-conversation',
       target: '#btn-conversation-show',
-      kicker: 'Quick tip · Follow-up',
+      kicker: 'Quick tip 7/8 · Follow-up',
       title: 'Ask in English, patient hears in their language',
       text: 'Speak or type your question in English. The patient sees and hears it aloud with Tap to hear. Ending the chat updates the same visit report.'
-    },
-    history: {
-      screenId: 'screen-history',
-      target: '#history-date-pills',
-      kicker: 'Quick tip · History',
-      title: 'Filter visits by symptom or date',
-      text: 'Use the 12 symptom tabs, patient name search, or these date pills (All, Today, 7 days, 30 days). Urgent red-flag visits always appear first.'
     },
     edit: {
       screenId: 'screen-edit',
       target: '#screen-edit .panel, #screen-edit',
-      kicker: 'Quick tip · Edit & PDF',
+      kicker: 'Quick tip 8/8 · Edit & PDF',
       title: 'Review once, then share offline PDF',
       text: 'Edit any section and confirm accuracy before exporting. Unmentioned fields stay “Not mentioned by patient.”'
-    },
-    doctor: {
-      screenId: 'screen-doctor',
-      target: '#screen-doctor .panel, #screen-doctor',
-      kicker: 'Quick tip · Doctor view',
-      title: 'Grouped visits & one-tap cleanup',
-      text: 'Returning patients merge onto one card with their visit count. Tap Mark reviewed when done.'
     }
   };
+
+  // Click-through tour order across navigable tabs (summary/follow-up/edit also
+  // trigger automatically once the user generates a real summary).
+  var TOUR_STEPS = [
+    { key: 'home', tab: 'home' },
+    { key: 'profile', tab: 'profile' },
+    { key: 'input', tab: 'input' },
+    { key: 'history', tab: 'history' },
+    { key: 'doctor', tile: '#tile-doctor' }
+  ];
 
   var bubble = null;
   var activeAnchor = null;
@@ -194,8 +204,8 @@
 
     document.body.appendChild(bubble);
 
-    bubble.querySelector('#vc-coach-close').addEventListener('click', dismissCurrent);
-    bubble.querySelector('#vc-coach-ok').addEventListener('click', dismissCurrent);
+    bubble.querySelector('#vc-coach-close').addEventListener('click', dismissOnly);
+    bubble.querySelector('#vc-coach-ok').addEventListener('click', advanceToNextTip);
     bubble.querySelector('#vc-coach-off').addEventListener('click', disableAllTips);
 
     window.addEventListener('resize', repositionActive);
@@ -203,9 +213,60 @@
     return bubble;
   }
 
-  function dismissCurrent() {
+  function dismissOnly() {
     if (currentTipKey) markTipSeen(currentTipKey);
     hideBubble();
+  }
+
+  function getTourIndex(key) {
+    for (var i = 0; i < TOUR_STEPS.length; i += 1) {
+      if (TOUR_STEPS[i].key === key) return i;
+    }
+    return -1;
+  }
+
+  function navigateToStep(step) {
+    if (!step) return;
+    if (step.tab) {
+      var tabBtn = document.querySelector('#bottom-nav .tab[data-screen="' + step.tab + '"]');
+      if (tabBtn) {
+        tabBtn.click();
+        return;
+      }
+    }
+    if (step.tile) {
+      var tileBtn = document.querySelector(step.tile);
+      if (tileBtn) {
+        tileBtn.click();
+        return;
+      }
+      // If tile isn't currently mounted (not on Home), jump Home first then click it
+      var homeTab = document.querySelector('#bottom-nav .tab[data-screen="home"]');
+      if (homeTab) homeTab.click();
+      setTimeout(function () {
+        var delayedTile = document.querySelector(step.tile);
+        if (delayedTile) delayedTile.click();
+      }, 120);
+    }
+  }
+
+  function advanceToNextTip() {
+    var prevKey = currentTipKey;
+    if (prevKey) markTipSeen(prevKey);
+    hideBubble();
+
+    var idx = getTourIndex(prevKey);
+    if (idx === -1 || idx >= TOUR_STEPS.length - 1) return;
+
+    var nextStep = TOUR_STEPS[idx + 1];
+    navigateToStep(nextStep);
+    setTimeout(function () {
+      var tip = TIPS[nextStep.key];
+      var targetScreen = document.getElementById(tip.screenId);
+      if (targetScreen && targetScreen.classList.contains('active')) {
+        showTipForKey(nextStep.key, true);
+      }
+    }, 320);
   }
 
   function findTarget(selector) {
@@ -278,6 +339,9 @@
     bubble.querySelector('#vc-coach-kicker').textContent = tip.kicker;
     bubble.querySelector('#vc-coach-title').textContent = tip.title;
     bubble.querySelector('#vc-coach-text').textContent = tip.text;
+    var okBtn = bubble.querySelector('#vc-coach-ok');
+    var tIdx = getTourIndex(key);
+    okBtn.textContent = tIdx !== -1 && tIdx < TOUR_STEPS.length - 1 ? 'Got it · Next' : 'Got it · Done';
 
     bubble.classList.remove('hidden');
     positionBubble(target);

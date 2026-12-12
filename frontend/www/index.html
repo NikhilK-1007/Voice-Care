@@ -1306,6 +1306,29 @@
           </details>
         </section>
 
+        <section class="panel" id="settings-username-card" style="margin-bottom: 12px;">
+          <div class="panel-head">
+            <h3 class="panel-title">Display username</h3>
+            <p class="panel-sub">Shown in your greeting and avatar instead of your email address.</p>
+          </div>
+          <div class="field" style="margin-top: 10px;">
+            <label class="field-label" for="settings-username-input">Your username</label>
+            <input
+              id="settings-username-input"
+              class="input"
+              type="text"
+              maxlength="40"
+              placeholder="e.g. Dr. Kavya Nair or Nikhil"
+              autocomplete="nickname"
+            />
+          </div>
+          <div style="display: flex; gap: 8px; margin-top: 10px;">
+            <button id="btn-save-username" class="btn btn-primary btn-sm" type="button" style="flex: 1;">Save username</button>
+            <button id="btn-clear-username" class="btn btn-quiet btn-sm" type="button">Clear</button>
+          </div>
+          <p id="settings-username-status" class="panel-sub hidden" role="status" aria-live="polite" style="margin-top: 8px; color: var(--accent); font-weight: 700;"></p>
+        </section>
+
         <section class="panel" id="security-overview-card" style="margin-bottom: 12px;">
           <div class="panel-head">
             <h3 class="panel-title">How VoiceCare protects your data</h3>
@@ -1386,7 +1409,8 @@
   <script src="js/pdf.js"></script>
   <script src="js/app.js"></script>
   <script src="js/redesign-v2.js?v=19"></script>
-  <script src="js/tutorial.js?v=15"></script>
-  <script src="js/privacyVault.js?v=15"></script>
+  <script src="js/tutorial.js?v=22"></script>
+  <script src="js/privacyVault.js?v=22"></script>
+  <script src="js/username.js?v=22"></script>
 </body>
 </html>

@@ -111,7 +111,11 @@ window.VOICECARE_VOICE = (() => {
       ),
       deviceListening: pick('voiceDeviceListening', 'Listening on your phone…'),
       deviceFailed: pick('voiceDeviceFailed', 'Your phone could not write that down. Please type it instead.'),
-      autoStop: pick('voiceAutoStop', 'Got it. Writing down your words…')
+      autoStop: pick('voiceAutoStop', 'Got it. Writing down your words…'),
+      replaceConfirm: pick(
+        'voiceReplaceConfirm',
+        'Text already exists. Do you want to continue and replace it?'
+      )
     };
   }
 
@@ -663,6 +667,11 @@ window.VOICECARE_VOICE = (() => {
           start();
         }
         return;
+      }
+      const existingBox = $(target);
+      if (existingBox && existingBox.value && existingBox.value.trim()) {
+        const proceed = window.confirm(strings().replaceConfirm);
+        if (!proceed) return;
       }
       setTarget(target);
       toggle();

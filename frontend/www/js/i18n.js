@@ -33,6 +33,7 @@ window.VOICECARE_I18N = {
     voiceDeviceListening: 'Listening on your phone…',
     voiceDeviceFailed: 'Your phone could not write that down. Please type it instead.',
     voiceAutoStop: 'Got it. Writing down your words…',
+    voiceReplaceConfirm: 'Text already exists. Do you want to continue and replace it?',
     inputPageSub:
       'Tap the mic and record the patient, or type. Short, everyday words are enough — we organise the rest.',
     inputPlaceholder:
@@ -82,6 +83,7 @@ window.VOICECARE_I18N = {
     voiceDeviceListening: 'आपके फ़ोन पर सुन रहे हैं…',
     voiceDeviceFailed: 'आपका फ़ोन इसे लिख नहीं सका। कृपया टाइप करें।',
     voiceAutoStop: 'समझ गया। आपकी बात लिखी जा रही है…',
+    voiceReplaceConfirm: 'पहले से टेक्स्ट मौजूद है। क्या आप इसे बदलकर आगे बढ़ना चाहते हैं?',
     inputPageSub: 'माइक पर टैप करके बोलें, या टाइप करें। छोटे रोज़मर्रा के शब्द काफ़ी हैं।',
     inputPlaceholder:
       'उदाहरण: मुझे 3 दिनों से बुखार और शरीर में दर्द है। मैं रोज सुबह बीपी की गोली लेता हूँ...',
@@ -130,6 +132,7 @@ window.VOICECARE_I18N = {
     voiceDeviceListening: 'ನಿಮ್ಮ ಫೋನ್‌ನಲ್ಲಿ ಕೇಳುತ್ತಿದ್ದೇವೆ…',
     voiceDeviceFailed: 'ನಿಮ್ಮ ಫೋನ್ ಅದನ್ನು ಬರೆಯಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಟೈಪ್ ಮಾಡಿ.',
     voiceAutoStop: 'ಅರ್ಥವಾಯಿತು. ನಿಮ್ಮ ಪದಗಳನ್ನು ಬರೆಯಲಾಗುತ್ತಿದೆ…',
+    voiceReplaceConfirm: 'ಪಠ್ಯ ಈಗಾಗಲೇ ಇದೆ. ನೀವು ಇದನ್ನು ಬದಲಿಸಿ ಮುಂದುವರಿಯಲು ಬಯಸುತ್ತೀರಾ?',
     inputPageSub: 'ಮೈಕ್ ಟ್ಯಾಪ್ ಮಾಡಿ ಮಾತನಾಡಿ, ಅಥವಾ ಟೈಪ್ ಮಾಡಿ. ಸಣ್ಣ ದಿನನಿತ್ಯದ ಪದಗಳು ಸಾಕು.',
     inputPlaceholder:
       'ಉದಾಹರಣೆ: ನನಗೆ 3 ದಿನಗಳಿಂದ ಜ್ವರ ಮತ್ತು ಮೈಕೈ ನೋವು ಇದೆ. ನಾನು ಪ್ರತಿದಿನ ಬೆಳಿಗ್ಗೆ ಬಿಪಿ ಮಾತ್ರೆ ತೆಗೆದುಕೊಳ್ಳುತ್ತೇನೆ...',

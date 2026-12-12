@@ -8,6 +8,7 @@ const {
 } = require('../services/privacyEngine');
 const { toFhirR4Bundle } = require('../services/fhirExporter');
 const { detectEmergencyWarning } = require('../services/safetyValidator');
+const { requireAdmin } = require('../middleware/requireAdmin');
 
 const router = express.Router();
 
@@ -83,15 +84,21 @@ router.post('/privacy/consent', (req, res) => {
   return res.json({ success: true, consent: record });
 });
 
-// Tamper-evident audit chain verifier
-router.post('/privacy/audit/verify', (req, res) => {
+// Check whether the currently signed-in account is the dedicated admin
+router.get('/admin/me', requireAdmin, (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  return res.json({ success: true, isAdmin: true, email: req.adminEmail || null });
+});
+
+// Tamper-evident audit chain verifier (Admin-only when ADMIN_EMAILS is set)
+router.post('/privacy/audit/verify', requireAdmin, (req, res) => {
   res.set('Cache-Control', 'no-store');
   const chain = req.body?.chain;
   return res.json({ success: true, verification: verifyAuditChain(chain) });
 });
 
-// Privacy-preserving outbreak cluster signals (k-anonymity + Laplace DP noise)
-router.post('/privacy/outbreak', (req, res) => {
+// Privacy-preserving outbreak cluster signals (Admin-only when ADMIN_EMAILS is set)
+router.post('/privacy/outbreak', requireAdmin, (req, res) => {
   res.set('Cache-Control', 'no-store');
   const visits = Array.isArray(req.body?.visits) ? req.body.visits.slice(0, 500) : [];
   const report = computeOutbreakClusters(visits, {

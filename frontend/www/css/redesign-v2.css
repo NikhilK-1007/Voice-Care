@@ -1696,6 +1696,116 @@ a[href="tel:112"] {
   font-size: 1rem;
 }
 
+/* ==========================================================================
+   Exact Follow-Up Chat Bubbles (matching real app.js DOM & user mockup!)
+   ========================================================================== */
+#screen-conversation .chat-row {
+  display: flex;
+  width: 100%;
+  margin: 0;
+}
+
+#screen-conversation .chat-row-doctor {
+  justify-content: flex-end;
+}
+
+#screen-conversation .chat-row-patient {
+  justify-content: flex-start;
+}
+
+#screen-conversation .chat-bubble {
+  border: none;
+  box-shadow: 0 6px 18px -12px rgba(13, 92, 80, 0.25);
+  margin: 0;
+}
+
+#screen-conversation .chat-bubble p {
+  margin: 0;
+  font-size: 0.96rem;
+  line-height: 1.48;
+}
+
+#screen-conversation .chat-bubble-doctor {
+  max-width: 84%;
+  background: var(--accent) !important;
+  color: #faf6f0 !important;
+  border-radius: 26px 26px 8px 26px !important;
+  padding: 13px 17px !important;
+}
+
+#screen-conversation .chat-bubble-doctor .chat-who {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: rgba(250, 246, 240, 0.72) !important;
+  margin-bottom: 4px;
+}
+
+#screen-conversation .chat-bubble-doctor .chat-original {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(250, 246, 240, 0.22);
+  font-size: 0.82rem;
+  color: rgba(250, 246, 240, 0.86) !important;
+}
+
+#screen-conversation .chat-bubble-patient {
+  max-width: 92%;
+  background: #ffffff !important;
+  color: var(--ink) !important;
+  border: 1.8px solid rgba(20, 184, 166, 0.45) !important;
+  border-radius: 26px 26px 26px 8px !important;
+  padding: 15px 17px !important;
+}
+
+#screen-conversation .chat-bubble-patient .chat-who {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ink-3) !important;
+  margin-bottom: 6px;
+}
+
+#screen-conversation .chat-bubble-patient > p:not(.chat-original) {
+  font-size: 1.12rem;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+#screen-conversation .chat-bubble-patient .chat-original {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--ink) !important;
+}
+
+#screen-conversation .speak-btn {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 7px;
+  margin-top: 12px !important;
+  min-height: 44px !important;
+  padding: 0 16px !important;
+  border-radius: 999px !important;
+  background: rgba(20, 184, 166, 0.16) !important;
+  color: var(--accent) !important;
+  border: 1px solid rgba(20, 184, 166, 0.3) !important;
+  font-size: 0.88rem !important;
+  font-weight: 800 !important;
+  cursor: pointer;
+}
+
+#screen-conversation .chat-waiting {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-3);
+  font-style: italic;
+  margin: 0 0 4px 6px;
+}
+
 /* Keep focus ring sharp and accessible */
 button:focus-visible,
 [role='tab']:focus-visible,

@@ -9,6 +9,7 @@ const summaryRoutes = require('./routes/summary');
 const transcribeRoutes = require('./routes/transcribe');
 const followUpRoutes = require('./routes/followup');
 const translateRoutes = require('./routes/translate');
+const visitsRoutes = require('./routes/visits');
 const {
   getModelChain,
   getLastGeminiFailure,
@@ -186,6 +187,7 @@ app.use('/api', summaryRoutes);
 app.use('/api', transcribeRoutes);
 app.use('/api', followUpRoutes);
 app.use('/api', translateRoutes);
+app.use('/api', visitsRoutes);
 
 // Serve only the public mobile web frontend (deny dotfiles like .env)
 const frontendDir = path.join(__dirname, '..', 'frontend', 'www');

@@ -47,17 +47,6 @@ window.VOICECARE_I18N = {
     navProfile: 'Patients',
     navHistory: 'History',
     navAbout: 'Settings',
-    queueBtn: 'Queue in background & next patient',
-    queueTitle: 'Background consultations',
-    queueQueued: 'Queued',
-    queueTranscribing: 'Transcribing…',
-    queueSummarizing: 'Summarizing…',
-    queueReady: 'Ready for review',
-    queueNeedsReview: 'Needs review',
-    queueFailed: 'Failed',
-    queueUrgent: 'Urgent words',
-    queueRetry: 'Retry',
-    queueCancel: 'Cancel'
   },
   hi: {
     langName: 'Hindi',
@@ -99,17 +88,6 @@ window.VOICECARE_I18N = {
     navProfile: 'मरीज़',
     navHistory: 'इतिहास',
     navAbout: 'सेटिंग्स',
-    queueBtn: 'बैकग्राउंड में भेजें और अगला मरीज़',
-    queueTitle: 'बैकग्राउंड कतार',
-    queueQueued: 'कतार में',
-    queueTranscribing: 'लिखा जा रहा है…',
-    queueSummarizing: 'सारांश बन रहा है…',
-    queueReady: 'समीक्षा के लिए तैयार',
-    queueNeedsReview: 'समीक्षा आवश्यक',
-    queueFailed: 'विफल',
-    queueUrgent: 'आपातकालीन शब्द',
-    queueRetry: 'पुनः प्रयास',
-    queueCancel: 'रद्द करें'
   },
   kn: {
     langName: 'Kannada',
@@ -151,17 +129,6 @@ window.VOICECARE_I18N = {
     navProfile: 'ರೋಗಿಗಳು',
     navHistory: 'ಇತಿಹಾಸ',
     navAbout: 'ಸೆಟ್ಟಿಂಗ್ಸ್',
-    queueBtn: 'ಹಿನ್ನೆಲೆಯಲ್ಲಿ ಕಳುಹಿಸಿ ಮತ್ತು ಮುಂದಿನ ರೋಗಿ',
-    queueTitle: 'ಹಿನ್ನೆಲೆ ಸರತಿ',
-    queueQueued: 'ಸರತಿಯಲ್ಲಿದೆ',
-    queueTranscribing: 'ಬರೆಯಲಾಗುತ್ತಿದೆ…',
-    queueSummarizing: 'ಸಾರಾಂಶ ರಚಿಸಲಾಗುತ್ತಿದೆ…',
-    queueReady: 'ಪರಿಶೀಲನೆಗೆ ಸಿದ್ಧ',
-    queueNeedsReview: 'ಪರಿಶೀಲನೆ ಅಗತ್ಯ',
-    queueFailed: 'ವಿಫಲವಾಗಿದೆ',
-    queueUrgent: 'ತುರ್ತು ಪದಗಳು',
-    queueRetry: 'ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ',
-    queueCancel: 'ರದ್ದುಮಾಡಿ'
   }
 };
 

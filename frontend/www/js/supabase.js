@@ -183,6 +183,150 @@ window.VOICECARE_SUPABASE = (() => {
     return null;
   }
 
+  // Pure rules live in js/syncLogic.js so they can be tested outside a browser.
+  const SYNC = window.VOICECARE_SYNC;
+
+  function readPending() {
+    try {
+      const list = JSON.parse(localStorage.getItem(SYNC.PENDING_KEY) || '[]');
+      return Array.isArray(list) ? list : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function writePending(list) {
+    try {
+      localStorage.setItem(SYNC.PENDING_KEY, JSON.stringify(list));
+    } catch {
+      // Storage full: the visit is still on the device, so nothing is lost.
+    }
+  }
+
+  function queuePending(entry) {
+    if (!entry || !entry.id) return;
+    writePending(SYNC.addPending(readPending(), entry));
+  }
+
+  function clearPending(ids) {
+    writePending(SYNC.removePending(readPending(), ids));
+  }
+
+  /** Creates the patient row before a visit points at it. */
+  async function ensureCloudPatient(sb, uid, entry) {
+    try {
+      const row = SYNC.buildPatientRow({
+        patientId: entry?.patientId,
+        uid,
+        name: entry?.patientName
+      });
+      if (!row) return;
+      const { error } = await sb.from('patients').upsert(row, { onConflict: 'id' });
+      if (error && !/column|schema cache|PGRST204|does not exist|42P01/i.test(error.message || '')) {
+        console.warn('[VoiceCare Supabase] Patient sync error:', error.message);
+      }
+    } catch {
+      // An older database has no patients table; the visit still saves.
+    }
+  }
+
+  async function ensureCloudPatients(sb, uid, entries) {
+    const rows = [];
+    for (const entry of Array.isArray(entries) ? entries : []) {
+      try {
+        const row = SYNC.buildPatientRow({
+          patientId: entry?.patientId,
+          uid,
+          name: entry?.patientName
+        });
+        if (row && !rows.some((existing) => existing.id === row.id)) rows.push(row);
+      } catch {
+        // Ignore a malformed entry; the visit sync reports it on its own.
+      }
+    }
+    if (!rows.length) return;
+    try {
+      await sb.from('patients').upsert(rows, { onConflict: 'id' });
+    } catch {
+      // Older schema: the visit falls back to the columns it has.
+    }
+  }
+
+  /**
+   * Writes one visit with a version check, so a phone that still holds an old
+   * copy cannot silently overwrite a newer visit from another device.
+   */
+  async function writeVisitRow(sb, uid, row, knownVersion) {
+    const known = Number(knownVersion) || 0;
+    try {
+      if (!known) {
+        const ins = await sb.from('summaries').insert({ ...row, version: 1 });
+        if (!ins.error) return { ok: true };
+        if (!/23505|duplicate/i.test(ins.error.message || '')) return { ok: false, error: ins.error };
+      }
+
+      const expected = known || 1;
+      const update = await sb
+        .from('summaries')
+        .update({ ...row, version: SYNC.nextVersion(expected) })
+        .eq('id', row.id)
+        .eq('user_id', uid)
+        .eq('version', expected)
+        .select('id');
+      if (update.error) return { ok: false, error: update.error };
+      if (Array.isArray(update.data) && update.data.length) return { ok: true };
+
+      // The row moved on. Read the current version, then write once more.
+      const current = await sb
+        .from('summaries')
+        .select('version')
+        .eq('id', row.id)
+        .eq('user_id', uid)
+        .maybeSingle();
+      if (current.error) return { ok: false, error: current.error };
+      if (!current.data) {
+        const ins = await sb.from('summaries').insert({ ...row, version: 1 });
+        return ins.error ? { ok: false, error: ins.error } : { ok: true };
+      }
+      const retry = await sb
+        .from('summaries')
+        .update({ ...row, version: SYNC.nextVersion(current.data.version) })
+        .eq('id', row.id)
+        .eq('user_id', uid)
+        .eq('version', current.data.version)
+        .select('id');
+      if (retry.error) return { ok: false, error: retry.error };
+      if (Array.isArray(retry.data) && retry.data.length) return { ok: true };
+      return { ok: false, error: { message: 'Visit changed on another device. Reload and try again.' } };
+    } catch (err) {
+      return { ok: false, error: { message: err.message } };
+    }
+  }
+
+  let flushing = false;
+
+  /** Retries visits whose earlier upload failed. Best effort, never throws. */
+  async function flushPending(user, sb, session) {
+    if (flushing || !sb || !session) return { ok: true, count: 0 };
+    let queued = [];
+    try {
+      queued = SYNC.pendingToRetry(readPending(), 3);
+    } catch {
+      return { ok: true, count: 0 };
+    }
+    if (!queued.length) return { ok: true, count: 0 };
+    flushing = true;
+    try {
+      for (const entry of queued) {
+        const res = await syncSummaryToCloud(user, entry);
+        if (res.ok) clearPending([entry.id]);
+      }
+      return { ok: true, count: queued.length };
+    } finally {
+      flushing = false;
+    }
+  }
+
   async function syncSummaryToCloud(user, entry) {
     if (!user || user.mode !== 'supabase' || !isConfigured()) {
       return { ok: false, skipped: true };
@@ -195,6 +339,9 @@ window.VOICECARE_SUPABASE = (() => {
     if (!session) {
       return { ok: false, authExpired: true, error: 'Sign-in session expired. Please sign in again.' };
     }
+
+    const uid = session.user?.id || user.uid;
+    await ensureCloudPatient(sb, uid, entry);
 
     try {
       // Columns that exist in the current schema (see supabase/schema.sql).
@@ -217,9 +364,12 @@ window.VOICECARE_SUPABASE = (() => {
         ...record,
         english_summary: entry.englishSummary || null,
         urgent_flags: Array.isArray(entry.urgentFlags) ? entry.urgentFlags : [],
+        symptom_tags: Array.isArray(entry.symptoms) ? entry.symptoms : [],
         missing_info: Array.isArray(entry.missingInfo) ? entry.missingInfo : [],
         follow_up_answers: Array.isArray(entry.followUpAnswers) ? entry.followUpAnswers : [],
         quick_info: entry.quickInfo || {},
+        patient_id: entry.patientId || null,
+        version: Number(entry.version) || 1,
         reviewed_at: entry.reviewedAt || null,
         doctor_note: entry.doctorNote || '',
         prescribed_medicines: entry.prescribedMeds || '',
@@ -227,7 +377,8 @@ window.VOICECARE_SUPABASE = (() => {
       };
 
       let payload = extended;
-      let { error } = await sb.from('summaries').upsert(payload, { onConflict: 'id' });
+      const written = await writeVisitRow(sb, uid, extended, entry.version);
+      let error = written.ok ? null : written.error;
 
       // Older projects may not have run the newest migration yet. A missing
       // column must not stop the visit from being backed up, so drop the
@@ -242,14 +393,20 @@ window.VOICECARE_SUPABASE = (() => {
         // If RLS denies UPDATE during upsert on a fresh row, try plain INSERT
         if (/42501|row-level security|policy/i.test(error.message || '')) {
           const ins = await sb.from('summaries').insert(payload);
-          if (!ins.error) return { ok: true };
+          if (!ins.error) {
+            clearPending([entry.id]);
+            return { ok: true };
+          }
         }
         console.warn('[VoiceCare Supabase] Cloud sync error:', error.message);
+        queuePending(entry);
         return { ok: false, error: error.message };
       }
+      clearPending([entry.id]);
       return { ok: true };
     } catch (err) {
       console.warn('[VoiceCare Supabase] Cloud sync skipped:', err.message);
+      queuePending(entry);
       return { ok: false, error: err.message };
     }
   }
@@ -273,6 +430,8 @@ window.VOICECARE_SUPABASE = (() => {
     }
 
     const uid = session.user?.id || user.uid;
+    // Opportunistic retry of earlier failures; never blocks this request.
+    flushPending(user, sb, session).catch(() => {});
     const toExtended = (entry) => ({
       id: entry.id,
       user_id: uid,
@@ -296,6 +455,7 @@ window.VOICECARE_SUPABASE = (() => {
     });
 
     try {
+      await ensureCloudPatients(sb, uid, list);
       const { error } = await sb.from('summaries').upsert(list.map(toExtended), { onConflict: 'id' });
       if (!error) return { ok: true, count: list.length };
 
@@ -310,6 +470,42 @@ window.VOICECARE_SUPABASE = (() => {
       return okCount === list.length ? { ok: true, count: okCount } : { ok: false, error: lastErr };
     } catch (err) {
       return { ok: false, error: err.message };
+    }
+  }
+
+  /**
+   * Backup read path: GET /api/visits on the VoiceCare server, with the user's
+   * own token. Used only when the direct browser read fails, so a blocked CDN or
+   * a broken client session does not leave the doctor with an empty list.
+   */
+  async function loadVisitsFromServer(token) {
+    if (!token) return { ok: false, error: 'No session token.' };
+    try {
+      const baseUrl = window.VOICECARE_CONFIG.getApiBaseUrl();
+      const res = await window.VOICECARE_API.fetchWithTimeout(
+        `${baseUrl}/api/visits?limit=100`,
+        {
+          method: 'GET',
+          headers: { Accept: 'application/json', Authorization: `Bearer ${token}` }
+        },
+        12000
+      );
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) {
+        return { ok: false, error: json.error || `Visits API answered ${res.status}.` };
+      }
+      const rows = Array.isArray(json.data?.visits) ? json.data.visits : [];
+      return {
+        ok: true,
+        items: rows.map((row) => ({
+          ...row,
+          symptoms: Array.isArray(row.symptomTags) ? row.symptomTags : [],
+          version: Number(row.version) || 1,
+          synced: true
+        }))
+      };
+    } catch (err) {
+      return { ok: false, error: err?.message || 'Visits API unreachable.' };
     }
   }
 
@@ -335,11 +531,18 @@ window.VOICECARE_SUPABASE = (() => {
         .order('updated_at', { ascending: false });
 
       if (error || !data) {
-        return { ok: false, error: error?.message || 'Could not load cloud summaries.' };
+        const proxied = await loadVisitsFromServer(session.access_token);
+        if (proxied.ok) return proxied;
+        return {
+          ok: false,
+          error: error?.message || proxied.error || 'Could not load cloud summaries.'
+        };
       }
 
       const items = data.map((row) => ({
         id: row.id,
+        patientId: row.patient_id || null,
+        version: Number(row.version) || 1,
         patientName: row.patient_name,
         patientText: row.patient_text,
         language: row.language,
@@ -347,6 +550,7 @@ window.VOICECARE_SUPABASE = (() => {
         summary: row.summary,
         englishSummary: row.english_summary || null,
         urgentFlags: Array.isArray(row.urgent_flags) ? row.urgent_flags : [],
+        symptoms: Array.isArray(row.symptom_tags) ? row.symptom_tags : [],
         missingInfo: Array.isArray(row.missing_info) ? row.missing_info : [],
         followUpAnswers: Array.isArray(row.follow_up_answers) ? row.follow_up_answers : [],
         quickInfo: row.quick_info || {},
@@ -696,6 +900,7 @@ window.VOICECARE_SUPABASE = (() => {
     signOut,
     syncSummaryToCloud,
     syncSummariesBatchToCloud,
+    flushPending,
     deleteCloudSummary,
     deleteCloudSummariesBatch,
     loadCloudSummaries,

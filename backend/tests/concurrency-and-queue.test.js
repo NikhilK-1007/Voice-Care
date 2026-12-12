@@ -6,7 +6,6 @@ const { once } = require('node:events');
 const app = require('../server');
 const { GeminiPool } = require('../services/geminiPool');
 const { generateHealthSummary, geminiPool } = require('../services/geminiService');
-const clientQueue = require('../../frontend/www/js/queue.js');
 const autocorrect = require('../../frontend/www/js/autocorrect.js');
 
 const ENV_KEYS = [
@@ -314,35 +313,6 @@ test('POST /api/summarize/batch isolates partial failures, enforces caps, and pr
     await new Promise((resolve) => server.close(resolve));
     restoreEnv(envSnap);
   }
-});
-
-test('Client queue pure state helpers handle dedupe, transitions, and retry backoff', () => {
-  const { JOB_STATES, createJob, findDuplicateJob, transitionJob, nextRetryDelayMs } = clientQueue;
-
-  const j1 = createJob({ patientId: 'pat_1', patientName: 'Asha', patientText: '  Fever for 2 days ' });
-  assert.equal(j1.state, JOB_STATES.QUEUED);
-
-  // Dedupe matches same patient + normalized text while active
-  const dup = findDuplicateJob([j1], { patientId: 'pat_1', patientText: 'fever  for 2  days' });
-  assert.equal(dup?.id, j1.id);
-
-  // Different patient does not dedupe
-  const notDup = findDuplicateJob([j1], { patientId: 'pat_2', patientText: 'fever for 2 days' });
-  assert.equal(notDup, null);
-
-  // State transition
-  const j1Ready = transitionJob(j1, JOB_STATES.READY, { hasUrgentFlags: false });
-  assert.equal(j1Ready.state, JOB_STATES.READY);
-
-  // Completed job does not block re-submission
-  assert.equal(findDuplicateJob([j1Ready], { patientId: 'pat_1', patientText: 'fever for 2 days' }), null);
-
-  // Retry delay respects Retry-After and exponential backoff
-  assert.equal(nextRetryDelayMs(1, 7000), 7000);
-  const d1 = nextRetryDelayMs(1, 0);
-  const d2 = nextRetryDelayMs(2, 0);
-  assert.ok(d1 >= 2000 && d1 < 3000);
-  assert.ok(d2 >= 4000 && d2 < 5000);
 });
 
 test('Clinical STT autocorrect fixes homophones safely without false positives', () => {

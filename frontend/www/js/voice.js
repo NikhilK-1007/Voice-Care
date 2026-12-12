@@ -32,6 +32,18 @@ window.VOICECARE_VOICE = (() => {
   // own dictation instead of uploading audio that cannot be transcribed.
   let preferDeviceSpeech = false;
   let recognition = null;
+  // Automatic stop: the patient speaks, pauses, and the recording ends without
+  // a second tap. Falls back to tap-to-stop when audio levels are unavailable.
+  let audioCtx = null;
+  let analyser = null;
+  let monitorId = null;
+  const GATE = window.VOICECARE_VOICE_GATE || {
+    SPEECH_RMS: 0.02,
+    MIN_SPEECH_FRAMES: 6,
+    SILENCE_AFTER_MS: 1800,
+    isSpeechFrame: () => false,
+    shouldAutoStop: () => false
+  };
 
   /**
    * Each dictatable field brings its own button, timer, title and status line,
@@ -92,7 +104,8 @@ window.VOICECARE_VOICE = (() => {
         'The AI service cannot be reached right now. Tap the mic again and your phone will write down what you say.'
       ),
       deviceListening: pick('voiceDeviceListening', 'Listening on your phone…'),
-      deviceFailed: pick('voiceDeviceFailed', 'Your phone could not write that down. Please type it instead.')
+      deviceFailed: pick('voiceDeviceFailed', 'Your phone could not write that down. Please type it instead.'),
+      autoStop: pick('voiceAutoStop', 'Got it. Writing down your words…')
     };
   }
 
@@ -139,7 +152,70 @@ window.VOICECARE_VOICE = (() => {
     timer.textContent = `${mins}:${secs}`;
   }
 
+  /** Stops the level meter and closes its audio context. */
+  function stopSilenceMonitor() {
+    if (monitorId) {
+      clearInterval(monitorId);
+      monitorId = null;
+    }
+    analyser = null;
+    if (audioCtx) {
+      try {
+        audioCtx.close();
+      } catch {
+        /* already closed */
+      }
+      audioCtx = null;
+    }
+  }
+
+  /**
+   * Watches the microphone level while recording. When the patient has spoken
+   * and then stays quiet, the clip is sent by itself. If the phone cannot
+   * measure audio, the tap-to-stop button still works.
+   */
+  function startSilenceMonitor() {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx || !stream) return;
+    try {
+      audioCtx = new Ctx();
+      if (audioCtx.state === 'suspended' && typeof audioCtx.resume === 'function') {
+        audioCtx.resume().catch(() => {});
+      }
+      const source = audioCtx.createMediaStreamSource(stream);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 1024;
+      source.connect(analyser);
+      const frame = new Uint8Array(analyser.fftSize);
+      let speechFrames = 0;
+      let lastLoudAt = Date.now();
+
+      monitorId = setInterval(() => {
+        if (!analyser || !recorder) return;
+        analyser.getByteTimeDomainData(frame);
+        let sum = 0;
+        for (let i = 0; i < frame.length; i += 1) {
+          const value = (frame[i] - 128) / 128;
+          sum += value * value;
+        }
+        const rms = Math.sqrt(sum / frame.length);
+        if (GATE.isSpeechFrame(rms)) {
+          speechFrames += 1;
+          lastLoudAt = Date.now();
+          return;
+        }
+        if (GATE.shouldAutoStop({ rms, speechFrames, quietForMs: Date.now() - lastLoudAt })) {
+          setStatus(strings().autoStop);
+          stop();
+        }
+      }, 100);
+    } catch {
+      stopSilenceMonitor();
+    }
+  }
+
   function releaseStream() {
+    stopSilenceMonitor();
     if (stream) {
       stream.getTracks().forEach((track) => track.stop());
       stream = null;
@@ -445,6 +521,7 @@ window.VOICECARE_VOICE = (() => {
     updateTimer();
     tickId = setInterval(updateTimer, 500);
     guardId = setTimeout(stop, MAX_RECORD_MS);
+    startSilenceMonitor();
   }
 
   function stop() {

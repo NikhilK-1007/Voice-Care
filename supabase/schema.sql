@@ -142,6 +142,88 @@ create trigger summaries_touch_updated_at
   for each row execute function public.voicecare_touch_updated_at();
 
 -- =====================================================================
+-- 6. PATIENTS — one row per patient, so a corrected name never splits the
+--    visit history and two patients with the same name stay separate.
+--    A row in `summaries` is one VISIT; it points at its patient.
+-- =====================================================================
+create table if not exists public.patients (
+  id          text primary key,
+  user_id     uuid not null references auth.users (id) on delete cascade,
+  name        text not null default '',
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+create index if not exists patients_user_name_idx
+  on public.patients (user_id, name);
+create index if not exists patients_user_updated_idx
+  on public.patients (user_id, updated_at desc);
+
+alter table public.patients enable row level security;
+
+do $$
+declare
+  pol record;
+begin
+  for pol in
+    select policyname from pg_policies
+     where schemaname = 'public' and tablename = 'patients'
+  loop
+    execute format('drop policy %I on public.patients', pol.policyname);
+  end loop;
+end $$;
+
+create policy "patients_select_own"
+  on public.patients for select
+  to authenticated
+  using (auth.uid() = user_id);
+
+create policy "patients_insert_own"
+  on public.patients for insert
+  to authenticated
+  with check (auth.uid() = user_id);
+
+create policy "patients_update_own"
+  on public.patients for update
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+create policy "patients_delete_own"
+  on public.patients for delete
+  to authenticated
+  using (auth.uid() = user_id);
+
+drop trigger if exists patients_touch_updated_at on public.patients;
+create trigger patients_touch_updated_at
+  before update on public.patients
+  for each row execute function public.voicecare_touch_updated_at();
+
+-- =====================================================================
+-- 7. VISIT LINK + VERSION
+--    patient_id: which patient this visit belongs to (null for a demo visit).
+--    version:    bumped on every write, so a phone holding an old copy cannot
+--                overwrite a newer visit from another device.
+-- =====================================================================
+alter table public.summaries add column if not exists patient_id text;
+alter table public.summaries add column if not exists version integer not null default 1;
+
+-- A deleted patient keeps their visits; only the link is cleared.
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint where conname = 'summaries_patient_fk'
+  ) then
+    alter table public.summaries
+      add constraint summaries_patient_fk
+      foreign key (patient_id) references public.patients (id) on delete set null;
+  end if;
+end $$;
+
+create index if not exists summaries_user_patient_idx
+  on public.summaries (user_id, patient_id, created_at desc);
+
+-- =====================================================================
 -- VERIFY (paste in the SQL editor after running the file above):
 --
 --   select column_name, data_type
@@ -164,3 +246,13 @@ create trigger summaries_touch_updated_at
 --
 -- then run this whole file again from the top.
 -- =====================================================================
+
+-- =====================================================================
+-- 8. SYMPTOM TAGS
+--    Fixed English symptom names for the History tabs. The app writes them
+--    from the patient's own words, so a denied symptom is never stored.
+--    text[] keeps one tag list per visit; a GIN index serves tab filters.
+-- =====================================================================
+alter table public.summaries add column if not exists symptom_tags text[] not null default '{}';
+create index if not exists summaries_user_symptom_idx
+  on public.summaries using gin (symptom_tags);

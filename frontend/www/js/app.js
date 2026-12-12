@@ -216,9 +216,6 @@
     const langContinueBtn = $('btn-lang-continue');
     if (langContinueBtn && t.langContinueBtn) langContinueBtn.textContent = t.langContinueBtn;
     $('btn-generate-summary').innerHTML = `<svg class="icon icon-sm" aria-hidden="true"><use href="#i-sparkles"></use></svg> ${escapeHtml(t.generateBtn)}`;
-    const queueBtnLabel = $('btn-queue-summary-label');
-    if (queueBtnLabel && t.queueBtn) queueBtnLabel.textContent = t.queueBtn;
-    renderQueueStrips();
     $('btn-clear-input').textContent = t.clearBtn;
     $('input-lang-indicator').textContent = t.nativeName;
     $('input-disclaimer').textContent = t.disclaimerShort;
@@ -381,70 +378,14 @@
     }
     if (screenName === 'about') {
       updateSyncStatusUi();
+      renderServerStatus();
+      warmBackend();
     }
 
     // Never keep the microphone open after leaving the input screen.
     if (screenName !== 'input') window.VOICECARE_VOICE?.abort?.();
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
-
-  function queueChipInfo(job, t) {
-    const S = window.VOICECARE_QUEUE?.JOB_STATES || {};
-    if (job.state === S.TRANSCRIBING) return { label: t.queueTranscribing || 'Transcribing…', cls: 'is-busy' };
-    if (job.state === S.SUMMARIZING) return { label: t.queueSummarizing || 'Summarizing…', cls: 'is-busy' };
-    if (job.state === S.READY) return { label: t.queueReady || 'Ready for review', cls: 'is-ready' };
-    if (job.state === S.NEEDS_REVIEW) return { label: t.queueNeedsReview || 'Needs review', cls: 'is-busy' };
-    if (job.state === S.FAILED) return { label: t.queueFailed || 'Failed', cls: 'is-failed' };
-    return { label: t.queueQueued || 'Queued', cls: '' };
-  }
-
-  function renderQueueStrips() {
-    const jobs = window.VOICECARE_QUEUE?.getJobs?.() || [];
-    const t = window.VOICECARE_I18N[state.language] || window.VOICECARE_I18N.en;
-    const S = window.VOICECARE_QUEUE?.JOB_STATES || {};
-    const readyCount = jobs.filter((j) => j.state === S.READY || j.state === S.NEEDS_REVIEW).length;
-
-    const html = jobs.length
-      ? `
-      <div class="queue-panel-head">
-        <p class="queue-panel-title">${escapeHtml(t.queueTitle || 'Background consultations')} (${jobs.length})</p>
-        ${readyCount ? `<span class="queue-chip is-ready">${readyCount} ${escapeHtml(t.queueReady || 'Ready for review')}</span>` : ''}
-      </div>
-      <div class="queue-list">
-        ${jobs
-          .map((job) => {
-            const chip = queueChipInfo(job, t);
-            const isDone = job.state === S.READY || job.state === S.NEEDS_REVIEW;
-            const isFailed = job.state === S.FAILED;
-            const snippet = String(job.patientText || '').slice(0, 60);
-            return `
-            <div class="queue-item${job.hasUrgentFlags ? ' is-urgent' : ''}">
-              <div class="queue-item-main">
-                <p class="queue-item-name">${escapeHtml(job.patientName || 'Patient')}</p>
-                <p class="queue-item-meta">${escapeHtml(job.error || snippet || 'Voice recording')}</p>
-                <div class="queue-chips">
-                  <span class="queue-chip ${chip.cls}">${escapeHtml(chip.label)}</span>
-                  ${job.hasUrgentFlags ? `<span class="queue-chip is-urgent">108 · ${escapeHtml(t.queueUrgent || 'Urgent words')}</span>` : ''}
-                </div>
-              </div>
-              <div class="queue-actions">
-                ${isDone ? `<button class="btn btn-primary btn-sm" type="button" data-queue-open="${escapeHtml(job.id)}">Review</button>` : ''}
-                ${isFailed ? `<button class="btn btn-secondary btn-sm" type="button" data-queue-retry="${escapeHtml(job.id)}">${escapeHtml(t.queueRetry || 'Retry')}</button>` : ''}
-                <button class="btn btn-quiet btn-sm" type="button" data-queue-cancel="${escapeHtml(job.id)}" aria-label="${escapeHtml(t.queueCancel || 'Cancel')}">×</button>
-              </div>
-            </div>`;
-          })
-          .join('')}
-      </div>`
-      : '';
-
-    ['home-queue-strip', 'input-queue-strip'].forEach((id) => {
-      const el = $(id);
-      if (!el) return;
-      el.classList.toggle('hidden', !jobs.length);
-      el.innerHTML = html;
-    });
   }
 
   function renderHomeStats() {
@@ -1185,6 +1126,71 @@
 
   let activeTtsAudio = null;
 
+  const TTS_CACHE = 'voicecare-tts-v1';
+  const TTS_CACHE_MAX = 60;
+  let ttsObjectUrl = null;
+
+  /** Keeps the on-device speech cache small. */
+  async function trimTtsCache(cache) {
+    try {
+      const keys = await cache.keys();
+      if (keys.length <= TTS_CACHE_MAX) return;
+      for (const key of keys.slice(0, keys.length - TTS_CACHE_MAX)) {
+        await cache.delete(key);
+      }
+    } catch {
+      // A full cache is not a reason to fail playback.
+    }
+  }
+
+  /**
+   * Plays a spoken question from the phone's own cache first. The first play
+   * downloads it once; after that the same question is instant, and it still
+   * plays when the internet is gone.
+   */
+  async function playCachedTts(url, fallbackText, lang) {
+    let blob = null;
+    try {
+      if (typeof caches !== 'undefined') {
+        const cache = await caches.open(TTS_CACHE);
+        let response = await cache.match(url);
+        if (!response) {
+          response = await fetch(url);
+          if (response.ok) {
+            await cache.put(url, response.clone());
+            trimTtsCache(cache).catch(() => {});
+          }
+        }
+        if (response && response.ok) blob = await response.blob();
+      }
+    } catch {
+      // No cache available: try the network player below.
+    }
+
+    if (blob) {
+      try {
+        if (ttsObjectUrl) URL.revokeObjectURL(ttsObjectUrl);
+        ttsObjectUrl = URL.createObjectURL(blob);
+        const audio = new Audio(ttsObjectUrl);
+        activeTtsAudio = audio;
+        await audio.play();
+        return;
+      } catch {
+        // The cached copy cannot play: let the phone speak it instead.
+      }
+    }
+
+    if (!speakWithBrowserTts(fallbackText, lang)) {
+      try {
+        const audio = new Audio(url);
+        activeTtsAudio = audio;
+        await audio.play();
+      } catch {
+        // Nothing else can be done here.
+      }
+    }
+  }
+
   function speakWithBrowserTts(text, langCode) {
     if (!speechAvailable() || !text) return false;
     try {
@@ -1235,14 +1241,7 @@
         const ttsUrl = `${baseUrl}/api/tts?text=${encodeURIComponent(
           clean.slice(0, 200)
         )}&lang=${encodeURIComponent(lang)}`;
-        const audio = new Audio(ttsUrl);
-        activeTtsAudio = audio;
-        const playPromise = audio.play();
-        if (playPromise && typeof playPromise.catch === 'function') {
-          playPromise.catch(() => {
-            speakWithBrowserTts(clean, lang);
-          });
-        }
+        playCachedTts(ttsUrl, clean, lang).catch(() => {});
         return true;
       } catch {
         // fall through to browser speechSynthesis
@@ -1763,6 +1762,8 @@
         summary: result.summary,
         englishSummary: result.englishSummary,
         urgentFlags: Array.isArray(result.urgentFlags) ? result.urgentFlags : [],
+        // Fixed English symptom names for the History tabs (never a denied symptom).
+        symptoms: Array.isArray(result.symptomTags) ? result.symptomTags : [],
         // AI suggestions shown separately from the patient's own symptoms.
         possibleSymptoms: Array.isArray(result.possibleSymptoms) ? result.possibleSymptoms : [],
         missingInfo: Array.isArray(result.missingInfo) ? result.missingInfo : [],
@@ -1795,6 +1796,66 @@
         state.activeSummaryAbortController = null;
       }
     }
+  }
+
+  /* ---------------------------------------------------------------- *
+   * AI server wake-up
+   * The free host sleeps after a quiet period, and the first request then
+   * takes many seconds. One quiet ping on app start, and one when Settings
+   * opens, keeps the demo warm and tells the doctor what is happening.
+   * ---------------------------------------------------------------- */
+
+  function renderServerStatus() {
+    const el = $('settings-server-status');
+    if (!el) return;
+    const info = state.serverStatus;
+    if (!info) {
+      el.textContent = 'Checking…';
+      return;
+    }
+    if (info.ok) {
+      el.textContent = `Ready · ${info.ms} ms`;
+      return;
+    }
+    el.textContent = 'Not reachable — tap to try again';
+  }
+
+  function warmBackend() {
+    const el = $('settings-server-status');
+    if (el) el.textContent = 'Waking the server…';
+    const started = Date.now();
+    return Promise.resolve(window.VOICECARE_API?.checkHealth?.({ force: true }))
+      .then(() => {
+        state.serverStatus = { ok: true, ms: Date.now() - started };
+      })
+      .catch(() => {
+        state.serverStatus = { ok: false, ms: Date.now() - started };
+      })
+      .finally(renderServerStatus);
+  }
+
+  /** Reads the doctor-ready sections aloud in simple English. */
+  function readSummaryAloud() {
+    const entry = state.currentEntry;
+    if (!entry) return;
+    const english = englishSummarySections(entry) || {};
+    const skip = /^not mentioned by patient$/i;
+    const parts = [
+      english.mainHealthConcern,
+      Array.isArray(english.symptoms) ? english.symptoms.join(', ') : '',
+      english.duration,
+      english.severity,
+      english.relevantMedicalHistory,
+      english.currentMedications
+    ]
+      .map((value) => String(value || '').trim())
+      .filter((value) => value && !skip.test(value));
+
+    if (!parts.length) {
+      showToast('There is nothing to read aloud for this visit yet.');
+      return;
+    }
+    speakText(`Consultation summary. ${parts.join('. ')}.`, 'en');
   }
 
   function updateSyncStatusUi() {
@@ -1990,39 +2051,71 @@
     return entry?.englishSummary?.mainHealthConcern || entry?.summary?.mainHealthConcern || 'Health summary';
   }
 
+  /**
+   * History page: one tab per symptom, a patient search and a date filter.
+   * A visit with several symptoms is listed in each matching tab; it is still
+   * one saved record, so opening or deleting it changes one visit only.
+   */
   function renderHistory() {
-    const query = ($('history-search').value || '').trim().toLowerCase();
-    const list = window.VOICECARE_STORAGE.getHistory().filter((item) => {
-      if (!query) return true;
-      const english = item.englishSummary || {};
-      const hay = `${english.mainHealthConcern || ''} ${(english.symptoms || []).join(' ')} ${item.patientText || ''}`.toLowerCase();
-      return hay.includes(query);
-    });
-
+    const TABS = window.VOICECARE_SYMPTOM_TABS;
+    const all = window.VOICECARE_STORAGE.getHistory();
     const container = $('history-list');
+    if (!container || !TABS) return;
+
+    const counts = TABS.countPatientsByTag(all);
+    const query = $('history-search')?.value || '';
+    const date = $('history-date-filter')?.value || 'all';
+    if (!state.historyTag || (!counts[state.historyTag] && state.historyTag !== 'All')) {
+      state.historyTag = 'All';
+    }
+
+    const tabsEl = $('history-symptom-tabs');
+    if (tabsEl) {
+      tabsEl.innerHTML = ['All', ...TABS.SYMPTOM_TAGS]
+        .map((tag) => {
+          const active = state.historyTag === tag;
+          return `
+            <button class="symptom-tab${active ? ' is-active' : ''}" data-symptom-tab="${escapeHtml(tag)}" type="button" role="tab" aria-selected="${active ? 'true' : 'false'}">
+              <span class="symptom-tab-name">${escapeHtml(tag)}</span>
+              <span class="symptom-tab-count">${counts[tag] || 0}</span>
+            </button>`;
+        })
+        .join('');
+    }
+
+    const list = TABS.filterVisits(all, { tag: state.historyTag, query, date });
     if (!list.length) {
-      const emptyMsg = query
-        ? 'No saved summaries match your search.'
-        : 'No saved summaries yet.';
-      container.innerHTML = `<div class="empty-state">${emptyMsg}</div>`;
+      const emptyMsg = !all.length
+        ? 'No saved summaries yet. Record a patient and the visit appears here.'
+        : 'No visits match this tab, search or date filter.';
+      container.innerHTML = `<div class="empty-state">${escapeHtml(emptyMsg)}</div>`;
       return;
     }
 
     container.innerHTML = list
       .map((item) => {
-        const dateStr = IN_DATE_FMT.format(new Date(item.updatedAt || item.createdAt));
+        const info = entryQuickInfo(item);
+        const name = info.name || item.patientName || 'Patient';
+        const tags = TABS.tagsForEntry(item);
+        const urgent = TABS.isUrgent(item);
+        const when = TABS.formatVisitWhen(item);
+        const meta = [info.age ? `${info.age} yrs` : '', info.gender || '', when]
+          .filter(Boolean)
+          .join(' · ');
         return `
-          <div class="item">
+          <div class="item history-item${urgent ? ' is-urgent' : ''}" data-hist-open="${escapeHtml(item.id)}" role="button" tabindex="0">
             <div class="item-head">
-              <span class="item-title">${escapeHtml(entryConcern(item))}</span>
-              <span class="badge">${escapeHtml(item.languageLabel || 'English')}</span>
+              <span class="item-title">${escapeHtml(name)}</span>
+              ${urgent ? '<span class="badge badge-sm is-urgent">Urgent</span>' : '<span class="badge">' + escapeHtml(item.languageLabel || 'English') + '</span>'}
             </div>
-            <p class="item-meta">
-              ${escapeHtml(dateStr)} · ${escapeHtml((item.patientText || '').slice(0, 80))}${(item.patientText || '').length > 80 ? '…' : ''}
-            </p>
+            <p class="item-meta">${escapeHtml(meta)}</p>
+            <p class="item-meta">Problem: ${escapeHtml(entryConcern(item))}</p>
+            <div class="symptom-chips">
+              ${tags.map((tag) => `<span class="symptom-chip">${escapeHtml(tag)}</span>`).join('')}
+            </div>
             <div class="item-actions">
               <button class="btn btn-secondary btn-sm" data-hist-open="${escapeHtml(item.id)}" type="button">
-                Open
+                Open summary
               </button>
               <button class="btn btn-danger btn-sm" data-hist-del="${escapeHtml(item.id)}" type="button">
                 Delete
@@ -2032,28 +2125,22 @@
         `;
       })
       .join('');
+  }
 
-    container.querySelectorAll('[data-hist-open]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const id = btn.getAttribute('data-hist-open');
-        const found = window.VOICECARE_STORAGE.getHistory().find((x) => x.id === id);
-        if (!found) return;
-        state.currentEntry = found;
-        renderSummaryScreen();
-        navigate('summary');
-      });
-    });
+  function openHistoryEntry(id) {
+    const found = window.VOICECARE_STORAGE.getHistory().find((x) => x.id === id);
+    if (!found) return;
+    state.currentEntry = found;
+    renderSummaryScreen();
+    navigate('summary');
+  }
 
-    container.querySelectorAll('[data-hist-del]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const id = btn.getAttribute('data-hist-del');
-        window.VOICECARE_STORAGE.deleteHistoryEntry(id);
-        window.VOICECARE_SUPABASE?.deleteCloudSummary?.(state.user, id);
-        if (state.currentEntry?.id === id) state.currentEntry = null;
-        renderHistory();
-        showToast('Saved summary deleted.');
-      });
-    });
+  function deleteHistoryEntry(id) {
+    window.VOICECARE_STORAGE.deleteHistoryEntry(id);
+    window.VOICECARE_SUPABASE?.deleteCloudSummary?.(state.user, id);
+    if (state.currentEntry?.id === id) state.currentEntry = null;
+    renderHistory();
+    showToast('Saved summary deleted.');
   }
 
   function formatEntryDate(entry) {
@@ -2452,6 +2539,106 @@
         </section>`
       )
       .join('');
+  }
+
+  /* ---------------------------------------------------------------- *
+   * Settings · support ticket
+   * A ticket holds only what the person typed. No visit, patient record
+   * or summary is ever attached to it.
+   * ---------------------------------------------------------------- */
+
+  const TICKET_CATEGORIES = ['Bug', 'Question', 'Suggestion'];
+
+  function createTicketId(now = new Date()) {
+    const pad = (n, len = 2) => String(n).padStart(len, '0');
+    const day = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
+    const random = pad(Math.floor(Math.random() * 10000), 4);
+    return `VC-${day}-${random}`;
+  }
+
+  function buildTicketMessage(ticket) {
+    return [
+      'VoiceCare support ticket',
+      `Ticket ID: ${ticket.id}`,
+      `Name: ${ticket.name}`,
+      `Category: ${ticket.category}`,
+      `Description: ${ticket.description}`,
+      `Created: ${ticket.createdAt}`
+    ].join('\n');
+  }
+
+  /** wa.me works in a browser and inside the Android app. */
+  function openTicketWhatsApp(url) {
+    const nativeBrowser = window.Capacitor?.Plugins?.Browser;
+    if (nativeBrowser?.open) {
+      return nativeBrowser.open({ url }).catch(() => {
+        window.location.href = url;
+      });
+    }
+    const opened = window.open(url, '_blank');
+    if (!opened) window.location.href = url;
+    return Promise.resolve();
+  }
+
+  function submitTicket(event) {
+    event?.preventDefault?.();
+    const nameEl = $('ticket-name');
+    const categoryEl = $('ticket-category');
+    const descriptionEl = $('ticket-description');
+    const errorEl = $('ticket-error');
+    if (!nameEl || !categoryEl || !descriptionEl) return;
+
+    const name = String(nameEl.value || '').trim().slice(0, 60);
+    const category = String(categoryEl.value || '').trim();
+    const description = String(descriptionEl.value || '').trim().slice(0, 600);
+
+    const problems = [];
+    if (!name) problems.push('your name');
+    if (!TICKET_CATEGORIES.includes(category)) problems.push('a category');
+    if (!description) problems.push('a description');
+
+    if (problems.length) {
+      if (errorEl) {
+        errorEl.textContent = `Please fill in ${problems.join(', ')}.`;
+        errorEl.classList.remove('hidden');
+      }
+      if (!name) nameEl.focus();
+      else if (!TICKET_CATEGORIES.includes(category)) categoryEl.focus();
+      else descriptionEl.focus();
+      return;
+    }
+
+    if (errorEl) {
+      errorEl.textContent = '';
+      errorEl.classList.add('hidden');
+    }
+
+    const ticket = {
+      id: createTicketId(),
+      name,
+      category,
+      description,
+      createdAt: new Date().toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit'
+      })
+    };
+    window.VOICECARE_STORAGE.saveTicket(ticket);
+
+    const number = String(window.VOICECARE_CONFIG?.SUPPORT_WHATSAPP || '').replace(/\D/g, '');
+    const url = `https://wa.me/${number}?text=${encodeURIComponent(buildTicketMessage(ticket))}`;
+
+    const lastEl = $('ticket-last');
+    if (lastEl) {
+      lastEl.textContent = `Ticket ${ticket.id} created. Press Send in WhatsApp to finish the ticket.`;
+      lastEl.classList.remove('hidden');
+    }
+    descriptionEl.value = '';
+
+    openTicketWhatsApp(url);
   }
 
   function updateOfflineBanner() {
@@ -3026,81 +3213,6 @@
       runAiSummarization({ patientText: text, endpoint: 'summarize', isDemo });
     });
 
-    $('btn-queue-summary')?.addEventListener('click', () => {
-      const isDemo = Boolean(state.isSampleDemo);
-      if (!isDemo && !ensurePatientBeforeInput()) return;
-      if (window.VOICECARE_VOICE?.isRecording?.()) {
-        showToast('Tap the microphone to finish your recording first.');
-        return;
-      }
-      if (window.VOICECARE_VOICE?.isBusy?.()) {
-        showToast('Please wait while your recording is written down.');
-        return;
-      }
-      const text = inputBox.value.trim();
-      if (text.length < 3) {
-        showToast('Please tap the mic to speak, or type your health concern first.');
-        inputBox.focus();
-        return;
-      }
-      if (text.length > 5000) {
-        showToast('Please keep your description under 5,000 characters.');
-        inputBox.focus();
-        return;
-      }
-
-      const activePatient = window.VOICECARE_STORAGE.getActivePatient();
-      window.VOICECARE_QUEUE?.enqueue?.({
-        patientId: isDemo ? null : activePatient?.id || null,
-        patientName: isDemo ? 'Demo sample' : activePatient?.name || state.user?.name || 'Patient',
-        quickInfo: isDemo ? null : window.VOICECARE_STORAGE.getProfile(),
-        patientText: text,
-        language: state.language,
-        demoMode: isDemo || Boolean(state.demoMode)
-      });
-
-      state.currentEntry = null;
-      state.pendingFollowUpAnswers = [];
-      state.isSampleDemo = false;
-      inputBox.value = '';
-      updateInputMeta();
-      renderInputPatientBar();
-      showToast(
-        navigator.onLine === false
-          ? 'Saved to offline queue — will send automatically when online.'
-          : 'Queued in background! Ready for the next patient.'
-      );
-    });
-
-    ['home-queue-strip', 'input-queue-strip'].forEach((stripId) => {
-      $(stripId)?.addEventListener('click', (event) => {
-        const openBtn = event.target.closest('[data-queue-open]');
-        if (openBtn) {
-          const jobId = openBtn.getAttribute('data-queue-open');
-          const job = (window.VOICECARE_QUEUE?.getJobs?.() || []).find((j) => j.id === jobId);
-          if (job?.resultEntry) {
-            state.currentEntry = job.resultEntry;
-            window.VOICECARE_QUEUE.dismiss(jobId);
-            populateEditForm();
-            navigate('edit');
-            if (job.hasUrgentFlags) {
-              showToast('Urgent words detected in this consultation — check red banner.');
-            }
-          }
-          return;
-        }
-        const retryBtn = event.target.closest('[data-queue-retry]');
-        if (retryBtn) {
-          window.VOICECARE_QUEUE?.retry?.(retryBtn.getAttribute('data-queue-retry'));
-          return;
-        }
-        const cancelBtn = event.target.closest('[data-queue-cancel]');
-        if (cancelBtn) {
-          window.VOICECARE_QUEUE?.cancel?.(cancelBtn.getAttribute('data-queue-cancel'));
-        }
-      });
-    });
-
     $('btn-conversation-show').addEventListener('click', showQuestionToPatient);
     $('btn-conversation-add').addEventListener('click', addConversationTurn);
     $('btn-conversation-end').addEventListener('click', endConversation);
@@ -3611,6 +3723,38 @@
     // 11. History search (debounced to keep typing smooth on mobile)
     $('history-search').addEventListener('input', debounce(renderHistory, 120));
 
+    // Settings · support ticket form.
+    $('ticket-form')?.addEventListener('submit', submitTicket);
+    $('settings-server-row')?.addEventListener('click', warmBackend);
+    $('btn-read-summary')?.addEventListener('click', readSummaryAloud);
+    $('history-date-filter')?.addEventListener('change', renderHistory);
+
+    // Symptom tabs: the selected tab is kept while the page stays open.
+    $('history-symptom-tabs')?.addEventListener('click', (event) => {
+      const tab = event.target.closest('[data-symptom-tab]');
+      if (!tab) return;
+      state.historyTag = tab.getAttribute('data-symptom-tab') || 'All';
+      renderHistory();
+    });
+
+    // One click opens the visit; the Delete button keeps its own action.
+    $('history-list')?.addEventListener('click', (event) => {
+      const del = event.target.closest('[data-hist-del]');
+      if (del) {
+        deleteHistoryEntry(del.getAttribute('data-hist-del'));
+        return;
+      }
+      const open = event.target.closest('[data-hist-open]');
+      if (open) openHistoryEntry(open.getAttribute('data-hist-open'));
+    });
+    $('history-list')?.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      const item = event.target.closest('.history-item');
+      if (!item) return;
+      event.preventDefault();
+      openHistoryEntry(item.getAttribute('data-hist-open'));
+    });
+
     // 11b. Doctor view, visit notes, photos and timeline
     $('btn-doctor-timeline')?.addEventListener('click', () => navigate('timeline'));
     $('btn-doctor-new')?.addEventListener('click', () => {
@@ -3816,14 +3960,6 @@
       if (state.currentScreen === 'notes') renderPhotos();
     }).catch(() => {});
 
-    window.VOICECARE_QUEUE?.subscribe?.(() => {
-      renderQueueStrips();
-      if (state.currentScreen === 'home') renderHomeStats();
-      if (state.currentScreen === 'history') renderHistory();
-      if (state.currentScreen === 'doctor') renderDoctorView();
-    });
-    window.VOICECARE_QUEUE?.init?.().catch(() => {});
-
     if (window.Capacitor?.Plugins?.App) {
       window.Capacitor.Plugins.App.addListener('appStateChange', ({ isActive }) => {
         if (isActive) maybeAutoSync();
@@ -3835,6 +3971,9 @@
       syncAccountData(state.user, { adoptGuest: true, silent: true }).catch(() => {});
     }
     updateSyncStatusUi();
+    // Quiet wake-up call: the free host sleeps when unused, and this removes the
+    // long cold start from the first real request.
+    warmBackend();
 
     // Returning from a Google sign-in redirect (web build): restore the session
     // Supabase already stored, so the patient lands signed in with cloud data.

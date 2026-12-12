@@ -354,7 +354,6 @@
           </button>
         </div>
 
-        <div id="home-queue-strip" class="queue-panel hidden" aria-live="polite"></div>
 
         <p class="section-label">Quick access</p>
 
@@ -553,22 +552,14 @@
           <button id="btn-autocorrect-undo" class="btn btn-quiet btn-sm" type="button">Undo</button>
         </div>
 
-        <div id="input-queue-strip" class="queue-panel hidden" aria-live="polite"></div>
 
         <button id="btn-generate-summary" class="btn btn-gold" type="button">
           <svg class="icon icon-sm" aria-hidden="true"><use href="#i-sparkles"></use></svg>
           Generate Health Summary
         </button>
 
-        <button id="btn-queue-summary" class="btn btn-secondary" type="button" style="margin-top: 10px;">
-          <svg class="icon icon-sm" aria-hidden="true"><use href="#i-clock"></use></svg>
-          <span id="btn-queue-summary-label">Queue in background &amp; next patient</span>
-        </button>
-
         <p class="footnote" id="input-disclaimer">
-          For doctor communication only â€” not a medical diagnosis or prescription.
-        </p>
-          For doctor communication only â€” not a medical diagnosis or prescription.
+          For doctor communication only — not a medical diagnosis or prescription.
         </p>
       </section>
 
@@ -817,6 +808,10 @@
               <svg class="icon icon-sm" aria-hidden="true"><use href="#i-refresh"></use></svg>
               Regenerate
             </button>
+            <button id="btn-read-summary" class="btn btn-secondary" type="button">
+              <svg class="icon icon-sm" aria-hidden="true"><use href="#i-speaker"></use></svg>
+              Read aloud
+            </button>
           </div>
         </div>
       </section>
@@ -1038,14 +1033,27 @@
 
       <section id="screen-history" class="screen" aria-label="Saved summaries">
         <div class="page-head">
-                      <h2 class="page-title">History</h2>
-          <p class="page-sub">Reopen, edit or share a previous consultation.</p>
+          <p class="eyebrow">Doctor view</p>
+          <h2 class="page-title">History</h2>
+          <p class="page-sub">
+            One tab per symptom. A patient with more than one symptom appears in each tab. Urgent cases come first.
+          </p>
         </div>
 
-        <div class="search">
-          <svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg>
-          <input id="history-search" class="search-input" type="search" placeholder="Search by symptom"
-                 aria-label="Search saved summaries" />
+        <div id="history-symptom-tabs" class="symptom-tabs" role="tablist" aria-label="Symptom tabs"></div>
+
+        <div class="history-tools">
+          <div class="search">
+            <svg class="icon" aria-hidden="true"><use href="#i-user"></use></svg>
+            <input id="history-search" class="search-input" type="search" placeholder="Search by patient name"
+                   aria-label="Search by patient name" />
+          </div>
+          <select id="history-date-filter" class="input history-date" aria-label="Date filter">
+            <option value="all">All dates</option>
+            <option value="today">Today</option>
+            <option value="7">Last 7 days</option>
+            <option value="30">Last 30 days</option>
+          </select>
         </div>
 
         <div id="history-list"></div>
@@ -1219,6 +1227,15 @@
             </span>
           </button>
 
+          <button id="settings-server-row" class="list-row" type="button">
+            <span class="row-icon"><svg class="icon icon-sm"><use href="#i-bell"></use></svg></span>
+            <span>
+              <span class="row-title" style="display:block;">AI server</span>
+              <span class="row-meta" id="settings-server-status">Checking…</span>
+            </span>
+            <svg class="icon icon-sm" style="color: var(--ink-3);"><use href="#i-chevron"></use></svg>
+          </button>
+
           <button id="settings-privacy-row" class="list-row" type="button">
             <span class="row-icon"><svg class="icon icon-sm"><use href="#i-shield"></use></svg></span>
             <span class="row-title">Privacy &amp; data</span>
@@ -1236,6 +1253,109 @@
             <li>Never invents symptoms or history you did not mention.</li>
             <li>Keeps the AI key on the server, never in the app.</li>
           </ul>
+        </section>
+
+        <section class="panel faq-card">
+          <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
+            <span class="row-icon"><svg class="icon icon-sm"><use href="#i-help"></use></svg></span>
+            <h3 class="panel-title">Frequently asked questions</h3>
+          </div>
+
+          <details class="faq-item">
+            <summary>How do I record a patient?</summary>
+            <p class="body-text">
+              Open <strong>Record</strong> and tap the big microphone. Speak normally in the patient's own words.
+              The recording stops by itself after a short pause, or you can tap the mic again.
+              You can also type the complaint. Then tap <strong>Generate Summary</strong>.
+            </p>
+          </details>
+
+          <details class="faq-item">
+            <summary>Which languages are supported?</summary>
+            <p class="body-text">
+              The app menu is in English, हिन्दी and ಕನ್ನಡ. A patient can speak or type in any Indian language,
+              including mixed speech such as Hinglish or Kanglish. The doctor always gets the summary in English.
+            </p>
+          </details>
+
+          <details class="faq-item">
+            <summary>How do I edit a summary?</summary>
+            <p class="body-text">
+              On the summary screen, tap <strong>Edit summary</strong>. Change any section, then tap <strong>Save changes</strong>.
+              The <strong>Original words</strong> tab always keeps what the patient actually said.
+              If the text is wrong, go back and tap <strong>Regenerate</strong>.
+            </p>
+          </details>
+
+          <details class="faq-item">
+            <summary>How do I share a summary with a doctor?</summary>
+            <p class="body-text">
+              Open the saved visit, then tap <strong>Share PDF</strong>. The app makes a clean PDF and opens the phone's share sheet,
+              so you can send it on WhatsApp, email or save it to Files.
+            </p>
+          </details>
+
+          <details class="faq-item">
+            <summary>Is my patient data private?</summary>
+            <p class="body-text">
+              The recording is sent over HTTPS and the audio is not kept on the server. Visits stay on this phone.
+              They go to the cloud only when you sign in with an account. Prescriptions and photos stay on this phone.
+              VoiceCare never diagnoses and never prescribes.
+            </p>
+          </details>
+
+          <details class="faq-item">
+            <summary>Does it work offline?</summary>
+            <p class="body-text">
+              You can still type or record, and your words are saved as a draft. The AI summary needs the internet.
+              Words already spoken aloud are cached on the phone, so <strong>Read aloud</strong> still works with no network.
+              A saved visit that could not reach the cloud uploads by itself when the network returns.
+            </p>
+          </details>
+        </section>
+
+        <section class="panel" id="ticket-card">
+          <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 6px;">
+            <span class="row-icon"><svg class="icon icon-sm"><use href="#i-mail"></use></svg></span>
+            <h3 class="panel-title">Raise a ticket</h3>
+          </div>
+          <p class="panel-sub">
+            Tell us about a bug, a question or an idea. Do not write patient names, phone numbers or health details. Nothing patient-related is sent.
+          </p>
+
+          <form id="ticket-form" class="stack" novalidate>
+            <div class="field">
+              <label class="field-label" for="ticket-name">Your name</label>
+              <input id="ticket-name" class="input" type="text" maxlength="60" autocomplete="name" placeholder="e.g. Dr. Rao" />
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="ticket-category">Category</label>
+              <select id="ticket-category" class="input">
+                <option value="">Choose one</option>
+                <option value="Bug">Bug</option>
+                <option value="Question">Question</option>
+                <option value="Suggestion">Suggestion</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="ticket-description">Description</label>
+              <textarea id="ticket-description" class="textarea" rows="4" maxlength="600"
+                        placeholder="What happened? What did you expect?"></textarea>
+            </div>
+
+            <p id="ticket-error" class="ticket-error hidden" role="alert"></p>
+
+            <button class="btn btn-primary" type="submit">
+              <svg class="icon icon-sm" aria-hidden="true"><use href="#i-mail"></use></svg>
+              Create ticket &amp; open WhatsApp
+            </button>
+            <p class="panel-sub">
+              Press <strong>Send</strong> in WhatsApp to finish the ticket.
+            </p>
+            <p id="ticket-last" class="ticket-last hidden" aria-live="polite"></p>
+          </form>
         </section>
 
         <button id="btn-logout" class="btn btn-danger" type="button">Sign out / switch profile</button>
@@ -1285,10 +1405,12 @@
   <script src="js/config.js"></script>
   <script src="js/i18n.js"></script>
   <script src="js/storage.js"></script>
+  <script src="js/syncLogic.js"></script>
+  <script src="js/symptomTabs.js"></script>
   <script src="js/supabase.js"></script>
   <script src="js/api.js"></script>
-  <script src="js/queue.js"></script>
   <script src="js/autocorrect.js"></script>
+  <script src="js/voiceGate.js"></script>
   <script src="js/voice.js"></script>
   <script src="js/pdf.js"></script>
   <script src="js/app.js"></script>

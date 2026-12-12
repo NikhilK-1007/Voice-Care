@@ -18,7 +18,8 @@ const KEYS = {
   PRESCRIPTIONS: 'voicecare_prescriptions',
   PROFILE_CLEARED: 'voicecare_profile_cleared',
   DRAFT_TEXT: 'voicecare_draft_text',
-  ONBOARDED: 'voicecare_onboarded'
+  ONBOARDED: 'voicecare_onboarded',
+  TICKETS: 'voicecare_tickets'
 };
 
 function safeRead(key, fallback) {
@@ -322,6 +323,23 @@ window.VOICECARE_STORAGE = {
   },
   setAccessibility(settings) {
     safeWrite(KEYS.ACCESSIBILITY, settings);
+  },
+
+  /**
+   * Support tickets raised in Settings. They never contain patient data and are
+   * kept on this phone so the last ticket ID can be shown again.
+   */
+  getTickets() {
+    const list = safeRead(KEYS.TICKETS, []);
+    return Array.isArray(list) ? list.filter((item) => item && item.id) : [];
+  },
+  saveTicket(ticket) {
+    if (!ticket || !ticket.id) return window.VOICECARE_STORAGE.getTickets();
+    const list = window.VOICECARE_STORAGE.getTickets().filter((item) => item.id !== ticket.id);
+    list.unshift(ticket);
+    const trimmed = list.slice(0, 50);
+    safeWrite(KEYS.TICKETS, trimmed);
+    return trimmed;
   },
 
   getDraftText() {

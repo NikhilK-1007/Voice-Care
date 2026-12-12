@@ -44,7 +44,6 @@ flowchart LR
 | --- | --- |
 | 👩‍⚕️ **Built for doctors** | Intake, summary, patient records and PDFs are all written and laid out for the clinician, not the patient. |
 | 🎙️ **In-App Voice Input & Speech Adapter** | Built-in `MediaRecorder` (`32 kbps` mono Opus, up to 60s) posts to `/api/transcribe` over HTTPS behind a clean speech provider interface (`providers/gemini.js` default; `providers/wisprflow.js` stub disabled unless `SPEECH_PROVIDER=wisprflow` + `WISPR_API_KEY` are set), preserving regional scripts and clearing audio buffers immediately. |
-| 🔄 **Background Consultation Queue** | Doctors can queue consultations in the background (`js/queue.js` + IndexedDB), immediately start the next patient, and review finished summaries (with urgent 108/112 badges) without auto-confirming or auto-sharing. |
 | 🗣️ **Patient Read-Back Verification** | Translates only the patient's stated Concern, Symptoms, and Duration (never AI suggestions) into their language with TTS playback and a **Patient confirmed** indicator in the UI and PDF. |
 | 🔍 **Source Traceability** | Tap any summary section card to highlight the exact patient words it came from. |
 | 🧪 **Demo Mode & Offline Resilience** | Explicit **Demo Mode** toggle (Settings + `DEMO_MODE=true` env flag + visible top banner) with Hindi, Kannada, Hinglish, and English sample cases. |
@@ -52,6 +51,10 @@ flowchart LR
 | 📋 **8-Section Clinical Summary** | *Main Concern, Symptoms, Duration, Severity, Medical History, Current Medications, Observations, Questions to Ask*. |
 | 🔎 **Possible Symptoms (AI)** | Up to 6 common companion symptoms for the complaint (e.g. fever → chills, body ache, tiredness) shown in a separate amber panel, labelled as AI suggestions to confirm with the patient — also printed as their own PDF block. |
 | 🛡️ **Strict Healthcare Safety** | Never diagnoses or prescribes. Unmentioned fields stay `"Not mentioned by patient"`. Red-flag words the patient actually said surface clickable **108 / 112** helplines. |
+| 🧬 **Symptom Tabs in History** | One tab per symptom from a fixed 12-name list, each with a patient count. A patient with several symptoms appears in each tab but stays one record. Urgent cases come first, then the newest. Name search and a date filter sit above the list. |
+| 📰 **Settings: FAQ & Support Ticket** | Six expandable answers about recording, languages, editing, sharing, privacy and offline use. A ticket form validates the input, creates an ID such as `VC-20261212-7728`, saves it on the phone, and opens WhatsApp with the details. No patient data is attached. |
+| 🗄️ **Server Visits API** | `GET /api/visits` and `/api/visits/stats` read the cloud rows with the caller’s own token (RLS still applies). The app uses it as a backup when the direct read fails; a doctor dashboard can use it too. |
+| 🔊 **Read Aloud Summary** | The doctor-ready sections can be spoken by the phone, and spoken questions are cached so a repeat is instant and works offline with no network. |
 | 🗂️ **Patient Records & Symptoms History** | Add patients one at a time; shows a tappable **`History & symptoms`** summary directly on each patient card. Switch the **active patient**, edit or cleanly delete records (without cloud revival), and attach the active patient to real summaries and PDFs. |
 | 🧪 **Isolated Demo Sample Mode** | Tapping **Sample** loads a demo complaint without tying it to any patient record, saving to History/Doctor view, or triggering cloud sync. |
 | 📎 **Prescription Intake** | Attach prescriptions from **Photos**, **Camera** or **Document** (PDF/image), WhatsApp-style. Images are shrunk to 900 px; up to 6 files per patient, stored on the phone only. |
@@ -108,10 +111,13 @@ Voice-Care/
 │   │   ├── summary.js            # POST /api/summarize, /api/regenerate & /api/summarize/batch
 │   │   ├── followup.js           # POST /api/follow-up & /api/consultation/questions
 │   │   ├── translate.js          # POST /api/translate (complaint -> English for the doctor)
-│   │   └── transcribe.js         # POST /api/transcribe (base64 audio -> text via provider adapter)
+│   │   ├── transcribe.js         # POST /api/transcribe (base64 audio -> text via provider adapter)
+│   │   └── visits.js             # GET /api/visits & /api/visits/stats (cloud read with the caller's token)
 │   ├── services/
 │   │   ├── geminiPool.js         # Key rotation, 429 cooldown & bounded FIFO concurrency queue
 │   │   ├── geminiService.js      # Gemini model chain, English pass, suggestions, demo fallback
+│   │   ├── clinicalExtractor.js  # Rule-based symptom, negation, duration & severity extractor (no AI key needed)
+│   │   ├── symptomTags.js        # Fixed 12-symptom list, negation-aware tag mapping (EN/HI/KN)
 │   │   ├── safetyValidator.js    # Schema enforcement, script detection, 108/112 checks
 │   │   └── providers/
 │   │       ├── gemini.js         # Default Gemini speech-to-text provider
@@ -119,7 +125,11 @@ Voice-Care/
 │   └── tests/
 │       ├── api.test.js           # Core safety & API tests
 │       ├── json-body-limit.test.js # Body size & parser boundary tests
-│       └── concurrency-and-queue.test.js # Key rotation, bounded queue, rate-limit & batch tests
+│       ├── concurrency-and-queue.test.js # Key rotation, bounded queue, rate-limit & batch tests
+│       ├── clinical-extractor.test.js    # Negation, duration, severity & demo-fallback safety tests
+│       ├── symptom-tags.test.js          # Fixed tag list, denied symptoms, three scripts
+│       ├── symptom-tabs.test.js          # Tab counts, urgent order, search, date filter
+│       └── visits-api.test.js            # Server visits API: auth, mapping, filters, errors
 ├── frontend/
 │   ├── package.json              # Capacitor 6 Android + plugins + jsPDF
 │   ├── capacitor.config.json     # Capacitor config (appId: in.voicecare.app)
@@ -135,7 +145,9 @@ Voice-Care/
 │           ├── i18n.js           # English, Hindi & Kannada UI translations
 │           ├── voice.js          # In-app MediaRecorder voice capture
 │           ├── api.js            # Fetch wrappers (X-Client-Id, Retry-After, /summarize, /transcribe)
-│           ├── queue.js          # Persistent background consultation queue (IndexedDB)
+│           ├── symptomTabs.js    # History tabs: patient counts, urgent-first order, filters
+│           ├── syncLogic.js      # Pure row/version rules & upload retry list
+│           ├── voiceGate.js      # Pure hands-free stop rules
 │           ├── supabase.js       # Email + Google OAuth + PostgreSQL cloud sync
 │           ├── storage.js        # Patients, IndexedDB media (prescriptions/photos) & history
 │           ├── pdf.js            # Offline jsPDF generation & Capacitor Share
@@ -170,7 +182,8 @@ Open **`http://localhost:3000`** once started (or pass an optional key: `GEMINI_
 cd backend
 npm install
 npm start     # Starts immediately at http://localhost:3000 (no .env required)
-npm test      # Runs automated validation, safety, concurrency & API tests (20 tests)
+npm test      # Runs automated validation, safety, concurrency, sync & API tests (59 tests)
+npm run eval  # Clinical extractor accuracy on 14 labelled cases (no AI key needed)
 ```
 *(On Windows PowerShell, use `npm.cmd` if `npm.ps1` is blocked by execution policy.)*
 
@@ -233,7 +246,7 @@ adb install -r path/to/VoiceCare.apk
   - `User location is not supported for the API use` → the key is fine; Google does not serve the Gemini API to that host's outbound IP. This is why the retired `voice-care-t4gz` service stopped working. Create the service in a region Google serves, or point `API_BASE_URL` at a working host — the current `voice-care-v2-backend.onrender.com` answers Gemini normally.
   The app stays usable meanwhile: a rejected call falls back to the basic local summary, and the mic switches to the phone's own dictation after the first server failure.
 - **Why VoiceCare is not a general Google-Translate-style app:** `/api/translate` translates exactly three strings — the complaint into English, the doctor's question into the patient's language, and the patient's answer back into English. There is no free-text or document translation box. The live backend (`voice-care-v2-backend.onrender.com`) translates normally — verified: English summary from Gemini in 2.4–2.9 s, question → Kannada in 2.7 s, romanized answer → English in 2.2 s. The older `voice-care-t4gz` service is refused by Google's location rules (`User location is not supported`), and the keyless fallbacks are refused or rate-limited from that IP range, which is why that host returned `translated:false`. If no provider can answer, `/api/translate` returns the patient's own words instead of inventing a translation.
-- **Security & Reliability Hardening:** Server-side `GEMINI_API_KEY` / `GEMINI_API_KEYS` rotation with cooldown, bounded FIFO concurrency queue (`GEMINI_MAX_CONCURRENCY`, `GEMINI_QUEUE_MAX`), Helmet CSP & security headers, CORS allow-list, `X-Client-Id` + IP rate limiting with global ceiling (`API_RATE_LIMIT`, `VOICE_RATE_LIMIT`, `GLOBAL_RATE_LIMIT`), `Cache-Control: no-store` on patient audio/summary responses, abortable client fetch timeouts, IndexedDB storage for prescriptions/photos and background queue, and `0` production npm vulnerabilities.
+- **Security & Reliability Hardening:** Server-side `GEMINI_API_KEY` / `GEMINI_API_KEYS` rotation with cooldown, bounded FIFO concurrency queue (`GEMINI_MAX_CONCURRENCY`, `GEMINI_QUEUE_MAX`), Helmet CSP & security headers, CORS allow-list, `X-Client-Id` + IP rate limiting with global ceiling (`API_RATE_LIMIT`, `VOICE_RATE_LIMIT`, `GLOBAL_RATE_LIMIT`), `Cache-Control: no-store` on patient audio/summary responses, abortable client fetch timeouts, IndexedDB storage for prescriptions and photos, and `0` production npm vulnerabilities.
 - **Speech Provider Adapter & Wispr Flow Note:** `/api/transcribe` routes through `backend/services/providers/gemini.js` by default. A minimal `backend/services/providers/wisprflow.js` stub exists for future evaluation (enabled only when `SPEECH_PROVIDER=wisprflow` and `WISPR_API_KEY` are set) and is explicitly unverified/unimplemented — VoiceCare does **not** claim a live Wispr Flow API integration. During development, Wispr Flow desktop dictation was used only as a developer workflow tool, not as a runtime app dependency.
 
 ---

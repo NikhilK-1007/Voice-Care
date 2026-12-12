@@ -10,6 +10,9 @@
  *   helpline guidance (108 / 112)
  */
 
+const { isNegatedAt, isPhraseNegated } = require('./clinicalExtractor');
+const { normalizeSymptomTags } = require('./symptomTags');
+
 const NOT_MENTIONED = 'Not mentioned by patient';
 
 const MANDATORY_DISCLAIMER =
@@ -138,7 +141,11 @@ function detectRedFlagPhrases(text) {
     const global = new RegExp(pattern.source, pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`);
     let match;
     while ((match = global.exec(source)) !== null) {
-      const phrase = String(match[0] || '').trim();
+      // "no chest pain" is the opposite of "chest pain" and must never raise
+      // an emergency warning.
+      const phrase = isNegatedAt(source, match.index, match[0].length)
+        ? ''
+        : String(match[0] || '').trim();
       if (phrase && !found.some((f) => normalizeForMatch(f) === normalizeForMatch(phrase))) {
         found.push(phrase);
       }
@@ -183,7 +190,8 @@ function filterUrgentFlags(rawFlags, patientText) {
     // Guard against a flag that is only a stop-word match ("of the").
     const hasSubstantialToken = tokens.some((token) => token.length >= 4);
 
-    if ((exact || substring || (everyTokenPresent && hasSubstantialToken)) &&
+    if (!isPhraseNegated(source, flag) &&
+        (exact || substring || (everyTokenPresent && hasSubstantialToken)) &&
         !accepted.some((f) => normalizeForMatch(f) === normalizedFlag)) {
       accepted.push(flag);
     }
@@ -374,6 +382,14 @@ function enforceSummarySchema(rawSummary, originalText, language, source, extra 
     urgentFlags = detectRedFlagPhrases(originalText);
   }
 
+  // Fixed symptom tags for the doctor's symptom tabs. The patient's own words
+  // decide, so a denied symptom is never tagged.
+  const symptomTags = normalizeSymptomTags(
+    rawSummary?.symptom_tags ?? rawSummary?.symptomTags,
+    originalText,
+    englishSummary.symptoms
+  );
+
   const detectedLanguage = detectScriptLanguage(originalText);
   const missingInfo = normalizeMissingInfo(rawSummary?.missingInfo ?? rawSummary?.missing_info);
   const followUpQuestions = normalizeFollowUpQuestions(
@@ -383,6 +399,7 @@ function enforceSummarySchema(rawSummary, originalText, language, source, extra 
   return {
     summary,
     englishSummary,
+    symptomTags,
     urgentFlags,
     missingInfo,
     followUpQuestions,

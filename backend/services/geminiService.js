@@ -1541,9 +1541,16 @@ function buildTranscribeInstruction(language = 'auto') {
 
 function buildTranscribePromptText(language = 'auto') {
   const code = String(language || 'auto').trim().toLowerCase();
-  if (code === 'kn') return 'Transcribe this Kannada recording verbatim in Kannada script (ಕನ್ನಡ). NEVER write Kanglish/Romanized English letters and do not use Hindi or English translation.';
-  if (code === 'hi') return 'Transcribe this Hindi recording verbatim in Hindi Devanagari script (हिन्दी). NEVER write Hinglish/Romanized English letters and do not translate.';
-  return 'Transcribe this recording verbatim in the exact spoken language using its NATIVE SCRIPT ONLY (NEVER Hinglish, Kanglish, or Romanized English letters for regional speech). Do not convert regional languages into Hindi or translate into English.';
+  if (code === 'kn') {
+    return 'Transcribe this Indian clinic recording verbatim in Kannada script (ಕನ್ನಡ) or English if the speaker spoke English. NEVER write Kanglish/Romanized English letters, never convert to Hindi, and if audio is silent/unclear return an empty string instead of guessing.';
+  }
+  if (code === 'hi') {
+    return 'Transcribe this Indian clinic recording verbatim in Hindi Devanagari script (हिन्दी) or English if the speaker spoke English. NEVER write Hinglish/Romanized English letters, and if audio is silent/unclear return an empty string instead of guessing.';
+  }
+  if (code === 'en') {
+    return 'Transcribe this Indian clinic recording verbatim in English. If the audio is silent or unintelligible background noise, return an empty string instead of guessing unrelated words.';
+  }
+  return 'This is an Indian medical clinic consultation. Transcribe verbatim ONLY in the spoken Indian language (English, Hindi/हिन्दी, Kannada/ಕನ್ನಡ, Tamil/தமிழ், Telugu/తెలుగు, Marathi/मराठी, Bengali/বাংলা, Malayalam/മലയാളം, Gujarati/ગુજરાતી, Punjabi/ਪੰਜਾਬੀ, Odia/ଓଡ଼ିଆ, or Urdu/اردو) using its NATIVE SCRIPT. NEVER output Indonesian, Malay, or unrelated languages. If the audio is silent, too quiet, or unclear noise, return an EMPTY string — never hallucinate.';
 }
 
 function buildTranscribePayload(audioBase64, mimeType, withThinking, language = 'auto', model = '') {

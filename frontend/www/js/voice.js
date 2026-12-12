@@ -305,7 +305,9 @@ window.VOICECARE_VOICE = (() => {
     if (targetId === 'conversation-question') return 'en';
     if (targetId === 'conversation-answer') {
       const convLang = String(window.VOICECARE_CONVERSATION_LANG || '').trim().toLowerCase();
-      return convLang && convLang !== 'en' ? convLang : 'auto';
+      if (convLang && convLang !== 'auto') return convLang;
+      const appLang = String(window.VOICECARE_STORAGE?.getLanguage?.() || '').trim().toLowerCase();
+      return appLang && appLang !== 'en' ? appLang : 'auto';
     }
     return window.VOICECARE_STORAGE?.getLanguage?.() || 'auto';
   }

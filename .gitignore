@@ -122,3 +122,6 @@ Thumbs.db
 frontend/android/app/build/
 frontend/android/build/
 frontend/android/.gradle/
+
+# Local release backups (large APK files)
+backups/

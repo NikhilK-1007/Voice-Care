@@ -23,7 +23,8 @@ function env(name) {
 
 function isConfigured() {
   return Boolean(
-    env('TICKET_WEBHOOK_URL') ||
+    env('CALLMEBOT_API_KEY') ||
+      env('TICKET_WEBHOOK_URL') ||
       (env('TELEGRAM_BOT_TOKEN') && env('TELEGRAM_CHAT_ID')) ||
       (env('TWILIO_ACCOUNT_SID') && env('TWILIO_AUTH_TOKEN') && (env('TWILIO_WHATSAPP_FROM') || env('TWILIO_SMS_FROM'))) ||
       env('FAST2SMS_API_KEY')
@@ -55,6 +56,38 @@ async function postJson(url, body) {
     if (!res.ok) {
       const text = await res.text().catch(() => '');
       throw new Error(`Channel answered ${res.status}${text ? `: ${text.slice(0, 120)}` : ''}`);
+    }
+    return true;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * CallMeBot sends a WhatsApp message from the owner's own number to itself.
+ * It needs no business account: the owner activates the key once in WhatsApp.
+ */
+async function sendCallMeBot(ticket) {
+  const params = new URLSearchParams({
+    phone: `+${SUPPORT_PHONE}`,
+    text: buildTicketText(ticket),
+    apikey: env('CALLMEBOT_API_KEY')
+  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetch(`https://api.callmebot.com/whatsapp.php?${params}`, {
+      method: 'GET',
+      signal: controller.signal
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      throw new Error(`CallMeBot answered ${res.status}${text ? `: ${text.slice(0, 120)}` : ''}`);
+    }
+    const answer = await res.text().catch(() => '');
+    // CallMeBot answers 200 even when the key or number is wrong.
+    if (/error|not\s+activated|invalid/i.test(answer)) {
+      throw new Error(`CallMeBot refused the message: ${answer.slice(0, 120)}`);
     }
     return true;
   } finally {
@@ -150,6 +183,7 @@ async function sendFast2Sms(ticket) {
  */
 async function deliverTicket(ticket) {
   const channels = [
+    ['whatsapp', env('CALLMEBOT_API_KEY'), sendCallMeBot],
     ['webhook', env('TICKET_WEBHOOK_URL'), sendWebhook],
     ['telegram', env('TELEGRAM_BOT_TOKEN') && env('TELEGRAM_CHAT_ID'), sendTelegram],
     [

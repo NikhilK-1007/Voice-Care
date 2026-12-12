@@ -6,6 +6,7 @@ const app = require('../server');
 
 const DELIVERY_ENV = [
   'SUPPORT_PHONE',
+  'CALLMEBOT_API_KEY',
   'TICKET_WEBHOOK_URL',
   'TELEGRAM_BOT_TOKEN',
   'TELEGRAM_CHAT_ID',
@@ -174,6 +175,71 @@ test('a failing channel returns a retryable error', async () => {
       const json = await res.json();
       assert.equal(json.code, 'TICKET_DELIVERY_FAILED');
       assert.equal(json.retryable, true);
+    });
+  } finally {
+    global.fetch = original;
+    clearDeliveryEnv();
+  }
+});
+
+test('CallMeBot sends the ticket as a WhatsApp message to the support number', async () => {
+  clearDeliveryEnv();
+  process.env.CALLMEBOT_API_KEY = 'cmb_key';
+  process.env.SUPPORT_PHONE = '918431324704';
+
+  const calls = [];
+  const original = global.fetch;
+  global.fetch = async (url, options = {}) => {
+    const target = String(url);
+    if (!target.startsWith('https://api.callmebot.com')) return original(url, options);
+    calls.push({ url: target, method: options.method });
+    return { ok: true, status: 200, text: async () => 'Message queued.' };
+  };
+
+  try {
+    await withServer(async (base) => {
+      const res = await postTicket(base, {
+        name: 'Dr Rao',
+        category: 'Bug',
+        description: 'The mic button is slow.'
+      });
+      assert.equal(res.status, 200);
+      const json = await res.json();
+      assert.equal(json.data.channel, 'whatsapp');
+      assert.equal(calls.length, 1);
+      assert.equal(calls[0].method, 'GET');
+      const url = new URL(calls[0].url);
+      assert.equal(url.searchParams.get('phone'), '+918431324704');
+      assert.equal(url.searchParams.get('apikey'), 'cmb_key');
+      assert.match(url.searchParams.get('text'), /The mic button is slow./);
+    });
+  } finally {
+    global.fetch = original;
+    clearDeliveryEnv();
+  }
+});
+
+test('CallMeBot refusal is reported as a delivery failure', async () => {
+  clearDeliveryEnv();
+  process.env.CALLMEBOT_API_KEY = 'wrong_key';
+
+  const original = global.fetch;
+  global.fetch = async (url, options = {}) => {
+    const target = String(url);
+    if (!target.startsWith('https://api.callmebot.com')) return original(url, options);
+    return { ok: true, status: 200, text: async () => 'APIKey is invalid' };
+  };
+
+  try {
+    await withServer(async (base) => {
+      const res = await postTicket(base, {
+        name: 'Asha',
+        category: 'Question',
+        description: 'How do I share a summary?'
+      });
+      assert.equal(res.status, 502);
+      const json = await res.json();
+      assert.equal(json.code, 'TICKET_DELIVERY_FAILED');
     });
   } finally {
     global.fetch = original;

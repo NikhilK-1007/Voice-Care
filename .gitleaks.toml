@@ -1,0 +1,13 @@
+title = "VoiceCare Gitleaks Config"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Allow literal localStorage key names (not secrets)"
+regexes = [
+  '''voicecare_vault_key_v1''',
+]
+paths = [
+  '''^frontend/www/js/privacyVault\.js$''',
+]

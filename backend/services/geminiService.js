@@ -1496,6 +1496,8 @@ function getTranscribeChain() {
   return [
     ...new Set([
       configured,
+      'gemini-transcribe-1',
+      'gemini-3.5-transcribe',
       ...summaryChain.filter((model) => /lite/i.test(model)),
       ...summaryChain
     ].filter(Boolean))
@@ -1539,22 +1541,44 @@ function buildTranscribePromptText(language = 'auto') {
   return 'Transcribe this recording verbatim in the exact spoken language using its NATIVE SCRIPT ONLY (NEVER Hinglish, Kanglish, or Romanized English letters for regional speech). Do not convert regional languages into Hindi or translate into English.';
 }
 
-function buildTranscribePayload(audioBase64, mimeType, withThinking, language = 'auto') {
+function buildTranscribePayload(audioBase64, mimeType, withThinking, language = 'auto', model = '') {
+  const isDedicatedTranscribe = /transcribe/i.test(String(model || ''));
   const generationConfig = { temperature: 0, maxOutputTokens: 1024 };
   // Reasoning adds nothing to a verbatim transcript, and leaving it at the
   // model default adds 10-20 s of silence before the first word.
-  if (withThinking) {
+  if (withThinking && !isDedicatedTranscribe) {
     generationConfig.thinkingConfig = { thinkingBudget: 0 };
   }
 
+  const instructionText = buildTranscribeInstruction(language);
+  const promptText = buildTranscribePromptText(language);
+
+  if (isDedicatedTranscribe) {
+    // Dedicated transcribe models (gemini-transcribe-1, gemini-3.5-transcribe)
+    // reject `systemInstruction` ("Developer instruction is not enabled for
+    // this model"), so pass the instruction directly in the user turn.
+    return {
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            { inlineData: { mimeType, data: audioBase64 } },
+            { text: `${instructionText}\n\n${promptText}` }
+          ]
+        }
+      ],
+      generationConfig
+    };
+  }
+
   return {
-    systemInstruction: { parts: [{ text: buildTranscribeInstruction(language) }] },
+    systemInstruction: { parts: [{ text: instructionText }] },
     contents: [
       {
         role: 'user',
         parts: [
           { inlineData: { mimeType, data: audioBase64 } },
-          { text: buildTranscribePromptText(language) }
+          { text: promptText }
         ]
       }
     ],
@@ -1578,7 +1602,7 @@ async function callTranscribeModel({ model, apiKey, audioBase64, mimeType, withT
     const response = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(buildTranscribePayload(audioBase64, mimeType, withThinking, language)),
+      body: JSON.stringify(buildTranscribePayload(audioBase64, mimeType, withThinking, language, model)),
       signal: controller.signal
     });
 
@@ -1638,9 +1662,9 @@ async function executeTranscribe({ audioBase64, mimeType, language = 'auto' }) {
   for (const model of getTranscribeChain()) {
     if (Date.now() - startedAt > TRANSCRIBE_BUDGET_MS) break;
 
-    // Start with thinkingBudget: 0 for fast verbatim transcription; if a model
-    // rejects thinkingConfig with HTTP 400, retry cleanly without it.
-    let withThinking = true;
+    // Dedicated transcribe models do not use thinkingConfig; for general
+    // Flash models start with thinkingBudget: 0 and retry without it on 400.
+    let withThinking = !/transcribe/i.test(model);
     const maxAttempts = Math.max(2, totalKeys);
 
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {

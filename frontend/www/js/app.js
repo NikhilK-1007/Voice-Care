@@ -2567,25 +2567,27 @@
     ].join('\n');
   }
 
-  /** wa.me works in a browser and inside the Android app. */
-  function openTicketWhatsApp(url) {
-    const nativeBrowser = window.Capacitor?.Plugins?.Browser;
-    if (nativeBrowser?.open) {
-      return nativeBrowser.open({ url }).catch(() => {
-        window.location.href = url;
-      });
+  /** Shows the manual WhatsApp link only when the server cannot deliver. */
+  function showTicketFallback(ticket, show) {
+    const link = $('ticket-whatsapp-fallback');
+    if (!link) return;
+    if (!show) {
+      link.classList.add('hidden');
+      link.removeAttribute('href');
+      return;
     }
-    const opened = window.open(url, '_blank');
-    if (!opened) window.location.href = url;
-    return Promise.resolve();
+    const number = String(window.VOICECARE_CONFIG?.SUPPORT_WHATSAPP || '').replace(/\D/g, '');
+    link.href = `https://wa.me/${number}?text=${encodeURIComponent(buildTicketMessage(ticket))}`;
+    link.classList.remove('hidden');
   }
 
-  function submitTicket(event) {
+  async function submitTicket(event) {
     event?.preventDefault?.();
     const nameEl = $('ticket-name');
     const categoryEl = $('ticket-category');
     const descriptionEl = $('ticket-description');
     const errorEl = $('ticket-error');
+    const button = $('btn-ticket-submit');
     if (!nameEl || !categoryEl || !descriptionEl) return;
 
     const name = String(nameEl.value || '').trim().slice(0, 60);
@@ -2612,8 +2614,20 @@
       errorEl.textContent = '';
       errorEl.classList.add('hidden');
     }
+    showTicketFallback(null, false);
 
-    const ticket = {
+    const lastEl = $('ticket-last');
+    if (lastEl) {
+      lastEl.textContent = 'Sending your ticket…';
+      lastEl.classList.remove('hidden');
+    }
+    const originalLabel = button ? button.textContent.trim() : '';
+    if (button) {
+      button.disabled = true;
+      button.textContent = 'Sending…';
+    }
+
+    const localTicket = {
       id: createTicketId(),
       name,
       category,
@@ -2626,19 +2640,36 @@
         minute: '2-digit'
       })
     };
-    window.VOICECARE_STORAGE.saveTicket(ticket);
 
-    const number = String(window.VOICECARE_CONFIG?.SUPPORT_WHATSAPP || '').replace(/\D/g, '');
-    const url = `https://wa.me/${number}?text=${encodeURIComponent(buildTicketMessage(ticket))}`;
-
-    const lastEl = $('ticket-last');
-    if (lastEl) {
-      lastEl.textContent = `Ticket ${ticket.id} created. Press Send in WhatsApp to finish the ticket.`;
-      lastEl.classList.remove('hidden');
+    try {
+      const sent = await window.VOICECARE_API.sendSupportTicket({ name, category, description });
+      const ticket = { ...localTicket, id: sent.ticketId || localTicket.id, delivered: true, channel: sent.channel || '' };
+      window.VOICECARE_STORAGE.saveTicket(ticket);
+      if (lastEl) {
+        lastEl.textContent = `Ticket ${ticket.id} sent to support. No further action is needed.`;
+        lastEl.classList.remove('hidden');
+      }
+      descriptionEl.value = '';
+    } catch (err) {
+      // The phone keeps the ticket, so nothing is lost. Only now do we offer the
+      // manual WhatsApp link, because the server could not push it.
+      const ticket = { ...localTicket, id: err.ticketId || localTicket.id, delivered: false };
+      window.VOICECARE_STORAGE.saveTicket(ticket);
+      if (lastEl) {
+        const reason =
+          err.code === 'TICKET_DELIVERY_NOT_CONFIGURED'
+            ? 'The server has no delivery channel yet, so the ticket was saved on this phone.'
+            : 'The ticket was saved on this phone, but it could not be sent right now.';
+        lastEl.textContent = `Ticket ${ticket.id} saved. ${reason}`;
+        lastEl.classList.remove('hidden');
+      }
+      showTicketFallback(ticket, true);
+    } finally {
+      if (button) {
+        button.disabled = false;
+        button.textContent = originalLabel;
+      }
     }
-    descriptionEl.value = '';
-
-    openTicketWhatsApp(url);
   }
 
   function updateOfflineBanner() {

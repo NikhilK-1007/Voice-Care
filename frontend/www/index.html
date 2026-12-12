@@ -1347,14 +1347,18 @@
 
             <p id="ticket-error" class="ticket-error hidden" role="alert"></p>
 
-            <button class="btn btn-primary" type="submit">
+            <button id="btn-ticket-submit" class="btn btn-primary" type="submit">
               <svg class="icon icon-sm" aria-hidden="true"><use href="#i-mail"></use></svg>
-              Create ticket &amp; open WhatsApp
+              Send ticket to support
             </button>
             <p class="panel-sub">
-              Press <strong>Send</strong> in WhatsApp to finish the ticket.
+              Your ticket goes straight to the VoiceCare support number. You do not need to open WhatsApp.
             </p>
             <p id="ticket-last" class="ticket-last hidden" aria-live="polite"></p>
+            <a id="ticket-whatsapp-fallback" class="btn btn-secondary hidden" href="#" target="_blank" rel="noopener">
+              <svg class="icon icon-sm" aria-hidden="true"><use href="#i-phone"></use></svg>
+              Send it on WhatsApp instead
+            </a>
           </form>
         </section>
 

@@ -120,6 +120,33 @@ window.VOICECARE_API = {
     return data;
   },
 
+  /**
+   * Creates a support ticket on the server. The server pushes it to the owner
+   * by itself, so the doctor never opens WhatsApp.
+   * Resolves to { ticketId, channel, createdAt }.
+   */
+  async sendSupportTicket({ name, category, description }) {
+    const baseUrl = window.VOICECARE_CONFIG.getApiBaseUrl();
+    const res = await this.fetchWithTimeout(
+      `${baseUrl}/api/tickets`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ name, category, description })
+      },
+      20000
+    );
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json.success) {
+      const err = new Error(json.error || 'Could not send the ticket.');
+      err.code = json.code || '';
+      err.ticketId = json.ticketId || '';
+      err.retryable = Boolean(json.retryable);
+      throw err;
+    }
+    return json.data;
+  },
+
   async generateSummary({ patientText, language, extraNotes = '', followUpAnswers, demoMode = false, endpoint = 'summarize', signal }) {
     const baseUrl = window.VOICECARE_CONFIG.getApiBaseUrl();
     const res = await this.fetchWithTimeout(

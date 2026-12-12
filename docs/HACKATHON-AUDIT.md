@@ -24,6 +24,7 @@ This audit uses the Round 1 mentor criteria that were supplied: **Build Depth (5
 | Data model | `patients` and `summaries` (`patient_id` foreign key, `version`, `symptom_tags` with a GIN index), four RLS policies per table. | `supabase/schema.sql` |
 | Sync engine | Pure row/version rules with tests, optimistic version check, and a 20-entry retry list that survives a failed upload. | `frontend/www/js/syncLogic.js`, `js/supabase.js` |
 | Support flow | FAQ, ticket form with validation, ticket ID, local ticket store, and a `wa.me` hand-off through the Capacitor Browser plugin. | `frontend/www/index.html`, `js/app.js` |
+| Ticket delivery | Server-side push to the owner: webhook, Telegram, Twilio WhatsApp or SMS, Fast2SMS, first configured channel wins, 8 s timeout, no patient data. | `backend/services/ticketDelivery.js`, `backend/routes/tickets.js` *(new)* |
 | Server wake-up | One quiet `/api/health` ping on start and on Settings, with a visible state: ready, latency, or not reachable. | `js/app.js` |
 | Security | `helmet` CSP, CORS allowlist, `X-Client-Id` rate limiting, body limits, JSON 404/500 handlers, PHI-free logs. | `backend/server.js` |
 

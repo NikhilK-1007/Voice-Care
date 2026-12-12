@@ -186,36 +186,7 @@ body {
   border: 1px solid var(--line);
 }
 
-/* ---- Splash ---- */
-.splash {
-  background: var(--canvas);
-}
-
-.splash-mark {
-  width: 84px;
-  height: 84px;
-  border-radius: 28px;
-  background: var(--accent);
-  display: grid;
-  place-items: center;
-  box-shadow: 0 18px 36px -16px rgba(13, 92, 80, 0.55);
-}
-
-.splash-title {
-  color: var(--accent);
-  font-size: 2.3rem;
-}
-
-.splash-tagline {
-  color: var(--ink-3);
-  font-weight: 500;
-}
-
-.splash-note {
-  color: var(--ink-3) !important;
-  font-weight: 600;
-  opacity: 0.92;
-}
+/* Welcome / Splash page intentionally left untouched */
 
 /* ---- Home ---- */
 .home-top {
@@ -1308,6 +1279,179 @@ body.reduced-motion .spinner {
 @keyframes vcStepPulse {
   0%, 100% { box-shadow: 0 0 0 0 rgba(20, 184, 166, 0.55); }
   50% { box-shadow: 0 0 0 8px rgba(20, 184, 166, 0); }
+}
+
+/* ==========================================================================
+   Full Prototype Visual Parity Layer (matches uploaded index.html)
+   - Preserves #screen-splash (Welcome page) UNTOUCHED
+   - Preserves liquid-glass pill dock (.tabbar)
+   - Preserves golden-whitish + forest green palette
+   ========================================================================== */
+
+/* Active patient highlight ring (Patients screen) */
+.patient-card.is-active,
+.patient-card.active {
+  border: 2px solid var(--accent-ink) !important;
+  box-shadow: 0 10px 26px -14px rgba(13, 92, 80, 0.35);
+}
+
+.patient-meta-row,
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.badge,
+.pill,
+.chip {
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+/* Summary Bento-editorial polish */
+#screen-summary .summary-section,
+#screen-summary .summary-card {
+  border-radius: 26px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  transition: box-shadow 0.22s ease, border-color 0.22s ease, transform 0.14s ease;
+}
+
+#screen-summary .summary-section:active,
+#screen-summary .summary-card:active {
+  transform: scale(0.99);
+}
+
+#screen-summary .summary-section h3,
+#screen-summary .summary-label,
+#screen-summary .section-kicker {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent-ink);
+  margin-bottom: 6px;
+}
+
+#screen-summary .not-mentioned,
+#screen-summary .is-empty {
+  color: var(--ink-3);
+  font-style: italic;
+  font-weight: 500;
+}
+
+/* Emergency call buttons */
+.emergency-banner-call,
+a[href="tel:108"],
+a[href="tel:112"] {
+  border-radius: 999px !important;
+  font-weight: 800 !important;
+  min-height: 44px;
+}
+
+/* Follow-up chat bubbles */
+.chat-thread .bubble,
+.conversation-turn,
+.chat-bubble {
+  border-radius: 24px;
+  padding: 13px 16px;
+  line-height: 1.5;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+
+.chat-bubble.doctor,
+.bubble-doctor {
+  background: var(--accent);
+  color: #faf6f0;
+  border-color: var(--accent);
+  border-bottom-right-radius: 8px;
+}
+
+.chat-bubble.patient,
+.bubble-patient {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1.5px solid rgba(20, 184, 166, 0.35);
+  border-bottom-left-radius: 8px;
+}
+
+.hear-btn,
+.btn-hear,
+.tts-btn {
+  border-radius: 999px !important;
+  background: rgba(20, 184, 166, 0.14) !important;
+  color: var(--accent) !important;
+  font-weight: 800 !important;
+  border: 1px solid rgba(20, 184, 166, 0.28) !important;
+}
+
+/* Doctor view deep-forest stats banner */
+.doctor-stats,
+.stats-banner,
+.queue-summary {
+  background: var(--accent);
+  color: #faf6f0;
+  border-radius: 26px;
+  padding: 16px 18px;
+  border: none;
+  box-shadow: var(--shadow-lg);
+}
+
+.doctor-stats strong,
+.stats-banner strong,
+.queue-summary strong {
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  color: #faf6f0;
+}
+
+/* Urgent left-stripe cards (History & Doctor view) */
+.history-card.is-urgent,
+.history-card.has-red-flag,
+.doctor-card.is-urgent,
+.doctor-card.has-red-flag {
+  border-left: 4px solid var(--danger) !important;
+}
+
+/* Search box pill shape */
+.search,
+.search-box {
+  border-radius: 999px !important;
+  background: var(--surface) !important;
+  border: 1.5px solid var(--line) !important;
+  box-shadow: var(--shadow);
+}
+
+/* PDF preview crisp document card */
+.pdf-preview,
+#pdf-preview {
+  border-radius: 22px;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  box-shadow: 0 10px 28px -16px rgba(13, 92, 80, 0.25);
+}
+
+/* Settings grouped cards & clean FAQ spacing */
+#screen-about .panel {
+  border-radius: 24px;
+  padding: 18px;
+}
+
+#screen-about details {
+  border-radius: 16px;
+  border-color: var(--line);
+  background: rgba(255, 255, 255, 0.72);
+  padding: 10px 14px;
+  margin-bottom: 8px;
+}
+
+#screen-about details summary {
+  font-weight: 700;
+  color: var(--ink);
 }
 
 /* Keep focus ring sharp and accessible */

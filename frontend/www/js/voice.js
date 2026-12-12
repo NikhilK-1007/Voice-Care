@@ -322,7 +322,13 @@ window.VOICECARE_VOICE = (() => {
       or: 'or-IN',
       ur: 'ur-IN'
     };
-    return map[language] || 'en-IN';
+    if (map[language]) return map[language];
+    // When app mode is Multilingual ('auto'), prefer the phone's own Indian locale
+    // so device dictation outputs native regional script instead of Hinglish/Kanglish.
+    const deviceLocale = String(navigator.language || '').trim();
+    const deviceBase = deviceLocale.split('-')[0].toLowerCase();
+    if (map[deviceBase] && deviceBase !== 'en') return map[deviceBase];
+    return 'en-IN';
   }
 
   /**

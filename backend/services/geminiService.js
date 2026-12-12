@@ -1507,9 +1507,10 @@ function buildTranscribeInstruction(language = 'auto') {
   const code = String(language || 'auto').trim().toLowerCase();
   const baseRules = [
     'You are the speech-to-text engine of a healthcare app used across all regions of India.',
-    'Transcribe the attached recording verbatim in the exact language and native script the speaker actually used.',
+    'Transcribe the attached recording verbatim in the exact language and NATIVE SCRIPT the speaker actually used.',
+    'CRITICAL: NEVER Romanize Indian languages into English/Latin letters (NO Hinglish, NO Kanglish, NO Tanglish, NO Teluglish, NO Banglish). For example, write "मुझे बुखार है" NOT "mujhe bukhar hai"; write "ನನಗೆ ಜ್ವರ ಇದೆ" NOT "nanage jwara ide".',
     'Never translate into English or another Indian language, never summarise, and never convert non-Hindi speech (such as Kannada, Tamil, Telugu, Malayalam, Marathi, Gujarati, Bengali, Punjabi, or Urdu) into Hindi/Devanagari.',
-    'Keep English medicine names, numbers and units as spoken.',
+    'Keep English medicine names (e.g. Paracetamol, Metformin), numbers and units as spoken.',
     'Because this is a clinical intake recording, prefer common health/symptom words (e.g. fever, cough, pain, headache, dizziness) over acoustically similar non-medical homophones (e.g. beaver, coffee, pane) when the audio is ambiguous, without inventing words that were not spoken.',
     'If the recording is silent, only noise, or impossible to understand, return an empty string and nothing else.',
     'Otherwise return only the transcript — no quotes, no labels, no commentary.'
@@ -1517,15 +1518,15 @@ function buildTranscribeInstruction(language = 'auto') {
 
   if (code !== 'en' && code !== 'auto' && TARGET_LANGUAGE_NAMES[code]) {
     baseRules.unshift(
-      `Expected speaker language: ${TARGET_LANGUAGE_NAMES[code]}. Transcribe speech in this language strictly in its native script — NEVER Romanize it into English/Latin letters and NEVER convert it into another language's script.`
+      `Expected speaker language: ${TARGET_LANGUAGE_NAMES[code]}. Transcribe speech strictly in its native script — NEVER Romanize into English/Latin letters and NEVER convert it into another language's script.`
     );
   } else if (code === 'en') {
     baseRules.unshift(
-      'App UI is English, though the patient may speak English or any Indian regional language. If English is spoken write English; if a regional Indian language (such as Kannada, Tamil, Telugu, Malayalam, Bengali, Marathi, Gujarati, Hindi) is spoken, write strictly in THAT spoken language native script — never default to Hindi unless Hindi was spoken.'
+      'App UI is English, though the patient may speak English or any Indian regional language. If English is spoken write English; if a regional Indian language (such as Kannada, Tamil, Telugu, Malayalam, Bengali, Marathi, Gujarati, Hindi) is spoken, write strictly in THAT spoken language native script — NEVER Romanize into Hinglish/Kanglish and never default to Hindi unless Hindi was spoken.'
     );
   } else {
     baseRules.unshift(
-      'Detect whether the speaker is speaking Kannada (ಕನ್ನಡ), Tamil (தமிழ்), Telugu (తెలుగు), Malayalam (മലയാളം), Marathi/Hindi (देवनागरी), Bengali (বাংলা), Gujarati (ગુજરાતી), Punjabi (ગੁਰਮੁਖੀ/ਗੁਰಮುਖੀ), Urdu (اردو), or English, and output ONLY in that exact language script.'
+      'Detect whether the speaker is speaking Kannada (ಕನ್ನಡ), Tamil (தமிழ்), Telugu (తెలుగు), Malayalam (മലയാളം), Marathi/Hindi (देवनागरी), Bengali (বাংলা), Gujarati (ગુજરાતી), Punjabi (ਗੁਰਮੁਖੀ), Urdu (اردو), or English, and output ONLY in that exact language native script — NEVER in English/Latin letters for non-English speech.'
     );
   }
 
@@ -1534,9 +1535,9 @@ function buildTranscribeInstruction(language = 'auto') {
 
 function buildTranscribePromptText(language = 'auto') {
   const code = String(language || 'auto').trim().toLowerCase();
-  if (code === 'kn') return 'Transcribe this Kannada recording verbatim in Kannada script (ಕನ್ನಡ). Do not use Hindi or English translation.';
-  if (code === 'hi') return 'Transcribe this Hindi recording verbatim in Hindi Devanagari script (हिन्दी). Do not translate.';
-  return 'Transcribe this recording verbatim in the exact spoken language and its native script. Do not convert regional languages into Hindi or translate into English.';
+  if (code === 'kn') return 'Transcribe this Kannada recording verbatim in Kannada script (ಕನ್ನಡ). NEVER write Kanglish/Romanized English letters and do not use Hindi or English translation.';
+  if (code === 'hi') return 'Transcribe this Hindi recording verbatim in Hindi Devanagari script (हिन्दी). NEVER write Hinglish/Romanized English letters and do not translate.';
+  return 'Transcribe this recording verbatim in the exact spoken language using its NATIVE SCRIPT ONLY (NEVER Hinglish, Kanglish, or Romanized English letters for regional speech). Do not convert regional languages into Hindi or translate into English.';
 }
 
 function buildTranscribePayload(audioBase64, mimeType, withThinking, language = 'auto') {

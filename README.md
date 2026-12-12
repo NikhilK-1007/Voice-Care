@@ -83,6 +83,12 @@ flowchart LR
 
 ## 🆕 Recent Updates
 
+- **Privacy & Security Center (Live Demoable):** New **Settings → Privacy & Security Center** with 5 live tabs: **PII Redaction** (Verhoeff-checked Aadhaar, phone, name, email, age, address tokenized before reaching Gemini), **Prompt-Injection Attack Test** (proves `108 / 112` red flags still fire), **AES-GCM 256-bit Encrypted Vault + Panic Wipe** (Web Crypto key destruction), **DPDP Consent & SHA-256 Hash-Chained Audit Log** (with **Verify Chain**, **Right to Erasure**, and Doctor/Assistant **RBAC** toggle), and **Outbreak Signals / FHIR R4** (`k`-anonymous + Laplace DP noise clusters and ABDM-ready DocumentBundle export).
+- **Server-Side Admin Role Gate:** `backend/middleware/requireAdmin.js` protects `/api/admin/me`, `/api/privacy/audit/verify`, and `/api/privacy/outbreak` using an immutable Supabase User UID allowlist (`ADMIN_USER_IDS`) verified against Supabase Auth.
+- **Deterministic Triage & Allergy Conflict Flags:** `backend/services/triageEngine.js` assigns negation-aware `urgent / soon / routine` tiers and cross-checks recorded allergies against mentioned medicines as non-prescriptive doctor flags.
+- **Per-Provider Circuit Breaker:** `backend/services/circuitBreaker.js` guards `gemini`, `google_translate`, and `mymemory` with a `CLOSED → OPEN → HALF_OPEN` state machine, `<1 ms` skip-fast fallback, and live metrics surfaced on `/api/health`.
+- **UI Redesign v2 & Contextual New-User Tips:** Warm goldish-white & forest green theme (`frontend/www/css/redesign-v2.css`), `Manrope` typography, centered liquid-glass floating bottom dock, pulsing `118px` voice button, segmented History date pill bar (`All · Today · 7 days · 30 days`), and non-blocking contextual coach-mark tips (`frontend/www/js/tutorial.js`) strictly guarded so existing users never see them.
+- **Security Hardening & CI:** Set `android:allowBackup="false"`, disabled keyless MyMemory in production by default, added `.github/workflows/security.yml` (gitleaks, `npm audit`, tests, clinical eval).
 - **Faster AI Responses:** Translation providers now hedge instead of waiting out one another's timeouts, so a slow or blocked provider costs about a second instead of its full limit. A Latin-script complaint no longer comes back in Hindi and no longer triggers a second English repair call, and the app stopped re-sending a translation the server had already exhausted: a local summary dropped from ~11 s to ~2–6 s and chat translations answer in under a second once a provider is warm.
 - **Romanized Answers Reach the Doctor in English:** An answer typed in Kanglish, Hinglish, Tanglish or similar ("nange mooru dinagalinda jwara ide") is translated for the doctor, not echoed back. Native-script answers keep their existing path.
 - **Dock Navigation:** The bottom bar is a rounded, translucent dock that floats above the page, with the active destination in a teal pill.
@@ -182,7 +188,7 @@ Open **`http://localhost:3000`** once started (or pass an optional key: `GEMINI_
 cd backend
 npm install
 npm start     # Starts immediately at http://localhost:3000 (no .env required)
-npm test      # Runs automated validation, safety, concurrency, sync & API tests (59 tests)
+npm test      # Runs automated validation, safety, concurrency, circuit-breaker, red-team & admin tests (75 tests)
 npm run eval  # Clinical extractor accuracy on 14 labelled cases (no AI key needed)
 ```
 *(On Windows PowerShell, use `npm.cmd` if `npm.ps1` is blocked by execution policy.)*

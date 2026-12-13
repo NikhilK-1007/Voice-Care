@@ -12,6 +12,7 @@
 
 const express = require('express');
 const rateLimit = require('express-rate-limit');
+const { socketAddress } = require('../services/clientAddress');
 const { loadFaq } = require('../services/chat/faqLoader');
 const { handleChatStream, MAX_MESSAGE_CHARS } = require('../services/chat/chatService');
 const {
@@ -31,7 +32,7 @@ const chatLimiter = rateLimit({
   keyGenerator: (req) => {
     const cid = String(req.get('x-client-id') || '').trim();
     if (/^[A-Za-z0-9_-]{8,64}$/.test(cid)) return `chat:cid:${cid}`;
-    return `chat:ip:${req.ip || 'unknown'}`;
+    return `chat:ip:${socketAddress(req) || 'unknown'}`;
   },
   standardHeaders: true,
   legacyHeaders: false,
@@ -95,9 +96,11 @@ async function resolveChatUser(req) {
     };
   }
 
-  // Fallback anonymous local scope if header omitted in same-origin dev
+  // Fallback anonymous local scope if the header is omitted in same-origin
+  // dev. Use the socket address, never req.ip, so nobody can pretend to be
+  // another guest by sending an X-Forwarded-For header.
   return {
-    userId: `guest:${String(req.ip || 'local').replace(/[^A-Za-z0-9_.-]/g, '_')}`,
+    userId: `guest:${String(socketAddress(req) || 'local').replace(/[^A-Za-z0-9_.-]/g, '_')}`,
     accessToken: null,
     isSupabaseUser: false
   };

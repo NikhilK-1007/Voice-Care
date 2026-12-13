@@ -108,7 +108,10 @@ async function fetchVisits(token, limit, columns = SELECT_COLUMNS) {
         clearTimeout(timer);
         return fetchVisits(token, limit, LEGACY_COLUMNS);
       }
-      throw new Error(`Cloud store answered ${res.status}${body ? `: ${body.slice(0, 120)}` : ''}`);
+      // Keep the upstream body in the server log only. It can name tables and
+      // columns, and the client does not need it.
+      console.error('[VoiceCare API] Visits read failed:', res.status, body.slice(0, 160));
+      throw new Error(`Cloud store answered ${res.status}`);
     }
     const rows = await res.json();
     return Array.isArray(rows) ? rows : [];
@@ -162,7 +165,10 @@ async function loadForRequest(req, res) {
   } catch (err) {
     res.status(502).json({
       success: false,
-      error: err?.name === 'AbortError' ? 'The cloud store took too long to answer.' : String(err.message || err),
+      error:
+        err?.name === 'AbortError'
+          ? 'The cloud store took too long to answer.'
+          : 'The cloud store could not answer. Please try again.',
       retryable: true
     });
     return null;

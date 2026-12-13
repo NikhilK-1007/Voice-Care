@@ -76,10 +76,10 @@ async function resolveSupabaseUser(req) {
   }
 }
 
-function isLoopbackIp(ip) {
-  const value = String(ip || '').replace(/^::ffff:/i, '');
-  return value === '127.0.0.1' || value === '::1';
-}
+// Trust only the socket address here. `req.ip` follows X-Forwarded-For when
+// `trust proxy` is on, so a remote caller could claim 127.0.0.1 and open the
+// local demo gate on a deployed server.
+const { socketAddress, isLoopbackIp, isLoopbackRequest } = require('../services/clientAddress');
 
 async function requireAdmin(req, res, next) {
   const configured = hasAdminAllowlist();
@@ -88,7 +88,7 @@ async function requireAdmin(req, res, next) {
   // Local dev / test ergonomics: allow only requests from this computer when
   // no allowlist is configured outside production. A deployed server on the
   // same setting is not open, because its callers are not loopback.
-  if (!configured && !isProd && isLoopbackIp(req.ip)) {
+  if (!configured && !isProd && isLoopbackRequest(req)) {
     req.isAdmin = true;
     req.adminEmail = 'local-dev';
     return next();
@@ -126,5 +126,8 @@ module.exports = {
   isAdminEmail,
   isAdminUserId,
   hasAdminAllowlist,
+  socketAddress,
+  isLoopbackIp,
+  isLoopbackRequest,
   requireAdmin
 };

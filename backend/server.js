@@ -70,8 +70,7 @@ const DEFAULT_SAFE_ORIGINS = [
   'https://localhost',
   'capacitor://localhost',
   'https://voice-care-v2-backend.onrender.com',
-  'https://voice-care-t4gz.onrender.com',
-  'https://wlfbrshr-3000.inc1.devtunnels.ms'
+  'https://voice-care-t4gz.onrender.com'
 ];
 
 app.use(
@@ -108,6 +107,9 @@ app.use(express.json({ limit: '100kb' }));
 const RATE_LIMIT_WINDOW_MS = Number(process.env.RATE_LIMIT_WINDOW_MS) || 60 * 1000;
 const CLIENT_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 
+// Rate limits still follow the client header or req.ip. The address helpers in
+// services/clientAddress.js own every trust decision, so a spoofed
+// X-Forwarded-For header can never unlock admin or another guest's scope.
 function extractClientKey(req) {
   const raw = req.get('x-client-id');
   if (typeof raw === 'string' && CLIENT_ID_RE.test(raw.trim())) {

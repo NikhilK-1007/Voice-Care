@@ -228,7 +228,9 @@ async function createBugReport(rawInput, ctx) {
 
     if (!res.ok) {
       const body = await res.text().catch(() => '');
-      return { ok: false, error: `Could not save bug report (${res.status}). ${body.slice(0, 120)}`.trim() };
+      // Log upstream detail, but never echo schema or policy text to the client.
+      console.error('[VoiceCare Chat] Bug report save failed:', res.status, body.slice(0, 160));
+      return { ok: false, error: `Could not save bug report (${res.status}). Please try again.` };
     }
     const created = await res.json();
     const row = Array.isArray(created) ? created[0] : created;

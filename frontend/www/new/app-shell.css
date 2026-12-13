@@ -1,7 +1,13 @@
+/* Keep the welcome screen exactly as the original design. */
+.screen[data-screen="welcome"] .bg-paper,
+.screen[data-screen="welcome"] .bg-paper\/70 {
+  background-color: #fff !important;
+}
+
 /* App shell: the mockup was a desktop demo with a phone frame and a screen
    index. Inside the app the phone fills the whole window. */
 body {
-  background: #FAF6F0 !important;
+  background: #F6EEDC !important;
   overflow: hidden;
 }
 body > main {
@@ -14,7 +20,8 @@ body > main > aside {
   display: none !important;
 }
 #stage {
-  display: block !important;
+  display: flex !important;
+  justify-content: center !important;
   width: 100vw !important;
   height: 100dvh !important;
 }
@@ -23,16 +30,38 @@ body > main > aside {
   height: 100dvh !important;
 }
 #phone {
-  width: 100vw !important;
+  width: 100% !important;
+  max-width: 480px !important;
+  margin: 0 auto !important;
   height: 100dvh !important;
   padding: 0 !important;
   border-radius: 0 !important;
   box-shadow: none !important;
-  background: #FAF6F0 !important;
+  background: #F6EEDC !important;
   transform: none !important;
 }
 .phone-inner {
   width: 100% !important;
   height: 100% !important;
   border-radius: 0 !important;
+}
+
+/* Bottom bars must not cover page content. */
+#chatScroll {
+  padding-bottom: 250px !important;
+}
+.screen[data-screen="edit"] .scroller {
+  padding-bottom: 235px !important;
+}
+
+/* History: keep the search box and the three date pills inside the screen. */
+.screen[data-screen="history"] label {
+  min-width: 0;
+}
+.screen[data-screen="history"] [role="tablist"][aria-label="Date"] {
+  flex-shrink: 0;
+}
+.screen[data-screen="history"] [role="tablist"][aria-label="Date"] button {
+  padding-left: 0.55rem;
+  padding-right: 0.55rem;
 }

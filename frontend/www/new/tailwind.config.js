@@ -6,6 +6,7 @@ module.exports = {
     extend: {
       colors: {
         cream: '#FAF6F0',
+        paper: '#FFFCF2',
         line: '#DCE7E3',
         forest: '#0D5C50',
         teal: '#0F766E',

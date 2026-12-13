@@ -5,6 +5,8 @@
   "scripts": {
     "prepare:vendor": "node scripts/copy-vendor.js",
     "cap:sync": "npm run prepare:vendor && npx cap sync",
+    "build:app-www": "node scripts/build-app-www.js",
+    "apk:sync": "npm run build:app-www && npx cap copy android --config capacitor.apk.config.json",
     "cap:android": "npm run prepare:vendor && npx cap sync android && npx cap open android"
   },
   "dependencies": {

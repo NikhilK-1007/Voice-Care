@@ -118,6 +118,9 @@ frontend/.env
 .DS_Store
 Thumbs.db
 
+# Android app web bundle (built from frontend/www/new)
+frontend/www-app/
+
 # Android build output
 frontend/android/app/build/
 frontend/android/build/

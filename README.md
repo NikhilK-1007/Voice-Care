@@ -83,6 +83,7 @@ flowchart LR
 
 ## 🆕 Recent Updates
 
+- **Help & FAQs Offline Chatbot (`v1.0.7` / `v1.0.9`):** Replaced the static Settings FAQ accordion with a full-screen offline **Help & FAQs** chat (`frontend/www/js/faqChat.js`, `frontend/www/css/faqChat.css`). Includes 8 clickable first-time-user questions, Hinglish/typo keyword matching, medical refusal & **Call 108 / 112** emergency buttons, Copy, New Chat, `localStorage` persistence, and Android back-button support — works completely offline with zero API keys required.
 - **Privacy & Security Center (Live Demoable):** New **Settings → Privacy & Security Center** with 5 live tabs: **PII Redaction** (Verhoeff-checked Aadhaar, phone, name, email, age, address tokenized before reaching Gemini), **Prompt-Injection Attack Test** (proves `108 / 112` red flags still fire), **AES-GCM 256-bit Encrypted Vault + Panic Wipe** (Web Crypto key destruction), **DPDP Consent & SHA-256 Hash-Chained Audit Log** (with **Verify Chain**, **Right to Erasure**, and Doctor/Assistant **RBAC** toggle), and **Outbreak Signals / FHIR R4** (`k`-anonymous + Laplace DP noise clusters and ABDM-ready DocumentBundle export).
 - **Server-Side Admin Role Gate:** `backend/middleware/requireAdmin.js` protects `/api/admin/me`, `/api/privacy/audit/verify`, and `/api/privacy/outbreak` using an immutable Supabase User UID allowlist (`ADMIN_USER_IDS`) verified against Supabase Auth.
 - **Deterministic Triage & Allergy Conflict Flags:** `backend/services/triageEngine.js` assigns negation-aware `urgent / soon / routine` tiers and cross-checks recorded allergies against mentioned medicines as non-prescriptive doctor flags.
@@ -228,13 +229,20 @@ The backend serves `frontend/www` at **`http://localhost:3000`**. Press `F12` �
 
 ```bash
 cd frontend
-npm run prepare:vendor
-npx cap sync android
+npm run cap:sync
 cd android
 export JAVA_HOME="$LOCALAPPDATA/VoiceCareTools/jdk21"
 ./gradlew.bat assembleDebug
 ```
+`npm run cap:sync` builds the app web bundle into `frontend/www-app` from
+`frontend/www/new` (see `scripts/build-app-www.js`), then copies it into the
+Android project. The app shows the new UI, so the APK screens use sample data
+only and do not call the backend. The old UI is still served by the backend at
+`/index.html`.
+
 The built APK is generated at `frontend/android/app/build/outputs/apk/debug/VoiceCare.apk`.
+It is a debug build signed with the local debug key, so Android asks you to allow
+install from unknown apps.
 
 To install on a USB-connected phone:
 ```bash

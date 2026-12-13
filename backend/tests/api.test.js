@@ -126,7 +126,14 @@ test('HTTP API /api/health and /api/summarize work end-to-end in demo fallback m
     const healthData = await healthRes.json();
     assert.equal(healthData.status, 'ok');
 
-    const homeRes = await fetch(`${baseUrl}/`);
+    // The new UI is the app home; the previous app is served at /index.html.
+    const rootRes = await fetch(`${baseUrl}/`);
+    assert.equal(rootRes.status, 200);
+    const rootHtml = await rootRes.text();
+    assert.ok(rootHtml.includes('data-screen="welcome"'), 'new UI welcome screen is served at /');
+    assert.ok(rootHtml.includes('/new/app.js'), 'new UI controller script is served at /');
+
+    const homeRes = await fetch(`${baseUrl}/index.html`);
     assert.equal(homeRes.status, 200);
     const homeHtml = await homeRes.text();
     assert.ok(homeHtml.includes('id="btn-voice"'), 'in-app microphone button is served');

@@ -1,0 +1,60 @@
+{
+  "version": "1.1.0",
+  "appName": "VoiceCare",
+  "items": [
+    {
+      "id": "how-to-use",
+      "question": "How do I use VoiceCare?",
+      "answer": "Here is the quick 4-step flow:\n- **1. Start:** Continue in **Guest Mode** or sign in with Email / Google.\n- **2. Add a patient:** Open **Patients** and add the patient's details (name, age, gender, allergies).\n- **3. Record or type:** Go to **Record**, tap the mic, and capture the patient's complaint in their own language.\n- **4. Review & share:** Tap **Generate Summary**, check or edit the English 8-section summary, and tap **Share PDF**.",
+      "keywords": ["use", "start", "begin", "guide", "tutorial", "walkthrough", "flow", "work", "works", "first", "new", "kaise", "istemal", "chalaye"]
+    },
+    {
+      "id": "app-features",
+      "question": "What features does VoiceCare have?",
+      "answer": "VoiceCare includes:\n- **In-app voice recording** in any Indian language (including Hinglish & Kanglish)\n- **English 8-section summary** plus separate AI suggestions of symptoms to ask about\n- **Follow-up chat** to ask extra questions in the patient's language with read-aloud\n- **Edit & Confirm** gate before sharing\n- **Offline PDF export** and native Android Share sheet\n- **Patient records, History & Doctor View** with symptom tabs and review queue\n- **Privacy & Security**: audio is not saved on the server, and patient cards stay on your phone",
+      "keywords": ["feature", "features", "what", "does", "include", "capability", "capabilities", "about", "overview", "options", "kya", "hai"]
+    },
+    {
+      "id": "record-patient",
+      "question": "How do I record a patient?",
+      "answer": "Open **Record** and tap the big microphone. Speak normally in the patient's own words. The recording stops by itself after a short pause, or you can tap the mic again. You can also type the complaint. Then tap **Generate Summary**.",
+      "troubleshooting": "If recording does not start, make sure microphone permission is allowed for VoiceCare in your phone settings and try closing other apps using the mic.",
+      "keywords": ["record", "mic", "microphone", "speak", "voice", "audio", "patient", "stop", "recording", "awaz", "bolna"]
+    },
+    {
+      "id": "supported-languages",
+      "question": "Which languages are supported?",
+      "answer": "The app menu is in English, हिन्दी and ಕನ್ನಡ. A patient can speak or type in any Indian language, including mixed speech such as Hinglish or Kanglish. The doctor always gets the summary in English.",
+      "troubleshooting": "If the wrong script appears, select the patient's spoken language before recording or type the complaint directly.",
+      "keywords": ["language", "languages", "hindi", "kannada", "hinglish", "kanglish", "tamil", "telugu", "english", "script", "bhasha", "translate"]
+    },
+    {
+      "id": "edit-summary",
+      "question": "How do I edit a summary?",
+      "answer": "On the summary screen, tap **Edit summary**. Change any section, then tap **Save changes**. The **Original words** tab always keeps what the patient actually said. If the text is wrong, go back and tap **Regenerate**.",
+      "troubleshooting": "If edits do not appear right away, tap Save changes once more and check the Original words tab to confirm the visit is open.",
+      "keywords": ["edit", "summary", "change", "correct", "regenerate", "original", "save", "update", "badalna"]
+    },
+    {
+      "id": "share-pdf",
+      "question": "How do I share a summary with a doctor?",
+      "answer": "Open the saved visit, then tap **Share PDF**. The app makes a clean PDF and opens the phone's share sheet, so you can send it on WhatsApp, email or save it to Files.",
+      "troubleshooting": "If the share sheet does not open, wait a moment for PDF generation to finish and ensure you have storage space available.",
+      "keywords": ["share", "pdf", "doctor", "whatsapp", "email", "export", "files", "send", "bhejna", "download"]
+    },
+    {
+      "id": "data-privacy",
+      "question": "Is my patient data private?",
+      "answer": "The recording is sent over HTTPS and the audio is not kept on the server. Visits stay on this phone. They go to the cloud only when you sign in with an account. Prescriptions and photos stay on this phone. VoiceCare never diagnoses and never prescribes.",
+      "troubleshooting": "To keep everything strictly device-local, continue in Guest mode without signing in.",
+      "keywords": ["privacy", "private", "data", "security", "cloud", "https", "delete", "safe", "audio", "dpdp", "surakshit"]
+    },
+    {
+      "id": "offline-mode",
+      "question": "Does it work offline?",
+      "answer": "You can still type or record, and your words are saved as a draft. The AI summary needs the internet. Words already spoken aloud are cached on the phone, so **Read aloud** still works with no network. A saved visit that could not reach the cloud uploads by itself when the network returns.",
+      "troubleshooting": "If a summary fails offline, keep the draft saved and tap retry once your internet connection is back.",
+      "keywords": ["offline", "internet", "network", "wifi", "draft", "aloud", "sync", "cache", "connection", "net"]
+    }
+  ]
+}

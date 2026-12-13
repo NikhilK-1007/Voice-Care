@@ -11,6 +11,7 @@ const followUpRoutes = require('./routes/followup');
 const translateRoutes = require('./routes/translate');
 const visitsRoutes = require('./routes/visits');
 const privacyRoutes = require('./routes/privacy');
+const chatRoutes = require('./routes/chat');
 const {
   getModelChain,
   getLastGeminiFailure,
@@ -69,7 +70,8 @@ const DEFAULT_SAFE_ORIGINS = [
   'https://localhost',
   'capacitor://localhost',
   'https://voice-care-v2-backend.onrender.com',
-  'https://voice-care-t4gz.onrender.com'
+  'https://voice-care-t4gz.onrender.com',
+  'https://wlfbrshr-3000.inc1.devtunnels.ms'
 ];
 
 app.use(
@@ -89,7 +91,7 @@ app.use(
       }
       return callback(new Error('Origin not allowed by CORS'));
     },
-    methods: ['GET', 'POST', 'OPTIONS'],
+    methods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Client-Id']
   })
 );
@@ -97,6 +99,8 @@ app.use(
 // Voice notes are far larger than text requests, so that one endpoint gets its
 // own body limit before the general JSON parser runs.
 app.use('/api/transcribe', express.json({ limit: '12mb' }));
+// Larger body limit for optional bug report screenshot payloads (max 5 MB image)
+app.use('/api/chat', express.json({ limit: '7mb' }));
 app.use(express.json({ limit: '100kb' }));
 
 // Rate limit API endpoints by anonymous X-Client-Id (when valid) or IP,
@@ -193,6 +197,7 @@ app.use('/api', followUpRoutes);
 app.use('/api', translateRoutes);
 app.use('/api', visitsRoutes);
 app.use('/api', privacyRoutes);
+app.use('/api', chatRoutes);
 
 // Serve only the public mobile web frontend (deny dotfiles like .env)
 const frontendDir = path.join(__dirname, '..', 'frontend', 'www');

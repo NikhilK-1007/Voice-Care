@@ -22,7 +22,7 @@
 
   .screen { position: absolute; inset: 0; opacity: 0; pointer-events: none; transform: translateY(8px); transition: opacity .28s ease, transform .28s ease; }
   .screen.on { opacity: 1; pointer-events: auto; transform: none; }
-  .scroller { position: absolute; inset: 0; overflow-y: auto; padding-top: 44px; }
+  .scroller { position: absolute; inset: 0; overflow-y: auto; padding-top: env(safe-area-inset-top, 12px); }
 
   /* recording rings */
   .ring { position: absolute; inset: 0; border-radius: 9999px; border: 2px solid #14B8A6; opacity: 0; }
@@ -92,15 +92,8 @@
       <div id="phone" class="ts-m origin-top-left rounded-[48px] bg-[#1d2523] p-3 shadow-[0_40px_80px_-30px_rgba(23,48,43,.55)]" style="width:414px;height:868px;">
         <div class="phone-inner relative w-[390px] h-[844px] rounded-[38px] overflow-hidden bg-cream">
 
-          <!-- Status bar -->
-          <div class="absolute top-0 inset-x-0 h-11 z-40 flex items-center justify-between px-6 text-[13px] font-semibold text-ink bg-cream/85 backdrop-blur">
-            <span class="tnum">10:42</span>
-            <span class="w-5 h-5 rounded-full bg-[#1d2523]" aria-hidden="true"></span>
-            <span class="flex items-center gap-1.5 i-sm"><i data-lucide="signal"></i><i data-lucide="wifi" id="wifiIcon"></i><i data-lucide="battery-medium"></i></span>
-          </div>
-
           <!-- Demo-mode banner -->
-          <div id="demoBanner" class="hidden absolute top-11 inset-x-0 z-30 bg-amberbg text-amber text-xs font-bold px-5 py-1.5 flex items-center gap-2">
+          <div id="demoBanner" class="hidden absolute top-0 inset-x-0 z-30 bg-amberbg text-amber text-xs font-bold px-5 py-1.5 flex items-center gap-2">
             <i data-lucide="flask-conical" class="i-sm"></i> Demo mode · sample patients only, nothing is saved
           </div>
 
@@ -269,11 +262,12 @@
 
               <div class="flex justify-center mt-5">
                 <div class="flex gap-1 p-1 rounded-full bg-paper border border-line text-xs font-bold overflow-x-auto noscroll" role="tablist" aria-label="Language" id="langPills">
-                  <button role="tab" aria-selected="true" class="h-9 px-3 rounded-full bg-forest text-cream flex items-center gap-1 whitespace-nowrap"><i data-lucide="languages" class="i-sm"></i>Auto-detect</button>
-                  <button role="tab" aria-selected="false" class="h-9 px-3 rounded-full whitespace-nowrap">Kannada</button>
-                  <button role="tab" aria-selected="false" class="h-9 px-3 rounded-full whitespace-nowrap">Hindi</button>
-                  <button role="tab" aria-selected="false" class="h-9 px-3 rounded-full whitespace-nowrap">English</button>
-                  <button role="tab" aria-selected="false" class="h-9 px-3 rounded-full whitespace-nowrap">+4</button>
+                  <button role="tab" data-lang="auto" aria-selected="true" class="h-9 px-3 rounded-full bg-forest text-cream flex items-center gap-1 whitespace-nowrap"><i data-lucide="languages" class="i-sm"></i>Auto-detect</button>
+                  <button role="tab" data-lang="ta-IN" aria-selected="false" class="h-9 px-3 rounded-full whitespace-nowrap">தமிழ்</button>
+                  <button role="tab" data-lang="kn-IN" aria-selected="false" class="h-9 px-3 rounded-full whitespace-nowrap">ಕನ್ನಡ</button>
+                  <button role="tab" data-lang="hi-IN" aria-selected="false" class="h-9 px-3 rounded-full whitespace-nowrap">हिन्दी</button>
+                  <button role="tab" data-lang="te-IN" aria-selected="false" class="h-9 px-3 rounded-full whitespace-nowrap">తెలుగు</button>
+                  <button role="tab" data-lang="en-IN" aria-selected="false" class="h-9 px-3 rounded-full whitespace-nowrap">English</button>
                 </div>
               </div>
 
@@ -295,7 +289,10 @@
                 <p class="text-sm font-semibold text-muted">Speak in any language · Stops when you pause</p>
                 <details class="w-full rounded-3xl bg-paper border border-line">
                   <summary class="h-12 px-4 flex items-center justify-between text-sm font-bold"><span class="flex items-center gap-2"><i data-lucide="keyboard" class="i-sm text-teal"></i>Type instead</span><i data-lucide="chevron-down" class="chev i-sm transition"></i></summary>
-                  <div class="px-4 pb-4"><textarea class="w-full h-20 rounded-2xl bg-cream p-3 text-sm outline-none" placeholder="Type what the patient says, in any language"></textarea></div>
+                  <div class="px-4 pb-4 flex flex-col gap-2">
+                    <textarea id="typedComplaint" class="w-full h-20 rounded-2xl bg-cream p-3 text-sm outline-none" placeholder="Type what the patient says, in any language"></textarea>
+                    <button type="button" data-act="useTypedComplaint()" class="h-11 rounded-full bg-forest text-cream text-sm font-bold">Use typed complaint</button>
+                  </div>
                 </details>
                 <p class="text-xs text-muted flex items-center gap-1.5"><i data-lucide="lock" class="i-sm"></i>Draft saved on device · Audio cleared after transcription</p>
               </div>
@@ -337,8 +334,8 @@
                   <span class="text-[11px] text-muted font-semibold">Confirm before saving</span>
                 </div>
                 <div class="grid grid-cols-2 gap-2">
-                  <button class="h-12 rounded-2xl bg-cream text-sm font-bold flex items-center justify-center gap-2"><i data-lucide="volume-2" class="i-sm text-teal"></i>Tap to hear <span class="text-muted font-semibold">ಕನ್ನಡ</span></button>
-                  <button class="h-12 rounded-2xl bg-cream text-sm font-bold flex items-center justify-center gap-2"><i data-lucide="audio-lines" class="i-sm text-teal"></i>Read aloud</button>
+                  <button id="readBackNativeBtn" type="button" data-act="readBackPatient(this)" class="h-12 rounded-2xl bg-cream text-sm font-bold flex items-center justify-center gap-2"><i data-lucide="volume-2" class="i-sm text-teal"></i><span>Tap to hear</span> <span id="readBackLangLabel" class="text-muted font-semibold">Auto</span></button>
+                  <button id="readBackAllBtn" type="button" data-act="readSummaryAloud(this)" class="h-12 rounded-2xl bg-cream text-sm font-bold flex items-center justify-center gap-2"><i data-lucide="audio-lines" class="i-sm text-teal"></i><span>Read aloud</span></button>
                 </div>
                 <button id="confirmBtn" data-act="toggleConfirm()" aria-pressed="false" class="h-12 rounded-2xl border-2 border-dashed border-line text-sm font-bold flex items-center justify-center gap-2 transition-all">
                   <span id="confirmDot" class="w-6 h-6 rounded-full border-2 border-line grid place-items-center transition-all"></span><span id="confirmLbl">Patient confirmed?</span>
@@ -361,8 +358,8 @@
               <div class="grid grid-cols-2 gap-2.5" id="cards">
                 <button class="card col-span-2 text-left rounded-3xl bg-paper border border-line p-4 transition-shadow trace-on">
                   <span class="text-[11px] font-extrabold text-teal tracking-wide">1 · MAIN HEALTH CONCERN</span>
-                  <span class="block text-xl font-extrabold leading-snug mt-1">Fever for 3 days, worse at night</span>
-                  <span class="src"><div><span class="mt-3 flex gap-2 rounded-2xl bg-mist p-3 text-sm leading-relaxed"><i data-lucide="quote" class="i-sm text-teal mt-0.5"></i><span class="font-kn">&ldquo;nange <mark class="hl">mooru dinagalinda jwara ide</mark>, raatri jaasti aagatte&rdquo;</span></span></div></span>
+                  <span id="summaryMainConcern" class="block text-xl font-extrabold leading-snug mt-1">Fever for 3 days, worse at night</span>
+                  <span class="src"><div><span class="mt-3 flex gap-2 rounded-2xl bg-mist p-3 text-sm leading-relaxed"><i data-lucide="quote" class="i-sm text-teal mt-0.5"></i><span id="summaryQuote" class="font-kn">&ldquo;Record or type the patient&apos;s complaint to see their exact words here.&rdquo;</span></span></div></span>
                 </button>
                 <button class="card col-span-2 text-left rounded-3xl bg-paper border border-line p-4 transition-shadow">
                   <span class="text-[11px] font-extrabold text-teal tracking-wide">2 · SYMPTOMS</span>
@@ -436,7 +433,7 @@
             <div class="scroller noscroll px-4 pb-48" id="chatScroll">
               <header class="flex items-center gap-3 pt-3 pb-3 sticky top-0 bg-cream z-10">
                 <button data-act="go('summary')" aria-label="Back" class="w-11 h-11 rounded-full bg-paper border border-line grid place-items-center"><i data-lucide="arrow-left"></i></button>
-                <div class="flex-1"><h2 class="text-lg font-extrabold leading-tight">Follow-up</h2><p class="text-xs text-muted font-semibold">Doctor · English ⇄ Patient · ಕನ್ನಡ</p></div>
+                <div class="flex-1"><h2 class="text-lg font-extrabold leading-tight">Follow-up</h2><p id="followupLangSub" class="text-xs text-muted font-semibold">Doctor · English ⇄ Patient · Mother tongue</p></div>
               </header>
               <div class="flex flex-col gap-4" id="chat">
                 <div class="self-end max-w-[80%] flex flex-col items-end gap-1">
@@ -460,16 +457,17 @@
                 </div>
               </div>
             </div>
-            <div class="absolute inset-x-0 bottom-0 z-20 bg-cream/90 backdrop-blur-xl border-t border-line px-4 pt-3 pb-5 flex flex-col gap-3">
+            <div class="absolute inset-x-0 bottom-0 z-20 bg-cream/95 backdrop-blur-xl border-t border-line px-4 pt-3 pb-5 flex flex-col gap-2.5">
               <div class="flex gap-2">
-                <label class="flex-1 h-12 rounded-full bg-paper border border-line flex items-center px-4"><span class="sr-only">Doctor question</span><input id="docQ" class="flex-1 bg-transparent outline-none text-sm" placeholder="Ask in English…" value="Any rash or pain behind the eyes?" /></label>
-                <button data-act="sendQ()" aria-label="Send question" class="w-12 h-12 rounded-full bg-forest text-cream grid place-items-center"><i data-lucide="send"></i></button>
+                <label class="flex-1 h-12 rounded-full bg-paper border border-line flex items-center px-4"><span class="sr-only">Doctor question or patient reply</span><input id="docQ" class="flex-1 bg-transparent outline-none text-sm" placeholder="Type doctor question or patient reply…" value="" /></label>
+                <button type="button" data-act="sendQ()" aria-label="Send doctor question" class="w-12 h-12 rounded-full bg-forest text-cream grid place-items-center"><i data-lucide="send"></i></button>
               </div>
               <div class="grid grid-cols-2 gap-2">
-                <button data-act="sendQ()" class="h-12 rounded-full bg-paper border border-line text-sm font-bold flex items-center justify-center gap-2"><i data-lucide="mic" class="i-sm text-teal"></i>Doctor speaks</button>
-                <button data-act="patientAnswer()" class="h-12 rounded-full bg-mint/20 text-forest text-sm font-bold flex items-center justify-center gap-2"><i data-lucide="mic" class="i-sm"></i>Patient answers</button>
+                <button id="docSpeakBtn" type="button" data-act="doctorSpeak()" class="h-12 rounded-full bg-paper border border-line text-sm font-bold flex items-center justify-center gap-2"><i data-lucide="mic" class="i-sm text-teal"></i><span>Doctor speaks</span></button>
+                <button id="patSpeakBtn" type="button" data-act="patientSpeak()" class="h-12 rounded-full bg-mint/20 text-forest text-sm font-bold flex items-center justify-center gap-2"><i data-lucide="mic" class="i-sm"></i><span>Patient answers</span></button>
               </div>
-              <button data-act="go('summary')" class="h-14 rounded-full bg-forest text-cream font-bold flex items-center justify-center gap-2"><i data-lucide="file-check-2" class="i-sm"></i>Finish & update same report</button>
+              <button type="button" data-act="sendPatientTyped()" class="h-10 rounded-full bg-mist text-forest text-xs font-bold">Send typed text as patient reply</button>
+              <button data-act="go('summary')" class="h-14 rounded-full bg-forest text-cream font-bold flex items-center justify-center gap-2"><i data-lucide="file-check-2" class="i-sm"></i>Finish &amp; update same report</button>
             </div>
           </section>
 
@@ -509,8 +507,8 @@
                 <button class="switch" role="switch" aria-checked="false" aria-label="Confirm accuracy" id="accToggle"></button>
               </div>
               <div class="grid grid-cols-[1.3fr_1fr_1.2fr] gap-2">
-                <button id="sharePdf" disabled class="h-14 rounded-full bg-forest text-cream text-sm font-bold flex items-center justify-center gap-1.5 disabled:opacity-35 transition"><i data-lucide="share-2" class="i-sm"></i>Share PDF</button>
-                <button data-act="flash(this,'Copied')" class="h-14 rounded-full bg-paper border border-line text-sm font-bold flex items-center justify-center gap-1.5"><i data-lucide="copy" class="i-sm"></i><span>Copy</span></button>
+                <button id="sharePdf" type="button" data-act="shareSummary()" disabled class="h-14 rounded-full bg-forest text-cream text-sm font-bold flex items-center justify-center gap-1.5 disabled:opacity-35 transition"><i data-lucide="share-2" class="i-sm"></i>Share PDF</button>
+                <button type="button" data-act="copySummary(this)" class="h-14 rounded-full bg-paper border border-line text-sm font-bold flex items-center justify-center gap-1.5"><i data-lucide="copy" class="i-sm"></i><span>Copy</span></button>
                 <button data-act="markReviewed(this)" class="h-14 rounded-full bg-paper border border-line text-sm font-bold flex items-center justify-center gap-1.5"><i data-lucide="circle-check" class="i-sm text-teal"></i><span>Mark reviewed</span></button>
               </div>
             </div>

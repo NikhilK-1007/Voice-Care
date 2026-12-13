@@ -50,7 +50,39 @@ const wave = $('#wave'); const BARS = 30;
 wave.innerHTML = Array.from({length: BARS}, () => '<span class="bar" style="height:6px"></span>').join('');
 const bars = $$('.bar', wave);
 let recording = false, t0 = 0, raf = 0, silenceTimer = 0;
-const words = 'nange mooru dinagalinda jwara ide, raatri jaasti aagatte… swalpa kemmu ide, tale novu bartide, chest pain illa. sugar ide, metformin tagotini.'.split(' ');
+let patientLang = 'auto';
+let patientLangLabel = 'Auto';
+let lastPatientTranscript = '';
+let activeRecognition = null;
+
+function effectiveLangCode() {
+  return patientLang === 'auto' ? (navigator.language || 'en-IN') : patientLang;
+}
+
+function updateLangLabels() {
+  const rb = $('#readBackLangLabel');
+  if (rb) rb.textContent = patientLangLabel;
+  const fu = $('#followupLangSub');
+  if (fu) fu.textContent = `Doctor · English ⇄ Patient · ${patientLangLabel}`;
+}
+
+function applyTranscriptToSummary(text) {
+  const clean = String(text || '').trim();
+  if (!clean) return;
+  lastPatientTranscript = clean;
+  const qEl = $('#summaryQuote');
+  if (qEl) qEl.textContent = `“${clean}”`;
+  const mainEl = $('#summaryMainConcern');
+  if (mainEl) mainEl.textContent = clean.slice(0, 90);
+}
+
+function useTypedComplaint() {
+  const ta = $('#typedComplaint');
+  const val = ta ? ta.value.trim() : '';
+  if (!val) { toast('Please type the patient complaint first'); return; }
+  applyTranscriptToSummary(val);
+  runProcessing();
+}
 
 function setMic(rec) {
   $('#micWrap').classList.toggle('live', rec);
@@ -62,17 +94,43 @@ function toggleRec() { recording ? autoStop() : startRec(); }
 function startDemo() { setTimeout(() => { if (!recording) startRec(); }, 300); }
 function startRec() {
   recording = true; t0 = performance.now(); setMic(true);
-  $('#recState').textContent = 'Listening… Kanglish detected'; $('#recState').className = 'text-sm font-bold text-teal h-5';
+  lastPatientTranscript = '';
+  const langLabel = patientLang === 'auto' ? 'speaking' : patientLangLabel;
+  $('#recState').textContent = `Listening (${langLabel})…`; $('#recState').className = 'text-sm font-bold text-teal h-5';
   $('#liveText').textContent = '';
-  let wi = 0;
+
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (SR) {
+    try {
+      const rec = new SR();
+      rec.lang = effectiveLangCode();
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.onresult = (ev) => {
+        let full = '';
+        for (let i = 0; i < ev.results.length; i++) {
+          full += ev.results[i][0].transcript + ' ';
+        }
+        full = full.trim();
+        if (full) {
+          lastPatientTranscript = full;
+          $('#liveText').textContent = `“${full}”`;
+        }
+      };
+      rec.onerror = (ev) => {
+        if (ev && ev.error === 'not-allowed') {
+          toast('Allow microphone permission to record speech');
+        }
+      };
+      rec.start();
+      activeRecognition = rec;
+    } catch (_) { /* continue timer + wave animation */ }
+  }
+
   const loop = (now) => {
     const el = (now - t0) / 1000;
     const s = Math.floor(el); $('#timer').textContent = `00:${String(Math.min(s,59)).padStart(2,'0')}`;
-    const quiet = el > 6.2;
-    bars.forEach((b, i) => { const h = quiet ? 6 : 8 + Math.abs(Math.sin(now / 160 + i * .55) * Math.cos(now / 410 + i * .2)) * 54; b.style.height = h + 'px'; });
-    const target = Math.min(words.length, Math.floor(el * 3.2));
-    if (target > wi) { wi = target; $('#liveText').textContent = '“' + words.slice(Math.max(0, wi - 9), wi).join(' ') + '”'; }
-    if (quiet && !silenceTimer) beginSilence();
+    bars.forEach((b, i) => { const h = 8 + Math.abs(Math.sin(now / 160 + i * .55) * Math.cos(now / 410 + i * .2)) * 54; b.style.height = h + 'px'; });
     if (recording) raf = requestAnimationFrame(loop);
   };
   raf = requestAnimationFrame(loop);
@@ -85,9 +143,19 @@ function beginSilence() {
   arc.style.transition = 'stroke-dashoffset 1.8s linear'; arc.style.strokeDashoffset = 0;
   silenceTimer = setTimeout(autoStop, 1900);
 }
-function autoStop() { stopRec(); runProcessing(); }
+function autoStop() {
+  stopRec(false);
+  if (lastPatientTranscript) {
+    applyTranscriptToSummary(lastPatientTranscript);
+  }
+  runProcessing();
+}
 function stopRec(reset) {
   recording = false; cancelAnimationFrame(raf); clearTimeout(silenceTimer); silenceTimer = 0; setMic(false);
+  if (activeRecognition) {
+    try { activeRecognition.stop(); } catch (_) {}
+    activeRecognition = null;
+  }
   $('#silenceRing').style.opacity = 0; bars.forEach(b => b.style.height = '6px');
   if (reset !== false) { $('#recState').textContent = 'Tap the mic and hand the phone over'; $('#recState').className = 'text-sm font-bold text-muted h-5'; }
   if (reset === true) { $('#timer').textContent = '00:00'; $('#liveText').textContent = ''; }
@@ -138,11 +206,43 @@ $$('.seg').forEach(seg => $$('button', seg).forEach(b => b.addEventListener('cli
   $$('button', seg).forEach(x => x.classList.remove('bg-forest', 'text-cream')); b.classList.add('bg-forest', 'text-cream');
   if (b.dataset.ts) { $('#phone').classList.remove('ts-s','ts-m','ts-l'); $('#phone').classList.add(b.dataset.ts); }
 })));
-$$('#langPills button').forEach(b => b.onclick = () => { $$('#langPills button').forEach(x => { x.classList.remove('bg-forest','text-cream'); x.setAttribute('aria-selected','false'); }); b.classList.add('bg-forest','text-cream'); b.setAttribute('aria-selected','true'); });
+$$('#langPills button').forEach(b => b.onclick = () => {
+  $$('#langPills button').forEach(x => { x.classList.remove('bg-forest','text-cream'); x.setAttribute('aria-selected','false'); });
+  b.classList.add('bg-forest','text-cream'); b.setAttribute('aria-selected','true');
+  patientLang = b.dataset.lang || 'auto';
+  patientLangLabel = b.textContent.trim();
+  updateLangLabels();
+});
 
 /* Toast + small actions */
 function toast(m) { const t = $('#toast'); t.textContent = m; t.style.opacity = 1; clearTimeout(t._h); t._h = setTimeout(() => t.style.opacity = 0, 1800); }
 function flash(b, m) { const s = b.querySelector('span'); const o = s.textContent; s.textContent = m; toast('Summary copied in English'); setTimeout(() => s.textContent = o, 1400); }
+function getSummaryShareText() {
+  const concern = ($('#summaryMainConcern')?.textContent || '').trim();
+  const quote = ($('#summaryQuote')?.textContent || '').trim();
+  return `VoiceCare Summary\n\nMain concern: ${concern}\nPatient's exact words: ${quote}`;
+}
+function copySummary(btn) {
+  const txt = getSummaryShareText();
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(txt).then(() => flash(btn, 'Copied')).catch(() => flash(btn, 'Copied'));
+  } else {
+    flash(btn, 'Copied');
+  }
+}
+function shareSummary() {
+  const txt = getSummaryShareText();
+  const capShare = window.Capacitor?.Plugins?.Share;
+  if (capShare?.share) {
+    capShare.share({ title: 'VoiceCare Summary', text: txt, dialogTitle: 'Share summary' }).catch(() => toast('Share cancelled'));
+    return;
+  }
+  if (navigator.share) {
+    navigator.share({ title: 'VoiceCare Summary', text: txt }).catch(() => {});
+    return;
+  }
+  window.print();
+}
 let rev = 9;
 function markReviewed(b, queue) {
   if (b.dataset.done) return; b.dataset.done = 1;
@@ -152,27 +252,119 @@ function markReviewed(b, queue) {
   toast('Marked reviewed');
 }
 
-/* Follow-up chat */
-function ttsWave(btn) { const w = btn.querySelector('.tts-wave'); w.innerHTML = Array.from({length: 6}, (_, i) => `<span class="w-0.5 bg-teal rounded" style="height:${4 + (i % 3) * 4}px;animation:pd .6s ${i * .08}s infinite"></span>`).join(''); }
+/* Real TTS & Follow-up chat */
+function speakText(text, langCode, btn, idleLabel) {
+  const clean = String(text || '').replace(/[“”"]/g, '').trim();
+  if (!clean) { toast('Nothing to read aloud yet'); return; }
+  if (!('speechSynthesis' in window)) { toast('Read aloud is not supported on this device'); return; }
+  if (window.speechSynthesis.speaking) {
+    window.speechSynthesis.cancel();
+    if (btn && btn.querySelector('span')) btn.querySelector('span').textContent = idleLabel;
+    return;
+  }
+  const utter = new SpeechSynthesisUtterance(clean);
+  utter.lang = langCode || 'en-IN';
+  const span = btn ? btn.querySelector('span') : null;
+  if (span) span.textContent = 'Playing…';
+  utter.onend = () => { if (span) span.textContent = idleLabel; };
+  utter.onerror = () => { if (span) span.textContent = idleLabel; toast('Could not play voice on this device'); };
+  window.speechSynthesis.speak(utter);
+}
+
+function readBackPatient(btn) {
+  const txt = lastPatientTranscript || ($('#summaryQuote') ? $('#summaryQuote').textContent : '');
+  speakText(txt, effectiveLangCode(), btn, 'Tap to hear');
+}
+
+function readSummaryAloud(btn) {
+  const txt = ($('#summaryMainConcern') ? $('#summaryMainConcern').textContent : '') || lastPatientTranscript;
+  speakText(txt, 'en-IN', btn, 'Read aloud');
+}
+
 function playTTS(btn) {
-  ttsWave(btn); const w = btn.querySelector('.tts-wave'); w.classList.remove('hidden'); w.classList.add('flex');
-  btn.querySelector('span:not(.tts-wave)').textContent = 'Playing…';
-  setTimeout(() => { w.classList.add('hidden'); btn.querySelector('span:not(.tts-wave)').textContent = 'Tap to hear'; }, 2200);
+  const p = btn ? btn.closest('div')?.querySelector('p') : null;
+  const txt = p ? p.textContent : '';
+  speakText(txt, effectiveLangCode(), btn, 'Tap to hear');
 }
-const KN = { 'any rash or pain behind the eyes?': 'ಮೈ ಮೇಲೆ ಗುಳ್ಳೆ ಅಥವಾ ಕಣ್ಣಿನ ಹಿಂದೆ ನೋವು ಇದೆಯಾ?', 'do you have breathlessness?': 'ನಿಮಗೆ ಉಸಿರಾಟದ ತೊಂದರೆ ಇದೆಯಾ?', 'do you have rash?': 'ಮೈ ಮೇಲೆ ಗುಳ್ಳೆ ಇದೆಯಾ?' };
+
+function escHtml(s) {
+  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function appendDoctorMsg(q) {
+  const clean = String(q || '').trim();
+  if (!clean) return;
+  $('#chat').insertAdjacentHTML('beforeend', `
+    <div class="self-end max-w-[85%] flex flex-col items-end gap-1 rise">
+      <span class="text-[11px] font-bold text-muted">Doctor · English</span>
+      <div class="rounded-3xl rounded-br-lg bg-forest text-cream px-4 py-3 text-[15px] leading-relaxed flex flex-col gap-2">
+        <p>${escHtml(clean)}</p>
+        <button data-act="playTTS(this)" class="self-end h-9 px-3 rounded-full bg-cream/20 text-cream font-bold text-xs flex items-center gap-1.5"><i data-lucide="volume-2" class="i-sm"></i><span>Tap to hear</span></button>
+      </div>
+    </div>`);
+  lucide.createIcons(); scrollChat();
+}
+
+function appendPatientMsg(text, langLabel) {
+  const clean = String(text || '').trim();
+  if (!clean) return;
+  $('#chat').insertAdjacentHTML('beforeend', `
+    <div class="max-w-[90%] flex flex-col gap-1 rise">
+      <span class="text-[11px] font-bold text-muted">Patient · ${escHtml(langLabel || patientLangLabel)}</span>
+      <div class="rounded-3xl rounded-bl-lg bg-mist px-4 py-3 flex flex-col gap-2">
+        <p class="font-kn text-base text-ink font-semibold leading-relaxed">${escHtml(clean)}</p>
+        <button data-act="playTTS(this)" class="self-start h-9 px-3 rounded-full bg-paper text-forest font-bold text-xs flex items-center gap-1.5"><i data-lucide="volume-2" class="i-sm"></i><span>Tap to hear</span></button>
+      </div>
+    </div>`);
+  lucide.createIcons(); scrollChat();
+}
+
 function sendQ() {
-  const q = $('#docQ').value.trim(); if (!q) return;
-  const kn = KN[q.toLowerCase()] || 'ಡಾಕ್ಟರ್ ಪ್ರಶ್ನೆ: ' + q;
-  $('#chat').insertAdjacentHTML('beforeend', `
-    <div class="self-end max-w-[80%] flex flex-col items-end gap-1 rise"><span class="text-[11px] font-bold text-muted">Dr. Kavya · English</span><p class="rounded-3xl rounded-br-lg bg-forest text-cream px-4 py-3 text-[15px] leading-relaxed">${q.replace(/</g,'&lt;')}</p></div>
-    <div class="max-w-[90%] flex flex-col gap-1 rise"><span class="text-[11px] font-bold text-muted">For patient · ಕನ್ನಡ</span><div class="rounded-3xl rounded-bl-lg bg-white border-2 border-mint/40 p-4 flex flex-col gap-3"><p class="font-kn text-xl font-semibold leading-relaxed">${kn}</p><button data-act="playTTS(this)" class="self-start h-11 px-4 rounded-full bg-mint/15 text-forest font-bold text-sm flex items-center gap-2"><i data-lucide="volume-2" class="i-sm"></i><span>Tap to hear</span><span class="tts-wave hidden items-end gap-0.5 h-4"></span></button></div></div>`);
-  $('#docQ').value = ''; lucide.createIcons(); scrollChat();
+  const q = $('#docQ').value.trim();
+  if (!q) { toast('Type or speak a question first'); return; }
+  appendDoctorMsg(q);
+  $('#docQ').value = '';
 }
-function patientAnswer() {
-  $('#chat').insertAdjacentHTML('beforeend', `
-    <div class="max-w-[90%] flex flex-col gap-1 rise"><span class="text-[11px] font-bold text-muted">Ramesh · spoke ಕನ್ನಡ</span><div class="rounded-3xl rounded-bl-lg bg-mist px-4 py-3"><p class="font-kn text-base text-ink/80">ಇಲ್ಲ, ಗುಳ್ಳೆ ಇಲ್ಲ. ಕಣ್ಣು ಸ್ವಲ್ಪ ನೋವು ಇದೆ</p><p class="mt-2 pt-2 border-t border-line text-[15px] font-bold leading-relaxed">No rash. Some pain in the eyes.</p></div></div>`);
-  scrollChat();
+
+function sendPatientTyped() {
+  const txt = $('#docQ').value.trim();
+  if (!txt) { toast('Type the patient reply first'); return; }
+  appendPatientMsg(txt, patientLangLabel);
+  $('#docQ').value = '';
 }
+
+function listenOnce(langCode, btnId, idleLabel, onText) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { toast('Voice input not supported — please type instead'); return; }
+  const btn = document.getElementById(btnId);
+  const span = btn ? btn.querySelector('span') : null;
+  if (span) span.textContent = 'Listening…';
+  try {
+    const rec = new SR();
+    rec.lang = langCode;
+    rec.interimResults = false;
+    rec.onresult = (ev) => {
+      const text = ev.results?.[0]?.[0]?.transcript || '';
+      if (text) onText(text);
+    };
+    rec.onerror = () => toast('Could not hear speech — try again or type');
+    rec.onend = () => { if (span) span.textContent = idleLabel; };
+    rec.start();
+  } catch (_) {
+    if (span) span.textContent = idleLabel;
+    toast('Could not start microphone');
+  }
+}
+
+function doctorSpeak() {
+  listenOnce('en-IN', 'docSpeakBtn', 'Doctor speaks', (text) => appendDoctorMsg(text));
+}
+
+function patientSpeak() {
+  listenOnce(effectiveLangCode(), 'patSpeakBtn', 'Patient answers', (text) => appendPatientMsg(text, patientLangLabel));
+}
+
+function patientAnswer() { patientSpeak(); }
 function scrollChat() { const s = $('#chatScroll'); s.scrollTo({ top: s.scrollHeight, behavior: 'smooth' }); }
 
 /* History */

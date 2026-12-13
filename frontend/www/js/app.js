@@ -148,10 +148,16 @@
     document.body.classList.add(`text-${size}`);
     document.body.classList.toggle('high-contrast', Boolean(acc.highContrast));
     document.body.classList.toggle('reduced-motion', Boolean(acc.reducedMotion));
+    const isDark = Boolean(acc.darkMode);
+    document.body.classList.toggle('dark-mode', isDark);
+    document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) themeMeta.setAttribute('content', isDark ? '#0f1917' : '#0D5C50');
 
     $('acc-text-size').value = size;
     $('acc-high-contrast').checked = Boolean(acc.highContrast);
     $('acc-reduced-motion').checked = Boolean(acc.reducedMotion);
+    if ($('acc-dark-mode')) $('acc-dark-mode').checked = isDark;
 
     document.querySelectorAll('[data-text-size]').forEach((btn) => {
       btn.classList.toggle('is-active', btn.getAttribute('data-text-size') === size);
@@ -2866,6 +2872,10 @@
 
     // Topbar Back & Language Pill
     function goBack() {
+      if (window.VOICECARE_FAQ_CHAT?.isOpen?.()) {
+        window.VOICECARE_FAQ_CHAT.close();
+        return true;
+      }
       // On root screens (Home, Auth, Splash), do not navigate elsewhere — exit app
       if (
         state.currentScreen === 'home' ||
@@ -3840,7 +3850,8 @@
       state.accessibility = {
         textSize: $('acc-text-size').value,
         highContrast: $('acc-high-contrast').checked,
-        reducedMotion: $('acc-reduced-motion').checked
+        reducedMotion: $('acc-reduced-motion').checked,
+        darkMode: Boolean($('acc-dark-mode')?.checked)
       };
       window.VOICECARE_STORAGE.setAccessibility(state.accessibility);
       applyAccessibility();
@@ -3849,6 +3860,7 @@
     $('acc-text-size').addEventListener('change', saveAcc);
     $('acc-high-contrast').addEventListener('change', saveAcc);
     $('acc-reduced-motion').addEventListener('change', saveAcc);
+    $('acc-dark-mode')?.addEventListener('change', saveAcc);
 
     document.querySelectorAll('[data-text-size]').forEach((btn) => {
       btn.addEventListener('click', () => {

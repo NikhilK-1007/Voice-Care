@@ -13,7 +13,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Kannada:wght@500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/styles.css?v=20" />
   <link rel="stylesheet" href="css/redesign-v2.css?v=23" />
-  <link rel="stylesheet" href="chat/chat.css?v=4" />
+  <link rel="stylesheet" href="css/faqChat.css?v=1" />
 </head>
 <body class="text-large">
   <!-- Clean icon sprite -->
@@ -1282,18 +1282,16 @@
           </ul>
         </section>
 
-        <section class="panel faq-card" id="settings-assistant-card">
-          <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
+        <div class="list-card">
+          <button id="settings-faq-row" class="list-row" type="button" data-testid="settings-faq-row" aria-haspopup="dialog" aria-controls="faq-chat">
             <span class="row-icon"><svg class="icon icon-sm"><use href="#i-help"></use></svg></span>
-            <h3 class="panel-title">Help &amp; Support Assistant</h3>
-          </div>
-          <p class="body-text" style="margin-bottom: 12px;">
-            Tap any common question about VoiceCare to see the answer instantly — works offline too.
-          </p>
-          <button id="btn-open-chat-assistant" class="btn btn-primary" type="button" style="width: 100%; min-height: 48px;">
-            Open Help &amp; FAQs
+            <span>
+              <span class="row-title" style="display:block;">Help &amp; FAQs</span>
+              <span class="row-meta">Pick a common question or ask your own</span>
+            </span>
+            <svg class="icon icon-sm" style="color: var(--ink-3);"><use href="#i-chevron"></use></svg>
           </button>
-        </section>
+        </div>
 
         <section class="panel" id="security-overview-card" style="margin-bottom: 12px;">
           <div class="panel-head">
@@ -1319,41 +1317,6 @@
         </button>
 
         <button id="btn-logout" class="btn btn-danger" type="button">Sign out / switch profile</button>
-      </section>
-
-      <!-- 13 · HELP & SUPPORT CHATBOT -->
-      <section id="screen-chat" class="screen vc-chat-screen" aria-label="Voice Care help assistant">
-        <div class="vc-chat-header">
-          <div style="display:flex;align-items:center;gap:8px;">
-            <button id="chat-back-btn" class="vc-chat-icon-btn" type="button" aria-label="Back to settings">Back</button>
-            <h2 class="page-title" style="margin:0;font-size:1.1rem;">Help &amp; Support</h2>
-          </div>
-          <div class="vc-chat-header-actions">
-            <button id="chat-history-btn" class="vc-chat-icon-btn" type="button" aria-label="Toggle chat history">History</button>
-            <button id="chat-new-btn" class="vc-chat-icon-btn" type="button" aria-label="Start new chat">New</button>
-          </div>
-        </div>
-
-        <p class="vc-chat-notice" role="note">
-          These answers explain how to use VoiceCare and are not medical advice. For emergencies, call <strong>108</strong> or <strong>112</strong>.
-        </p>
-
-        <div id="chat-offline-banner" class="vc-chat-offline hidden" role="status" aria-live="polite"></div>
-        <div id="chat-history-drawer" class="vc-chat-history-drawer hidden" aria-label="Saved conversations"></div>
-        <div id="chat-messages" class="vc-chat-messages" role="log" aria-live="polite" aria-relevant="additions"></div>
-
-        <div class="vc-chat-composer">
-          <label for="chat-input" class="hidden">Message</label>
-          <textarea
-            id="chat-input"
-            class="vc-chat-input"
-            rows="1"
-            maxlength="2000"
-            placeholder="Ask a question about VoiceCare…"
-            aria-label="Type your message"
-          ></textarea>
-          <button id="chat-send-btn" class="vc-chat-send-btn" type="button" aria-label="Send message">Send</button>
-        </div>
       </section>
     </main>
 
@@ -1392,6 +1355,33 @@
       </div>
     </div>
 
+    <div id="faq-chat" class="faq-chat hidden" role="dialog" aria-modal="true" aria-labelledby="faq-chat-title" aria-hidden="true" data-testid="faq-chat-screen">
+      <div class="faqc-shell">
+        <header class="faqc-header">
+          <button id="faq-chat-back" class="faqc-head-btn" type="button" data-testid="faq-chat-back-btn" aria-label="Back to Settings">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow-left"></use></svg><span>Back</span>
+          </button>
+          <h2 id="faq-chat-title" class="faqc-title">Help &amp; FAQs</h2>
+          <button id="faq-chat-new" class="faqc-head-btn" type="button" data-testid="faq-chat-new-btn" aria-label="Start a new chat">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-refresh"></use></svg><span>New Chat</span>
+          </button>
+        </header>
+        <p class="faqc-notice" data-testid="faq-chat-safety-notice">
+          <svg class="icon icon-sm" aria-hidden="true"><use href="#i-info"></use></svg>
+          <span>These answers explain how to use VoiceCare and are not medical advice. For emergencies, call 108 or 112.</span>
+        </p>
+        <div id="faq-chat-scroll" class="faqc-scroll">
+          <div id="faq-chat-thread" class="faqc-thread" role="log" aria-live="polite" data-testid="faq-chat-thread"></div>
+        </div>
+        <form id="faq-chat-form" class="faqc-inputbar" autocomplete="off">
+          <textarea id="faq-chat-input" class="faqc-input" rows="1" maxlength="500" placeholder="Type your question…" aria-label="Type your question" data-testid="faq-chat-input"></textarea>
+          <button id="faq-chat-send" class="faqc-send" type="submit" aria-label="Send" data-testid="faq-chat-send-btn" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
+          </button>
+        </form>
+      </div>
+    </div>
+
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
   </div>
 
@@ -1413,11 +1403,6 @@
   <script src="js/tutorial.js?v=22"></script>
   <script src="js/privacyVault.js?v=22"></script>
   <script src="js/username.js?v=23"></script>
-  <script src="chat/models.js?v=1"></script>
-  <script src="chat/state.js?v=2"></script>
-  <script src="chat/fallback.js?v=2"></script>
-  <script src="chat/service.js?v=2"></script>
-  <script src="chat/widgets.js?v=2"></script>
-  <script src="chat/screen.js?v=4"></script>
+  <script src="js/faqChat.js?v=1"></script>
 </body>
 </html>

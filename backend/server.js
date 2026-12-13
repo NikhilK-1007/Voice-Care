@@ -202,8 +202,8 @@ app.use('/api', chatRoutes);
 // Serve only the public mobile web frontend (deny dotfiles like .env)
 const frontendDir = path.join(__dirname, '..', 'frontend', 'www');
 
-// The new UI is the app home. The previous app stays at /index.html (also /classic).
-app.get('/', (_req, res) => res.sendFile(path.join(frontendDir, 'new', 'index.html')));
+// Serve the full VoiceCare web app at / (and keep /classic redirecting cleanly).
+app.get('/', (_req, res) => res.sendFile(path.join(frontendDir, 'index.html')));
 app.get('/classic', (_req, res) => res.redirect('/index.html'));
 
 app.use(express.static(frontendDir, { dotfiles: 'deny' }));

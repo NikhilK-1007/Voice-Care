@@ -1,0 +1,38 @@
+/* App shell: the mockup was a desktop demo with a phone frame and a screen
+   index. Inside the app the phone fills the whole window. */
+body {
+  background: #FAF6F0 !important;
+  overflow: hidden;
+}
+body > main {
+  display: block !important;
+  max-width: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+body > main > aside {
+  display: none !important;
+}
+#stage {
+  display: block !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+}
+#scaleWrap {
+  width: 100vw !important;
+  height: 100dvh !important;
+}
+#phone {
+  width: 100vw !important;
+  height: 100dvh !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: #FAF6F0 !important;
+  transform: none !important;
+}
+.phone-inner {
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 0 !important;
+}

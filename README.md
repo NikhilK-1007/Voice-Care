@@ -1,6 +1,6 @@
 <div align="center">
-  <img src="frontend/www/assets/logo.png" alt="VoiceCare Logo" width="96" height="96" />
-  <h1>🩺 VoiceCare</h1>
+  <img src="frontend/www/assets/logo.png" alt="BharatCare Logo" width="96" height="96" />
+  <h1>🩺 BharatCare</h1>
   <p><strong>AI-Powered Clinical Intake Assistant for Indian Doctors</strong></p>
   <p><em>"Record the complaint. Get an English summary and symptoms to ask about."</em></p>
 

@@ -1,6 +1,6 @@
 {
   "appId": "in.voicecare.app",
-  "appName": "VoiceCare",
+  "appName": "BharatCare",
   "webDir": "www-app",
   "bundledWebRuntime": false,
   "server": {

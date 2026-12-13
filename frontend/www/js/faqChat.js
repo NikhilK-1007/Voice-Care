@@ -1,4 +1,4 @@
-/* VoiceCare Help & FAQs chatbot: offline, client-side FAQ matching with safety guards. */
+/* BharatCare Help & FAQs chatbot: offline, client-side FAQ matching with safety guards. */
 (function () {
   var STORE_KEY = 'voicecare_faq_chat_v1';
   var TYPING_MS = 750;
@@ -6,13 +6,13 @@
   var FAQS = [
     {
       id: 'use',
-      q: 'How do I use VoiceCare?',
+      q: 'How do I use BharatCare?',
       a: '- **1. Start:** Continue in **Guest Mode** or sign in with Email / Google.\n- **2. Add a patient:** Open **Patients** and add the patient\'s details (name, age, gender, allergies).\n- **3. Record or type:** Go to **Record**, tap the mic, and capture the patient\'s complaint in their own language.\n- **4. Review & share:** Tap **Generate Summary**, check or edit the English 8-section summary, and tap **Share PDF**.',
       kw: { 'use': 1, 'using': 1, 'start': 1, 'begin': 1, 'guide': 1.5, 'tutorial': 2, 'walkthrough': 2, 'first time': 2, 'kaise use': 1.5, 'chalaye': 2, 'chalau': 2, 'chalana': 2, 'how to use': 1.5, 'get started': 2, 'getting started': 2, 'steps': 1, 'help': 0.5, 'add patient': 2, 'add a patient': 2, 'guest': 1.5, 'sign in': 1, 'login': 1 }
     },
     {
       id: 'features',
-      q: 'What features does VoiceCare have?',
+      q: 'What features does BharatCare have?',
       a: '- **In-app voice recording** in any Indian language (including Hinglish & Kanglish)\n- **English 8-section summary** plus separate AI suggestions of symptoms to ask about\n- **Follow-up chat** to ask extra questions in the patient\'s language with read-aloud\n- **Edit & Confirm** gate before sharing\n- **Offline PDF export** and native Android Share sheet\n- **Patient records, History & Doctor View** with symptom tabs and review queue\n- **Privacy & Security**: audio is not saved on the server, and patient cards stay on your phone',
       kw: { 'features': 2.5, 'feature': 2.5, 'what does it do': 2.5, 'what can it do': 2.5, 'capabilities': 2.5, 'capability': 2.5, 'overview': 2.5, 'about': 1.5, 'functions': 2, 'kya karta': 2, 'kya kar sakta': 2, 'follow up': 1.5, 'doctor view': 2, 'history': 1.5 }
     },
@@ -43,7 +43,7 @@
     {
       id: 'privacy',
       q: 'Is my patient data private?',
-      a: 'The recording is sent over HTTPS and the audio is not kept on the server. Visits stay on this phone. They go to the cloud only when you sign in with an account. Prescriptions and photos stay on this phone. VoiceCare never diagnoses and never prescribes.',
+      a: 'The recording is sent over HTTPS and the audio is not kept on the server. Visits stay on this phone. They go to the cloud only when you sign in with an account. Prescriptions and photos stay on this phone. BharatCare never diagnoses and never prescribes.',
       kw: { 'privacy': 3, 'private': 3, 'data': 2, 'security': 3, 'secure': 3, 'cloud': 2.5, 'https': 3, 'safe': 2.5, 'safety of data': 3, 'audio saved': 3, 'audio stored': 3, 'stored': 2, 'store': 1.5, 'dpdp': 3, 'surakshit': 3, 'confidential': 3, 'encrypted': 2.5, 'encryption': 2.5, 'leak': 2.5, 'server': 1.5 }
     },
     {
@@ -64,9 +64,9 @@
   var MED_HARD_RE = /\b(diagnos\w*|prescribe\w*|dosage|dose|doses|which medicine|what medicine|which tablet|what tablet|kaunsi dawa\w*|kaun si dawa\w*|treatment for|cure for|how to treat|how do i treat|what should i take)\b/i;
   var MED_SOFT_RE = /\b(fever|bukhar|bukhaar|medicine|medicines|medication|dawai|dawa|tablet|tablets|syrup|injection|paracetamol|ibuprofen|antibiotic\w*|mg|cough|khansi|cold|headache|sir dard|stomach ache|pet dard|vomit\w*|ulti|diarrh\w*|loose motion|diabetes|sugar level|blood pressure|bp|infection|rash|allergy reaction|pregnan\w*|cancer|covid|dengue|malaria|typhoid|pain)\b/i;
 
-  var MSG_WELCOME = 'Hi! I\'m the **VoiceCare Help** assistant. I can explain how to use the app.\n\nPick a question below, or type your own — English or Hinglish both work.';
+  var MSG_WELCOME = 'Hi! I\'m the **BharatCare Help** assistant. I can explain how to use the app.\n\nPick a question below, or type your own — English or Hinglish both work.';
   var MSG_FALLBACK = 'Sorry, I don\'t have information on that yet. I can only answer questions about how VoiceCare works.\n\nHere is what I can help with:';
-  var MSG_MEDICAL = 'I can\'t diagnose conditions or suggest medicines or dosages — **VoiceCare never diagnoses and never prescribes.**\n\nPlease consult a qualified healthcare professional for medical advice. In an emergency, call **108** or **112**.';
+  var MSG_MEDICAL = 'I can\'t diagnose conditions or suggest medicines or dosages — **BharatCare never diagnoses and never prescribes.**\n\nPlease consult a qualified healthcare professional for medical advice. In an emergency, call **108** or **112**.';
   var MSG_EMERGENCY = '**This sounds like an emergency. Please call 108 or 112 right now.**\n\n- Call **108** for an ambulance\n- Call **112** for all emergency services\n\nDo not wait for the app — get help immediately.';
 
   var state = { messages: [], busy: false, lastSent: { text: '', at: 0 }, open: false };

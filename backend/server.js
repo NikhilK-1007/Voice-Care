@@ -167,7 +167,7 @@ function buildHealthPayload() {
   const chain = getModelChain();
   return {
     status: 'ok',
-    service: 'VoiceCare Backend',
+    service: 'BharatCare Backend',
     geminiConfigured,
     demoMode: process.env.DEMO_MODE === 'true',
     demoFallbackEnabled: process.env.ALLOW_DEMO_FALLBACK !== 'false',
@@ -213,8 +213,15 @@ app.all('/api/*', (_req, res) => {
   return res.status(404).json({ success: false, error: 'API endpoint not found.' });
 });
 
-// Fallback to index.html for unknown non-API routes
-app.get('*', (_req, res) => {
+// Fallback to index.html for unknown app routes only. A missing file (for
+// example `/js/app.js` after a bad deploy, or `/.env`) must be a real 404,
+// not the app shell with a 200, so the browser can report the real problem.
+app.get('*', (req, res) => {
+  const looksLikeFile = /\.[a-z0-9]+$/i.test(req.path) || /(^|\/)\./.test(req.path);
+  if (looksLikeFile) {
+    res.set('Cache-Control', 'no-store');
+    return res.status(404).type('text/plain').send('Not found');
+  }
   return res.sendFile(path.join(frontendDir, 'index.html'));
 });
 

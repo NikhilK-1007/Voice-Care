@@ -7,9 +7,9 @@
 
 (() => {
   const SCREENS = {
-    splash: { title: 'VoiceCare', topbar: false, bottomNav: false },
+    splash: { title: 'BharatCare', topbar: false, bottomNav: false },
     auth: { title: 'Sign in', topbar: false, bottomNav: false },
-    home: { title: 'VoiceCare Home', topbar: false, bottomNav: true, back: false },
+    home: { title: 'BharatCare Home', topbar: false, bottomNav: true, back: false },
     language: { title: 'Select Language', topbar: false, bottomNav: false },
     input: { title: 'Describe Health Concern', topbar: false, bottomNav: true },
     conversation: { title: 'Follow-up conversation', topbar: true, bottomNav: false },
@@ -3251,6 +3251,25 @@
         return;
       }
 
+      // Age must be a whole number that a human can have. "200" or "abc"
+      // would otherwise reach the summary and the PDF as a real age.
+      const rawAge = String($('profile-age').value || '').trim();
+      if (rawAge && (!/^\d{1,3}$/.test(rawAge) || Number(rawAge) > 120)) {
+        showToast('Please enter an age between 0 and 120, or leave it empty.');
+        $('profile-age').focus();
+        return;
+      }
+
+      // An emergency contact is a phone number. Reject letters and very short
+      // values so the printed summary cannot carry an unusable number.
+      const rawPhone = String($('profile-emergency').value || '').trim();
+      const phoneDigits = rawPhone.replace(/\D/g, '');
+      if (rawPhone && (phoneDigits.length < 6 || phoneDigits.length > 15)) {
+        showToast('Please enter a valid emergency phone number, or leave it empty.');
+        $('profile-emergency').focus();
+        return;
+      }
+
       const mergeAllergies = (oldVal, newVal) => {
         const items = [...String(oldVal || '').split(','), ...String(newVal || '').split(',')]
           .map((s) => s.trim())
@@ -3280,11 +3299,11 @@
 
       const incomingFields = {
         name,
-        age: String($('profile-age').value || '').trim(),
+        age: rawAge,
         gender: String($('profile-gender').value || '').trim(),
         bloodGroup: String($('profile-blood').value || '').trim(),
         allergies: String($('profile-allergies').value || '').trim(),
-        emergencyContact: String($('profile-emergency').value || '').trim()
+        emergencyContact: rawPhone
       };
 
       let editingId = state.editingPatientId;
@@ -3739,10 +3758,18 @@
     });
 
     // One click opens the visit; the Delete button keeps its own action.
-    $('history-list')?.addEventListener('click', (event) => {
+    $('history-list')?.addEventListener('click', async (event) => {
       const del = event.target.closest('[data-hist-del]');
       if (del) {
-        deleteHistoryEntry(del.getAttribute('data-hist-del'));
+        const id = del.getAttribute('data-hist-del');
+        const entry = window.VOICECARE_STORAGE.getHistory().find((item) => item.id === id);
+        const name = entryQuickInfo(entry).name || 'this visit';
+        const confirmed = await openConfirmModal({
+          title: 'Delete this saved summary?',
+          body: `The ${name} summary and its PDF preview will be removed from this phone and the cloud. This cannot be undone.`,
+          confirmLabel: 'Delete'
+        });
+        if (confirmed) deleteHistoryEntry(id);
         return;
       }
       const open = event.target.closest('[data-hist-open]');

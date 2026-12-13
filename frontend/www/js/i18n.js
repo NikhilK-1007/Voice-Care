@@ -23,7 +23,7 @@ window.VOICECARE_I18N = {
     voiceEmpty: 'We could not hear any words. Please try again, a little closer to the mic.',
     voiceTooShort: 'That was too short. Please speak for a few seconds.',
     voiceDenied:
-      'Microphone permission is off. Allow the microphone for VoiceCare in your phone settings.',
+      'Microphone permission is off. Allow the microphone for BharatCare in your phone settings.',
     voiceUnsupported: 'This device cannot record audio here. Please type instead.',
     voiceUploadFailed: 'Could not write down the recording. Check your connection and try again.',
     voiceDeviceReady:
@@ -47,7 +47,7 @@ window.VOICECARE_I18N = {
       'I have had a dull headache and mild fever for 3 days, mostly in the evening. I also have diabetes and take Metformin 500mg after breakfast. I feel very tired when walking.',
     processingTitle: 'Preparing the clinical summary...',
     processingSubtitle:
-      'VoiceCare AI is structuring the complaint in English without changing its meaning.',
+      'BharatCare AI is structuring the complaint in English without changing its meaning.',
     disclaimerShort:
       'A communication aid for clinicians — not a diagnosis or prescription.',
     navHome: 'Home',
@@ -73,7 +73,7 @@ window.VOICECARE_I18N = {
     voiceDone: 'आपके विवरण में जोड़ दिया गया। शब्द जाँचें, फिर सारांश बनाएं।',
     voiceEmpty: 'कोई शब्द सुनाई नहीं दिया। कृपया माइक के पास बोलकर फिर कोशिश करें।',
     voiceTooShort: 'यह बहुत छोटा था। कृपया कुछ सेकंड बोलें।',
-    voiceDenied: 'माइक्रोफ़ोन की अनुमति बंद है। फ़ोन सेटिंग्स में VoiceCare को माइक्रोफ़ोन की अनुमति दें।',
+    voiceDenied: 'माइक्रोफ़ोन की अनुमति बंद है। फ़ोन सेटिंग्स में BharatCare को माइक्रोफ़ोन की अनुमति दें।',
     voiceUnsupported: 'यह डिवाइस यहाँ आवाज़ रिकॉर्ड नहीं कर सकता। कृपया टाइप करें।',
     voiceUploadFailed: 'रिकॉर्डिंग लिखी नहीं जा सकी। कनेक्शन जाँचें और फिर कोशिश करें।',
     voiceDeviceReady:
@@ -96,7 +96,7 @@ window.VOICECARE_I18N = {
       'मुझे तीन दिन से हल्का बुखार और सिर में दर्द है, खासकर शाम के समय। मुझे शुगर की बीमारी है और मैं नाश्ते के बाद मेटफॉर्मिन की गोली लेता हूँ। चलने पर जल्दी थकान होती है।',
     processingTitle: 'आपका स्वास्थ्य सारांश तैयार हो रहा है...',
     processingSubtitle:
-      'VoiceCare AI आपकी बात को डॉक्टर के लिए आसान और व्यवस्थित रूप में लिख रहा है।',
+      'BharatCare AI आपकी बात को डॉक्टर के लिए आसान और व्यवस्थित रूप में लिख रहा है।',
     disclaimerShort:
       'केवल डॉक्टर से बातचीत में मदद के लिए — यह कोई मेडिकल निदान या प्रिस्क्रिप्शन नहीं है।',
     navHome: 'होम',
@@ -122,7 +122,7 @@ window.VOICECARE_I18N = {
     voiceDone: 'ನಿಮ್ಮ ವಿವರಣೆಗೆ ಸೇರಿಸಲಾಗಿದೆ. ಪದಗಳನ್ನು ಪರಿಶೀಲಿಸಿ, ನಂತರ ಸಾರಾಂಶ ರಚಿಸಿ.',
     voiceEmpty: 'ಯಾವುದೇ ಪದ ಕೇಳಿಸಲಿಲ್ಲ. ಮೈಕ್‌ಗೆ ಹತ್ತಿರವಾಗಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
     voiceTooShort: 'ಅದು ತುಂಬಾ ಚಿಕ್ಕದಾಗಿತ್ತು. ಕೆಲವು ಸೆಕೆಂಡುಗಳು ಮಾತನಾಡಿ.',
-    voiceDenied: 'ಮೈಕ್ರೊಫೋನ್ ಅನುಮತಿ ಆಫ್ ಇದೆ. ಫೋನ್ ಸೆಟ್ಟಿಂಗ್ಸ್‌ನಲ್ಲಿ VoiceCare ಗೆ ಮೈಕ್ರೊಫೋನ್ ಅನುಮತಿ ನೀಡಿ.',
+    voiceDenied: 'ಮೈಕ್ರೊಫೋನ್ ಅನುಮತಿ ಆಫ್ ಇದೆ. ಫೋನ್ ಸೆಟ್ಟಿಂಗ್ಸ್‌ನಲ್ಲಿ BharatCare ಗೆ ಮೈಕ್ರೊಫೋನ್ ಅನುಮತಿ ನೀಡಿ.',
     voiceUnsupported: 'ಈ ಸಾಧನದಲ್ಲಿ ಧ್ವನಿ ರೆಕಾರ್ಡ್ ಮಾಡಲು ಸಾಧ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ಟೈಪ್ ಮಾಡಿ.',
     voiceUploadFailed: 'ರೆಕಾರ್ಡಿಂಗ್ ಬರೆಯಲಾಗಲಿಲ್ಲ. ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
     voiceDeviceReady:
@@ -145,7 +145,7 @@ window.VOICECARE_I18N = {
       'ನನಗೆ ಕಳೆದ ಮೂರು ದಿನಗಳಿಂದ ಸಂಜೆ ವೇಳೆ ಸಣ್ಣ ಜ್ವರ ಮತ್ತು ತಲೆನೋವು ಬರುತ್ತಿದೆ. ನನಗೆ ಸಕ್ಕರೆ ಕಾಯಿಲೆ ಇದ್ದು ಬೆಳಗಿನ ತಿಂಡಿಯ ನಂತರ ಮಾತ್ರೆ ತೆಗೆದುಕೊಳ್ಳುತ್ತೇನೆ. ನಡೆಯುವಾಗ ತುಂಬಾ ಸುಸ್ತಾಗುತ್ತದೆ.',
     processingTitle: 'ನಿಮ್ಮ ಆರೋಗ್ಯ ಸಾರಾಂಶ ಸಿದ್ಧವಾಗುತ್ತಿದೆ...',
     processingSubtitle:
-      'VoiceCare AI ನಿಮ್ಮ ವಿವರಗಳನ್ನು ವೈದ್ಯರಿಗೆ ಸ್ಪಷ್ಟವಾಗಿ ಅರ್ಥವಾಗುವಂತೆ ಜೋಡಿಸುತ್ತಿದೆ.',
+      'BharatCare AI ನಿಮ್ಮ ವಿವರಗಳನ್ನು ವೈದ್ಯರಿಗೆ ಸ್ಪಷ್ಟವಾಗಿ ಅರ್ಥವಾಗುವಂತೆ ಜೋಡಿಸುತ್ತಿದೆ.',
     disclaimerShort:
       'ವೈದ್ಯರೊಂದಿಗೆ ಸಂವಹನಕ್ಕಾಗಿ ಮಾತ್ರ — ಇದು ವೈದ್ಯಕೀಯ ರೋಗನಿರ್ಣಯವಲ್ಲ.',
     navHome: 'ಮುಖಪುಟ',

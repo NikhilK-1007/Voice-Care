@@ -451,3 +451,20 @@ test('a real Latin-script englishSummary is kept and marked as generated', () =>
   assert.equal(result.englishSummary.mainHealthConcern, 'Chest pain');
   assert.deepEqual(result.urgentFlags, ['सीने में दर्द']);
 });
+
+test('a missing asset returns 404, while an app route returns the app shell', async (t) => {
+  const server = app.listen(0);
+  await new Promise((resolve) => server.once('listening', resolve));
+  t.after(() => server.close());
+  const port = server.address().port;
+
+  const asset = await fetch(`http://127.0.0.1:${port}/js/does-not-exist.js`);
+  assert.equal(asset.status, 404);
+
+  const dotfile = await fetch(`http://127.0.0.1:${port}/.env`);
+  assert.equal(dotfile.status, 404);
+
+  const route = await fetch(`http://127.0.0.1:${port}/some-app-route`);
+  assert.equal(route.status, 200);
+  assert.match(await route.text(), /BharatCare/);
+});

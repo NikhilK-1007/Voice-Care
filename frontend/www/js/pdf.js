@@ -86,7 +86,7 @@ window.VOICECARE_PDF = (() => {
     const flags = Array.isArray(entry.urgentFlags) ? entry.urgentFlags : [];
 
     const lines = [
-      'VOICECARE - PATIENT SUMMARY FOR DOCTOR',
+      'BHARATCARE - PATIENT SUMMARY FOR DOCTOR',
       `Prepared on: ${dateStr}`,
       info.name ? `Patient: ${info.name}${info.age ? ` | ${info.age} yrs` : ''}${info.gender ? ` | ${info.gender}` : ''}` : null,
       info.bloodGroup ? `Blood group: ${info.bloodGroup}` : null,
@@ -137,9 +137,9 @@ window.VOICECARE_PDF = (() => {
     lines.push(
       '',
       '----------------------------------------',
-      'Prepared by the patient with VoiceCare AI as a communication aid.',
+      'Prepared by the patient with BharatCare AI as a communication aid.',
       'NOT a medical diagnosis, prescription or verified medical record.',
-      'VoiceCare repeats what the patient said and adds no medical opinion.'
+      'BharatCare repeats what the patient said and adds no medical opinion.'
     );
 
     return lines.join('\n');
@@ -245,7 +245,7 @@ window.VOICECARE_PDF = (() => {
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(17);
-    doc.text('VoiceCare - Patient Summary for Doctor', margin, 13);
+    doc.text('BharatCare - Patient Summary for Doctor', margin, 13);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);
     doc.text('Organised from the patient\'s own words. Not a diagnosis.', margin, 20);
@@ -426,7 +426,7 @@ window.VOICECARE_PDF = (() => {
 
   async function downloadPdf(entry) {
     const doc = createPdfDocument(entry);
-    const fileName = `VoiceCare-Summary-${new Date().toISOString().slice(0, 10)}.pdf`;
+    const fileName = `BharatCare-Summary-${new Date().toISOString().slice(0, 10)}.pdf`;
 
     if (!doc) {
       window.print();
@@ -453,7 +453,7 @@ window.VOICECARE_PDF = (() => {
   async function shareWithDoctor(entry) {
     const textSummary = formatPlainTextSummary(entry);
     const doc = createPdfDocument(entry);
-    const fileName = `VoiceCare-Summary-${new Date().toISOString().slice(0, 10)}.pdf`;
+    const fileName = `BharatCare-Summary-${new Date().toISOString().slice(0, 10)}.pdf`;
 
     const cap = window.Capacitor;
     const plugins = cap && cap.Plugins ? cap.Plugins : {};
@@ -467,7 +467,7 @@ window.VOICECARE_PDF = (() => {
         directory: 'CACHE'
       });
       await plugins.Share.share({
-        title: 'VoiceCare Patient Summary',
+        title: 'BharatCare Patient Summary',
         text: textSummary,
         url: saved.uri,
         dialogTitle: 'Share summary with your doctor'
@@ -481,14 +481,14 @@ window.VOICECARE_PDF = (() => {
         const file = new File([blob], fileName, { type: 'application/pdf' });
         if (navigator.canShare({ files: [file] })) {
           await navigator.share({
-            title: 'VoiceCare Patient Summary',
-            text: 'Patient summary prepared with VoiceCare.',
+            title: 'BharatCare Patient Summary',
+            text: 'Patient summary prepared with BharatCare.',
             files: [file]
           });
           return { method: 'web-share-file' };
         }
       }
-      await navigator.share({ title: 'VoiceCare Patient Summary', text: textSummary });
+      await navigator.share({ title: 'BharatCare Patient Summary', text: textSummary });
       return { method: 'web-share-text' };
     }
 

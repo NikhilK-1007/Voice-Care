@@ -228,13 +228,20 @@ The backend serves `frontend/www` at **`http://localhost:3000`**. Press `F12` â†
 
 ```bash
 cd frontend
-npm run prepare:vendor
-npx cap sync android
+npm run cap:sync
 cd android
 export JAVA_HOME="$LOCALAPPDATA/VoiceCareTools/jdk21"
 ./gradlew.bat assembleDebug
 ```
+`npm run cap:sync` builds the app web bundle into `frontend/www-app` from
+`frontend/www/new` (see `scripts/build-app-www.js`), then copies it into the
+Android project. The app shows the new UI, so the APK screens use sample data
+only and do not call the backend. The old UI is still served by the backend at
+`/index.html`.
+
 The built APK is generated at `frontend/android/app/build/outputs/apk/debug/VoiceCare.apk`.
+It is a debug build signed with the local debug key, so Android asks you to allow
+install from unknown apps.
 
 To install on a USB-connected phone:
 ```bash

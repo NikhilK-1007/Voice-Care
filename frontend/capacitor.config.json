@@ -1,7 +1,7 @@
 {
   "appId": "in.voicecare.app",
   "appName": "VoiceCare",
-  "webDir": "www",
+  "webDir": "www-app",
   "bundledWebRuntime": false,
   "server": {
     "androidScheme": "https",

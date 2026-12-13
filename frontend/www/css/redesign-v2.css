@@ -1703,3 +1703,197 @@ summary:focus-visible {
   outline: 2px solid var(--mint);
   outline-offset: 2px;
 }
+
+/* ==========================================================================
+   Dark mode (Settings -> Accessibility -> Dark Mode)
+   `js/app.js` adds `body.dark-mode`. Only tokens and the few hardcoded
+   light surfaces change here, so every screen keeps one source of colour.
+   ========================================================================== */
+
+body.dark-mode {
+  --ink: #e9f2ef;
+  --ink-2: #c3d3ce;
+  --ink-3: #93a7a1;
+
+  --line: #233d36;
+  --line-strong: #325448;
+
+  --canvas: #0a1512;
+  --surface: #11201c;
+  --surface-sunk: #162a24;
+
+  --accent: #1f8f76;
+  --accent-dark: #17705c;
+  --accent-ink: #7fe6c4;
+  --accent-soft: #123a31;
+  --mint: #3fd6b0;
+
+  --gold: #f3d08a;
+  --gold-hover: #e8bf6f;
+  --gold-soft: #2a2314;
+  --gold-line: #4c3d1c;
+
+  --danger: #ff9086;
+  --danger-dark: #e57267;
+  --danger-soft: #33191a;
+  --warn: #f2bd6b;
+  --warn-soft: #2b2314;
+  --warn-border: #5c4718;
+
+  --shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 18px 40px -18px rgba(0, 0, 0, 0.65);
+
+  background: #07110f;
+  color: var(--ink);
+}
+
+body.dark-mode .app {
+  background:
+    radial-gradient(ellipse at top right, rgba(63, 214, 176, 0.1) 0%, transparent 52%),
+    radial-gradient(ellipse at bottom left, rgba(31, 143, 118, 0.12) 0%, transparent 50%),
+    var(--canvas);
+  box-shadow: 0 32px 72px -28px rgba(0, 0, 0, 0.7);
+}
+
+/* Hardcoded light surfaces */
+body.dark-mode .panel-tint,
+body.dark-mode .tile-icon-mint,
+body.dark-mode .tile-icon-blue,
+body.dark-mode .vc-priv-pre {
+  background: var(--surface-sunk);
+}
+
+body.dark-mode .vc-priv-out,
+body.dark-mode .vc-priv-sheet {
+  background: var(--surface);
+  border-color: var(--line);
+}
+
+body.dark-mode .vc-pill-ok {
+  background: #123a31;
+  color: #7fe6c4;
+}
+
+body.dark-mode .vc-pill-warn {
+  background: #2b2314;
+  color: #f2bd6b;
+}
+
+body.dark-mode .vc-pill-err {
+  background: #33191a;
+  color: #ff9086;
+}
+
+body.dark-mode .vc-coach {
+  background: linear-gradient(165deg, rgba(17, 32, 28, 0.98) 0%, rgba(10, 21, 18, 0.98) 100%);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+/* Hero card, dock and toast use the ink colour as a fill */
+body.dark-mode .hero-card {
+  background: #0f4a3e;
+}
+
+body.dark-mode .hero-card .btn-gold,
+body.dark-mode .splash .btn-gold {
+  background: #f2ede1;
+  color: #0f4a3e;
+}
+
+body.dark-mode .offline-banner,
+body.dark-mode .toast {
+  background: #17332c;
+  color: #d8ece6;
+  border: 1px solid var(--line);
+}
+
+body.dark-mode .tabbar {
+  background: linear-gradient(
+    180deg,
+    rgba(23, 43, 38, 0.82) 0%,
+    rgba(12, 24, 21, 0.72) 100%
+  ) !important;
+  border-color: rgba(63, 214, 176, 0.22) !important;
+  box-shadow:
+    0 14px 34px -12px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+
+body.dark-mode .tab {
+  color: var(--ink-3);
+}
+
+body.dark-mode .tab.active {
+  color: var(--accent-ink);
+}
+
+/* The PDF preview keeps a light paper look, like the exported file */
+body.dark-mode .sheet {
+  background: #f7f3e8;
+  color: #16241f;
+}
+
+/* Form controls and switches */
+body.dark-mode .input,
+body.dark-mode .textarea,
+body.dark-mode .select {
+  background: var(--surface-sunk);
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+body.dark-mode .input::placeholder,
+body.dark-mode .textarea::placeholder {
+  color: var(--ink-3);
+}
+
+body.dark-mode .segmented {
+  background: var(--surface);
+}
+
+/* Auth cards: generous symmetric horizontal padding & centered header alignment */
+.auth-panel {
+  padding: 0 4px;
+}
+
+.auth-card {
+  padding: 26px 22px !important;
+  box-sizing: border-box;
+}
+
+.auth-card-head {
+  padding: 0 4px;
+  margin-bottom: 18px;
+  text-align: center;
+}
+
+.auth-card .auth-eyebrow,
+.auth-card .auth-title,
+.auth-card .page-sub {
+  text-align: center;
+}
+
+.auth-card .panel {
+  padding: 18px 16px !important;
+  margin: 0 !important;
+  box-sizing: border-box;
+}
+
+.auth-card .field {
+  margin: 0;
+}
+
+.auth-card .field-label {
+  padding-left: 4px;
+}
+
+.auth-card .auth-row {
+  padding: 0 4px;
+}
+
+.auth-panel .footnote {
+  padding: 0 12px;
+  text-align: center;
+  justify-content: center;
+}

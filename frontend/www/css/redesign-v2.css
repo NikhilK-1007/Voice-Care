@@ -1852,6 +1852,75 @@ body.dark-mode .segmented {
   background: var(--surface);
 }
 
+body.dark-mode .date-pills {
+  background: var(--surface);
+  border-color: var(--line);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+body.dark-mode .input-patient-bar,
+body.dark-mode .quickinfo-strip {
+  background: #122a3a;
+  border-color: #24485c;
+  color: #bcd8ea;
+}
+
+body.dark-mode .doctor-card.is-reviewed {
+  background: var(--surface-sunk);
+}
+
+body.dark-mode .doctor-visit-count,
+body.dark-mode .demo-banner {
+  background: #2b2314;
+  color: #f2bd6b;
+  border-color: #5c4718;
+}
+
+body.dark-mode .rx-doc-chip {
+  background: #33191a;
+  color: #ff9086;
+}
+
+body.dark-mode .readback-panel {
+  background: #0f2a22;
+  border-color: #1f4a3c;
+}
+
+body.dark-mode .trace-mark {
+  background: #5c4718;
+  color: #ffe8b5;
+}
+
+body.dark-mode .autocorrect-notice {
+  background: #123a31;
+  color: #7fe6c4;
+}
+
+body.dark-mode .tile-icon-blue {
+  background: #16263a;
+  color: #9fc2ff;
+}
+
+body.dark-mode .vc-priv-tab {
+  background: var(--surface-sunk);
+  border-color: var(--line);
+  color: var(--ink-2);
+}
+
+body.dark-mode .vc-priv-tab.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #faf6f0;
+}
+
+body.dark-mode .switch {
+  background: #2c443d;
+}
+
+body.dark-mode .switch:checked {
+  background: var(--accent);
+}
+
 /* Auth cards: generous symmetric horizontal padding & centered header alignment */
 .auth-panel {
   padding: 0 4px;

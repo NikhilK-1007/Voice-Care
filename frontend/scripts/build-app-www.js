@@ -14,7 +14,7 @@ const root = path.join(__dirname, '..');
 const srcDir = path.join(root, 'www');
 const outDir = path.join(root, 'www-app');
 
-const SKIP_DIRS = new Set(['new', 'chat']);
+const SKIP_DIRS = new Set(['new']);
 
 function copyDir(from, to) {
   fs.mkdirSync(to, { recursive: true });

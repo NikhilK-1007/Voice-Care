@@ -893,7 +893,7 @@
       .map((flag) => `<li>${escapeHtml(flag)}</li>`)
       .join('');
     $('summary-emergency-text').textContent =
-      "These are the patient's own words, repeated so they are seen first. VoiceCare does not decide how serious they are.";
+      "These are the patient's own words, repeated so they are seen first. BharatCare does not decide how serious they are.";
   }
 
   /** AI suggestions, kept visually separate from the patient's own symptoms. */

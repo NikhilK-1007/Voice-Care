@@ -65,7 +65,7 @@
   var MED_SOFT_RE = /\b(fever|bukhar|bukhaar|medicine|medicines|medication|dawai|dawa|tablet|tablets|syrup|injection|paracetamol|ibuprofen|antibiotic\w*|mg|cough|khansi|cold|headache|sir dard|stomach ache|pet dard|vomit\w*|ulti|diarrh\w*|loose motion|diabetes|sugar level|blood pressure|bp|infection|rash|allergy reaction|pregnan\w*|cancer|covid|dengue|malaria|typhoid|pain)\b/i;
 
   var MSG_WELCOME = 'Hi! I\'m the **BharatCare Help** assistant. I can explain how to use the app.\n\nPick a question below, or type your own — English or Hinglish both work.';
-  var MSG_FALLBACK = 'Sorry, I don\'t have information on that yet. I can only answer questions about how VoiceCare works.\n\nHere is what I can help with:';
+  var MSG_FALLBACK = 'Sorry, I don\'t have information on that yet. I can only answer questions about how BharatCare works.\n\nHere is what I can help with:';
   var MSG_MEDICAL = 'I can\'t diagnose conditions or suggest medicines or dosages — **BharatCare never diagnoses and never prescribes.**\n\nPlease consult a qualified healthcare professional for medical advice. In an emergency, call **108** or **112**.';
   var MSG_EMERGENCY = '**This sounds like an emergency. Please call 108 or 112 right now.**\n\n- Call **108** for an ambulance\n- Call **112** for all emergency services\n\nDo not wait for the app — get help immediately.';
 

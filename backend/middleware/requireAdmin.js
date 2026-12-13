@@ -76,12 +76,19 @@ async function resolveSupabaseUser(req) {
   }
 }
 
+function isLoopbackIp(ip) {
+  const value = String(ip || '').replace(/^::ffff:/i, '');
+  return value === '127.0.0.1' || value === '::1';
+}
+
 async function requireAdmin(req, res, next) {
   const configured = hasAdminAllowlist();
   const isProd = process.env.NODE_ENV === 'production';
 
-  // Local dev / test ergonomics: allow when no allowlist is configured outside production
-  if (!configured && !isProd) {
+  // Local dev / test ergonomics: allow only requests from this computer when
+  // no allowlist is configured outside production. A deployed server on the
+  // same setting is not open, because its callers are not loopback.
+  if (!configured && !isProd && isLoopbackIp(req.ip)) {
     req.isAdmin = true;
     req.adminEmail = 'local-dev';
     return next();

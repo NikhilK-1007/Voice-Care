@@ -485,7 +485,11 @@
     if (!btn) return;
     try {
       var token = await getAuthToken();
-      if (!token) {
+      var host = (window.location && window.location.hostname) || '';
+      var isLocalDemo = host === 'localhost' || host === '127.0.0.1' || host === '::1';
+      // A local demo has no session token. The server allows admin work on
+      // loopback in development, so ask it instead of hiding the button.
+      if (!token && !isLocalDemo) {
         isAdminVerified = false;
         btn.classList.add('hidden');
         return;

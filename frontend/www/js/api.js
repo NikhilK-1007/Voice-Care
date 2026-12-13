@@ -83,10 +83,17 @@ window.VOICECARE_API = {
         timeoutErr.retryable = true;
         throw timeoutErr;
       }
-      if (err && err.name !== 'AbortError') {
-        err.retryable = true;
-      }
-      throw err;
+      // A dropped connection shows as a browser TypeError ("Failed to fetch").
+      // People must not see that text, so turn it into a plain sentence.
+      if (err && err.name === 'AbortError') throw err;
+      const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+      const friendly = new Error(
+        offline
+          ? 'You are offline. Your words are saved as a draft — try again when the internet returns.'
+          : 'Could not reach the BharatCare server. Check your internet connection and try again.'
+      );
+      friendly.retryable = true;
+      throw friendly;
     } finally {
       clearTimeout(timeoutId);
       if (externalSignal) {
@@ -144,7 +151,7 @@ window.VOICECARE_API = {
 
     const json = await res.json().catch(() => ({}));
     if (!res.ok || !json.success) {
-      throw createApiError(res, json, 'Could not reach VoiceCare AI backend. Please check that the server is running.');
+      throw createApiError(res, json, 'Could not reach the BharatCare AI backend. Please check that the server is running.');
     }
 
     return json.data;
@@ -261,7 +268,7 @@ window.VOICECARE_API = {
 
     const json = await res.json().catch(() => ({}));
     if (!res.ok || !json.success) {
-      throw createApiError(res, json, 'Could not reach VoiceCare to write down the recording.');
+      throw createApiError(res, json, 'Could not reach BharatCare to write down the recording.');
     }
 
     return json.data;

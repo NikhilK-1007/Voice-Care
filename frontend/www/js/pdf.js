@@ -414,7 +414,7 @@ window.VOICECARE_PDF = (() => {
     doc.setTextColor(51, 65, 85);
     doc.text(
       doc.splitTextToSize(
-        'This summary was generated from the patient\'s own description to help doctor communication. It is NOT a medical diagnosis, prescription, or verified medical record. Urgency words are repeated exactly as the patient said them; VoiceCare does not judge severity.',
+        'This summary was generated from the patient\'s own description to help doctor communication. It is NOT a medical diagnosis, prescription, or verified medical record. Urgency words are repeated exactly as the patient said them; BharatCare does not judge severity.',
         maxWidth - 6
       ),
       margin + 3,

@@ -182,12 +182,20 @@ describe('VoiceCare In-App Chatbot', () => {
   });
 
   it('contains no server secrets inside frontend/www', () => {
-    const chatDir = path.join(__dirname, '..', '..', 'frontend', 'www', 'chat');
-    for (const file of fs.readdirSync(chatDir)) {
-      const content = fs.readFileSync(path.join(chatDir, file), 'utf8');
-      assert.ok(!/AIza[0-9A-Za-z_-]{30,}/.test(content), `Found possible Google API key in ${file}`);
-      assert.ok(!/SUPABASE_SERVICE_ROLE_KEY/i.test(content), `Found service role reference in ${file}`);
-      assert.ok(!/GEMINI_API_KEY\s*=/i.test(content), `Found GEMINI_API_KEY assignment in ${file}`);
+    const wwwDir = path.join(__dirname, '..', '..', 'frontend', 'www');
+    const walk = (dir) =>
+      fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const full = path.join(dir, entry.name);
+        return entry.isDirectory() ? walk(full) : [full];
+      });
+    const textFiles = walk(wwwDir).filter((file) => /\.(js|css|html|json)$/i.test(file));
+    assert.ok(textFiles.length > 10, 'frontend/www should contain the real app');
+    for (const file of textFiles) {
+      const name = path.relative(wwwDir, file);
+      const content = fs.readFileSync(file, 'utf8');
+      assert.ok(!/AIza[0-9A-Za-z_-]{30,}/.test(content), `Found possible Google API key in ${name}`);
+      assert.ok(!/SUPABASE_SERVICE_ROLE_KEY/i.test(content), `Found service role reference in ${name}`);
+      assert.ok(!/GEMINI_API_KEY\s*=/i.test(content), `Found GEMINI_API_KEY assignment in ${name}`);
     }
   });
 });

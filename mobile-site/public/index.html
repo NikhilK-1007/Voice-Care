@@ -93,15 +93,8 @@
       <div id="phone" class="ts-m origin-top-left rounded-[48px] bg-[#1d2523] p-3 shadow-[0_40px_80px_-30px_rgba(23,48,43,.55)]" style="width:414px;height:868px;">
         <div class="phone-inner relative w-[390px] h-[844px] rounded-[38px] overflow-hidden bg-cream">
 
-          <!-- Status bar -->
-          <div class="absolute top-0 inset-x-0 h-11 z-40 flex items-center justify-between px-6 text-[13px] font-semibold text-ink bg-cream/85 backdrop-blur">
-            <span class="tnum">10:42</span>
-            <span class="w-5 h-5 rounded-full bg-[#1d2523]" aria-hidden="true"></span>
-            <span class="flex items-center gap-1.5 i-sm"><i data-lucide="signal"></i><i data-lucide="wifi" id="wifiIcon"></i><i data-lucide="battery-medium"></i></span>
-          </div>
-
-          <!-- Demo-mode banner -->
-          <div id="demoBanner" class="hidden absolute top-11 inset-x-0 z-30 bg-amberbg text-amber text-xs font-bold px-5 py-1.5 flex items-center gap-2">
+          <!-- Demo-mode banner (no fake status bar: this is a browser mockup) -->
+          <div id="demoBanner" class="hidden absolute top-0 inset-x-0 z-30 bg-amberbg text-amber text-xs font-bold px-5 py-1.5 flex items-center gap-2">
             <i data-lucide="flask-conical" class="i-sm"></i> Demo mode · sample patients only, nothing is saved
           </div>
 
@@ -637,7 +630,7 @@
           </section>
 
           <!-- Offline banner (global) -->
-          <div id="offBanner" class="hidden absolute top-11 inset-x-3 z-30 mt-1 rounded-2xl bg-ink text-cream text-xs font-bold px-4 py-2.5 flex items-center gap-2 rise">
+          <div id="offBanner" class="hidden absolute top-0 inset-x-3 z-30 mt-1 rounded-2xl bg-ink text-cream text-xs font-bold px-4 py-2.5 flex items-center gap-2 rise">
             <i data-lucide="wifi-off" class="i-sm"></i><span class="flex-1">Offline · drafts saved on device</span><span class="text-mint">Retry</span>
           </div>
 

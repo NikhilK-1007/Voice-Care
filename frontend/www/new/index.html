@@ -7,9 +7,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Kannada:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./app.css" />
-  <link rel="stylesheet" href="./app-shell.css" />
-  <script src="./vendor/lucide.min.js"></script>
+  <link rel="stylesheet" href="/new/app.css" />
+  <link rel="stylesheet" href="/new/app-shell.css" />
+  <script src="/new/vendor/lucide.min.js"></script>
 <style>
   :root { color-scheme: light; }
   body { font-family: Manrope, system-ui, sans-serif; }
@@ -103,35 +103,22 @@
             <i data-lucide="flask-conical" class="i-sm"></i> Demo mode · sample patients only, nothing is saved
           </div>
 
-          <!-- ========== 1. WELCOME ========== -->
+                    <!-- ========== 1. WELCOME (original splash design) ========== -->
           <section class="screen" data-screen="welcome" aria-label="Welcome">
-            <div class="scroller noscroll flex flex-col px-6 pb-8">
-              <div class="flex-1 flex flex-col justify-center items-start gap-6 pt-10">
-                <span class="w-20 h-20 rounded-[28px] bg-forest grid place-items-center rise" aria-hidden="true">
-                  <svg width="44" height="44" viewBox="0 0 24 24" fill="none"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" stroke="#FAF6F0" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.5 11h1.5l1-2 2 4 1-2h1.5" stroke="#14B8A6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                </span>
-                <div class="rise" style="animation-delay:.08s">
-                  <p class="text-sm font-bold text-teal tracking-wide mb-3">VoiceCare</p>
-                  <h2 class="text-[40px] leading-[1.05] font-extrabold tracking-tight text-balance">Record in any language. <span class="text-teal">Read in English.</span></h2>
-                </div>
-                <p class="text-base text-muted leading-relaxed rise" style="animation-delay:.16s">Patients speak Kannada, Hindi, Tamil, Telugu — or a mix. You get a clean 8-section intake summary before they sit down.</p>
-                <div class="flex flex-wrap gap-2 rise" style="animation-delay:.24s">
-                  <span class="text-xs font-semibold px-3 py-1.5 rounded-full bg-paper border border-line">ಕನ್ನಡ</span>
-                  <span class="text-xs font-semibold px-3 py-1.5 rounded-full bg-paper border border-line">हिन्दी</span>
-                  <span class="text-xs font-semibold px-3 py-1.5 rounded-full bg-paper border border-line">தமிழ்</span>
-                  <span class="text-xs font-semibold px-3 py-1.5 rounded-full bg-paper border border-line">తెలుగు</span>
-                  <span class="text-xs font-semibold px-3 py-1.5 rounded-full bg-paper border border-line">Kanglish</span>
-                </div>
+            <div class="splash-old">
+              <div class="splash-old-center">
+                <div class="splash-old-mark"><img src="/assets/logo.png" alt="" /></div>
+                <h2 class="splash-old-title">VoiceCare</h2>
+                <p class="splash-old-tagline">Speak naturally. Let AI organise. Help your doctor understand.</p>
               </div>
-              <div class="flex flex-col gap-3 rise" style="animation-delay:.32s">
-                <p class="flex items-center gap-2 text-xs font-semibold text-muted justify-center"><i data-lucide="shield-check" class="i-sm text-teal"></i> Private by design · Never diagnoses</p>
-                <button data-act="go('home')" class="h-16 rounded-full bg-forest text-cream text-lg font-bold flex items-center justify-center gap-2 active:scale-[.98] transition">Start in Guest Mode <i data-lucide="arrow-right"></i></button>
-                <button class="h-12 text-sm font-semibold text-teal">Sign in with Email or Google</button>
+              <div class="splash-old-actions">
+                <button data-act="go('home')" class="splash-old-btn" type="button">Get started &rarr;</button>
+                <p class="splash-old-note">Private by design. VoiceCare never diagnoses.</p>
               </div>
             </div>
           </section>
 
-          <!-- ========== 2. HOME ========== -->
+<!-- ========== 2. HOME ========== -->
           <section class="screen" data-screen="home" aria-label="Home">
             <div class="scroller noscroll px-5 pb-32">
               <header class="flex items-center justify-between pt-4 pb-5">
@@ -638,7 +625,7 @@
                 <span class="text-[11px] font-bold px-2 py-1 rounded-full bg-cream/10 tnum">2 queued</span>
               </div>
               <div class="mt-4 rounded-[32px] bg-paper border border-line p-6 flex flex-col items-center text-center gap-3">
-                <img src="./img/empty.png" alt="" class="w-44 h-44 rounded-3xl object-cover" />
+                <img src="/new/img/empty.png" alt="" class="w-44 h-44 rounded-3xl object-cover" />
                 <h3 class="text-xl font-extrabold">No patients yet today</h3>
                 <p class="text-sm text-muted leading-relaxed text-pretty">Your first consultation is one tap away. Or try a 14-second Kanglish sample to see how it works.</p>
                 <button data-act="go('record')" class="w-full h-14 rounded-full bg-forest text-cream font-bold flex items-center justify-center gap-2 mt-2"><i data-lucide="mic"></i>New Consultation</button>
@@ -667,6 +654,6 @@
   </div>
 </main>
 
-<script src="./app.js"></script>
+<script src="/new/app.js"></script>
 </body>
 </html>

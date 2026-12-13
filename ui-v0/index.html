@@ -1,0 +1,907 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>VoiceCare — Voice-first OPD intake</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Kannada:wght@500;600&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        cream: '#FAF6F0', line: '#DCE7E3', forest: '#0D5C50', teal: '#0F766E', mint: '#14B8A6',
+        amberbg: '#FEF3C7', amber: '#B45309', coralbg: '#FEE2E2', coral: '#B91C1C',
+        ink: '#17302B', muted: '#63736F', mist: '#EEF4F1'
+      },
+      fontFamily: { sans: ['Manrope', 'system-ui', 'sans-serif'], kn: ['"Noto Sans Kannada"', 'Manrope', 'sans-serif'] }
+    }
+  }
+}
+</script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<style>
+  :root { color-scheme: light; }
+  body { font-family: Manrope, system-ui, sans-serif; }
+  .tnum { font-variant-numeric: tabular-nums; }
+  .noscroll::-webkit-scrollbar { display: none; } .noscroll { scrollbar-width: none; }
+  [data-lucide] { width: 18px; height: 18px; stroke-width: 2; flex-shrink: 0; }
+  .i-sm [data-lucide], [data-lucide].i-sm { width: 14px; height: 14px; }
+  .i-lg [data-lucide], [data-lucide].i-lg { width: 22px; height: 22px; }
+
+  .screen { position: absolute; inset: 0; opacity: 0; pointer-events: none; transform: translateY(8px); transition: opacity .28s ease, transform .28s ease; }
+  .screen.on { opacity: 1; pointer-events: auto; transform: none; }
+  .scroller { position: absolute; inset: 0; overflow-y: auto; padding-top: 44px; }
+
+  /* recording rings */
+  .ring { position: absolute; inset: 0; border-radius: 9999px; border: 2px solid #14B8A6; opacity: 0; }
+  .live .ring { animation: ring 2.4s cubic-bezier(.2,.6,.3,1) infinite; }
+  .live .ring:nth-child(2) { animation-delay: .8s; } .live .ring:nth-child(3) { animation-delay: 1.6s; }
+  @keyframes ring { 0% { transform: scale(1); opacity: .55 } 100% { transform: scale(1.9); opacity: 0 } }
+  .bar { width: 4px; border-radius: 4px; background: #14B8A6; transition: height .12s ease; }
+
+  .spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg) } }
+  .pulse-dot { animation: pd 1.8s ease-in-out infinite; } @keyframes pd { 50% { opacity: .35 } }
+
+  .rise { animation: rise .5s cubic-bezier(.2,.7,.3,1) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: none } }
+
+  .trace-on { box-shadow: 0 0 0 2px #14B8A6, 0 8px 24px -12px rgba(13,92,80,.35); }
+  .src { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s ease; }
+  .trace-on .src { grid-template-rows: 1fr; }
+  .src > div { overflow: hidden; }
+  mark.hl { background: linear-gradient(transparent 55%, rgba(20,184,166,.35) 55%); color: inherit; padding: 0 1px; }
+
+  .switch { width: 46px; height: 28px; border-radius: 999px; background: #DCE7E3; position: relative; transition: background .2s; flex-shrink: 0; }
+  .switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 999px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: transform .2s; }
+  .switch[aria-checked="true"] { background: #0D5C50; } .switch[aria-checked="true"]::after { transform: translateX(18px); }
+
+  .reviewed-out { animation: rvo .5s ease forwards; } @keyframes rvo { to { opacity: .55; transform: translateX(6px) } }
+
+  details > summary { list-style: none; cursor: pointer; } details > summary::-webkit-details-marker { display: none; }
+  details[open] .chev { transform: rotate(180deg); }
+
+  /* accessibility modes */
+  .ts-l .scroller { zoom: 1.08; } .ts-s .scroller { zoom: .94; }
+  .hc .text-muted { color: #2E3D39 !important; } .hc .border-line { border-color: #8FA8A1 !important; } .hc .bg-cream { background: #fff !important; }
+  .calm *, .calm *::before, .calm *::after { animation-duration: 0s !important; animation-iteration-count: 1 !important; }
+  .calm .phone-inner { filter: saturate(.8); }
+
+  button:focus-visible, [role="tab"]:focus-visible, summary:focus-visible { outline: 2px solid #14B8A6; outline-offset: 2px; }
+</style>
+</head>
+<body class="bg-[#EFEAE1] text-ink min-h-screen">
+<main class="mx-auto max-w-5xl px-4 py-6 flex flex-col lg:flex-row gap-6 lg:items-start">
+
+  <!-- Side panel / screen index -->
+  <aside class="lg:w-72 lg:sticky lg:top-6 flex flex-col gap-4">
+    <div class="flex items-center gap-3">
+      <span class="w-10 h-10 rounded-2xl bg-forest grid place-items-center" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" stroke="#FAF6F0" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.5 11h1.5l1-2 2 4 1-2h1.5" stroke="#14B8A6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <div>
+        <h1 class="text-lg font-extrabold leading-tight">VoiceCare</h1>
+        <p class="text-xs text-muted">Android UI · 390 × 844 · interactive</p>
+      </div>
+    </div>
+    <p class="text-sm text-muted leading-relaxed text-pretty">Tap through the flow inside the phone, or jump to any screen. Try the mic on <b class="text-ink">Record</b> — it auto-stops on silence and walks through processing to the summary.</p>
+    <nav aria-label="Screens" class="flex flex-wrap gap-2" id="index"></nav>
+    <div class="flex items-center justify-between gap-3 rounded-2xl bg-white/70 border border-line px-4 py-3">
+      <div>
+        <p class="text-sm font-bold">Red-flag scenario</p>
+        <p class="text-xs text-muted">Show the emergency strip on Summary</p>
+      </div>
+      <button class="switch" role="switch" aria-checked="false" aria-label="Show red-flag scenario" id="rfToggle"></button>
+    </div>
+  </aside>
+
+  <!-- Phone -->
+  <div class="flex-1 flex justify-center" id="stage">
+    <div id="scaleWrap" style="width:414px;height:868px;">
+      <div id="phone" class="ts-m origin-top-left rounded-[48px] bg-[#1d2523] p-3 shadow-[0_40px_80px_-30px_rgba(23,48,43,.55)]" style="width:414px;height:868px;">
+        <div class="phone-inner relative w-[390px] h-[844px] rounded-[38px] overflow-hidden bg-cream">
+
+          <!-- Status bar -->
+          <div class="absolute top-0 inset-x-0 h-11 z-40 flex items-center justify-between px-6 text-[13px] font-semibold text-ink bg-cream/85 backdrop-blur">
+            <span class="tnum">10:42</span>
+            <span class="w-5 h-5 rounded-full bg-[#1d2523]" aria-hidden="true"></span>
+            <span class="flex items-center gap-1.5 i-sm"><i data-lucide="signal"></i><i data-lucide="wifi" id="wifiIcon"></i><i data-lucide="battery-medium"></i></span>
+          </div>
+
+          <!-- Demo-mode banner -->
+          <div id="demoBanner" class="hidden absolute top-11 inset-x-0 z-30 bg-amberbg text-amber text-xs font-bold px-5 py-1.5 flex items-center gap-2">
+            <i data-lucide="flask-conical" class="i-sm"></i> Demo mode · sample patients only, nothing is saved
+          </div>
+
+          <!-- ========== 1. WELCOME ========== -->
+          <section class="screen" data-screen="welcome" aria-label="Welcome">
+            <div class="scroller noscroll flex flex-col px-6 pb-8">
+              <div class="flex-1 flex flex-col justify-center items-start gap-6 pt-10">
+                <span class="w-20 h-20 rounded-[28px] bg-forest grid place-items-center rise" aria-hidden="true">
+                  <svg width="44" height="44" viewBox="0 0 24 24" fill="none"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" stroke="#FAF6F0" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.5 11h1.5l1-2 2 4 1-2h1.5" stroke="#14B8A6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </span>
+                <div class="rise" style="animation-delay:.08s">
+                  <p class="text-sm font-bold text-teal tracking-wide mb-3">VoiceCare</p>
+                  <h2 class="text-[40px] leading-[1.05] font-extrabold tracking-tight text-balance">Record in any language. <span class="text-teal">Read in English.</span></h2>
+                </div>
+                <p class="text-base text-muted leading-relaxed rise" style="animation-delay:.16s">Patients speak Kannada, Hindi, Tamil, Telugu — or a mix. You get a clean 8-section intake summary before they sit down.</p>
+                <div class="flex flex-wrap gap-2 rise" style="animation-delay:.24s">
+                  <span class="text-xs font-semibold px-3 py-1.5 rounded-full bg-white border border-line">ಕನ್ನಡ</span>
+                  <span class="text-xs font-semibold px-3 py-1.5 rounded-full bg-white border border-line">हिन्दी</span>
+                  <span class="text-xs font-semibold px-3 py-1.5 rounded-full bg-white border border-line">தமிழ்</span>
+                  <span class="text-xs font-semibold px-3 py-1.5 rounded-full bg-white border border-line">తెలుగు</span>
+                  <span class="text-xs font-semibold px-3 py-1.5 rounded-full bg-white border border-line">Kanglish</span>
+                </div>
+              </div>
+              <div class="flex flex-col gap-3 rise" style="animation-delay:.32s">
+                <p class="flex items-center gap-2 text-xs font-semibold text-muted justify-center"><i data-lucide="shield-check" class="i-sm text-teal"></i> Private by design · Never diagnoses</p>
+                <button onclick="go('home')" class="h-16 rounded-full bg-forest text-cream text-lg font-bold flex items-center justify-center gap-2 active:scale-[.98] transition">Start in Guest Mode <i data-lucide="arrow-right"></i></button>
+                <button class="h-12 text-sm font-semibold text-teal">Sign in with Email or Google</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- ========== 2. HOME ========== -->
+          <section class="screen" data-screen="home" aria-label="Home">
+            <div class="scroller noscroll px-5 pb-32">
+              <header class="flex items-center justify-between pt-4 pb-5">
+                <div>
+                  <p class="text-sm text-muted">Good morning,</p>
+                  <h2 class="text-2xl font-extrabold tracking-tight">Dr. Kavya Nair</h2>
+                </div>
+                <button onclick="go('settings')" class="flex items-center gap-2 h-9 px-3 rounded-full bg-white border border-line text-xs font-bold">
+                  <span class="w-2 h-2 rounded-full bg-mint pulse-dot"></span> Server Ready · <span class="tnum">180ms</span>
+                </button>
+              </header>
+
+              <div class="rounded-[28px] bg-forest text-cream p-5 flex flex-col gap-5">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-semibold text-cream/70">Active patient</span>
+                  <button onclick="go('patients')" class="flex items-center gap-2 h-9 pl-1 pr-3 rounded-full bg-cream/10 text-sm font-bold">
+                    <span class="w-7 h-7 rounded-full bg-mint text-forest grid place-items-center text-[11px] font-extrabold">RG</span> Ramesh Gowda · 42M <i data-lucide="chevron-down" class="i-sm"></i>
+                  </button>
+                </div>
+                <p class="text-[15px] leading-relaxed text-cream/80">Hand the phone to the patient. They speak; you read in English.</p>
+                <button onclick="go('record')" class="h-16 rounded-full bg-cream text-forest text-lg font-extrabold flex items-center justify-center gap-3 active:scale-[.98] transition">
+                  <span class="w-10 h-10 rounded-full bg-mint grid place-items-center text-forest"><i data-lucide="mic"></i></span> New Consultation
+                </button>
+              </div>
+
+              <div class="grid grid-cols-3 gap-3 mt-4">
+                <div class="rounded-2xl bg-white border border-line p-3"><i data-lucide="users" class="text-teal i-sm"></i><p class="text-2xl font-extrabold tnum mt-2">48</p><p class="text-xs text-muted font-semibold">Patients</p></div>
+                <div class="rounded-2xl bg-white border border-line p-3"><i data-lucide="calendar-check" class="text-teal i-sm"></i><p class="text-2xl font-extrabold tnum mt-2">12</p><p class="text-xs text-muted font-semibold">Today</p></div>
+                <div class="rounded-2xl bg-white border border-line p-3"><i data-lucide="clipboard-list" class="text-amber i-sm"></i><p class="text-2xl font-extrabold tnum mt-2">3</p><p class="text-xs text-muted font-semibold">To review</p></div>
+              </div>
+
+              <div class="flex items-center justify-between mt-7 mb-3">
+                <h3 class="text-base font-extrabold">Recent visits</h3>
+                <button onclick="go('history')" class="text-sm font-bold text-teal">See all</button>
+              </div>
+              <ul class="flex flex-col gap-2">
+                <li><button onclick="go('summary')" class="w-full text-left rounded-2xl bg-white border border-line border-l-4 border-l-coral p-3.5 flex items-center gap-3">
+                  <span class="w-10 h-10 rounded-full bg-coralbg text-coral grid place-items-center text-xs font-extrabold">LD</span>
+                  <span class="flex-1 min-w-0"><span class="block text-sm font-bold">Lakshmi Devi · 67F</span><span class="block text-xs text-muted truncate">Chest pain, sweating · 10:31</span></span>
+                  <span class="text-[11px] font-extrabold px-2 py-1 rounded-full bg-coralbg text-coral flex items-center gap-1"><i data-lucide="triangle-alert" class="i-sm"></i>Red flag</span>
+                </button></li>
+                <li><button onclick="go('summary')" class="w-full text-left rounded-2xl bg-white border border-line p-3.5 flex items-center gap-3">
+                  <span class="w-10 h-10 rounded-full bg-mist text-forest grid place-items-center text-xs font-extrabold">RG</span>
+                  <span class="flex-1 min-w-0"><span class="block text-sm font-bold">Ramesh Gowda · 42M</span><span class="block text-xs text-muted truncate">Fever 3 days, mild cough · 10:18</span></span>
+                  <span class="text-[11px] font-bold px-2 py-1 rounded-full bg-amberbg text-amber">To review</span>
+                </button></li>
+                <li><button onclick="go('summary')" class="w-full text-left rounded-2xl bg-white border border-line p-3.5 flex items-center gap-3">
+                  <span class="w-10 h-10 rounded-full bg-mist text-forest grid place-items-center text-xs font-extrabold">PS</span>
+                  <span class="flex-1 min-w-0"><span class="block text-sm font-bold">Priya Sharma · 29F</span><span class="block text-xs text-muted truncate">Headache, dizziness · 09:52</span></span>
+                  <i data-lucide="circle-check" class="text-teal"></i>
+                </button></li>
+              </ul>
+
+              <div class="flex gap-2 mt-4">
+                <button onclick="go('doctor')" class="flex-1 h-12 rounded-full bg-white border border-line text-sm font-bold flex items-center justify-center gap-2"><i data-lucide="stethoscope" class="i-sm text-teal"></i>Doctor View</button>
+                <button onclick="go('record')" class="flex-1 h-12 rounded-full bg-amberbg text-amber text-sm font-bold flex items-center justify-center gap-2"><i data-lucide="play" class="i-sm"></i>Try Demo Sample</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- ========== 3. PATIENTS ========== -->
+          <section class="screen" data-screen="patients" aria-label="Patients">
+            <div class="scroller noscroll px-5 pb-32">
+              <header class="flex items-center justify-between pt-4 pb-4">
+                <h2 class="text-2xl font-extrabold tracking-tight">Patients</h2>
+                <span class="text-xs font-bold text-muted tnum">48 total</span>
+              </header>
+              <label class="h-12 rounded-full bg-white border border-line flex items-center gap-2 px-4 text-muted mb-4">
+                <i data-lucide="search" class="i-sm"></i><input class="flex-1 bg-transparent outline-none text-sm text-ink placeholder:text-muted" placeholder="Search name or phone" />
+              </label>
+              <ul class="flex flex-col gap-3">
+                <li class="rounded-3xl bg-white border-2 border-teal p-4 flex flex-col gap-3">
+                  <div class="flex items-center gap-3">
+                    <span class="w-12 h-12 rounded-full bg-forest text-cream grid place-items-center font-extrabold">RG</span>
+                    <div class="flex-1"><p class="font-extrabold">Ramesh Gowda</p><p class="text-xs text-muted font-semibold">42 · Male · +91 98450 21733</p></div>
+                    <span class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-forest text-cream flex items-center gap-1"><i data-lucide="check" class="i-sm"></i>Active</span>
+                  </div>
+                  <div class="flex flex-wrap gap-2">
+                    <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-mist text-forest flex items-center gap-1"><i data-lucide="droplet" class="i-sm"></i>B+</span>
+                    <span class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-coralbg text-coral flex items-center gap-1"><i data-lucide="shield-alert" class="i-sm"></i>Allergy: Penicillin</span>
+                    <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-mist text-forest">Type 2 diabetes</span>
+                  </div>
+                  <button onclick="go('history')" class="flex items-center justify-between rounded-2xl bg-cream px-3 py-2.5 text-left">
+                    <span><span class="block text-[11px] font-bold text-muted">History & symptoms</span><span class="block text-sm font-semibold">Fever · Cough · last visit today</span></span><i data-lucide="chevron-right" class="text-muted"></i>
+                  </button>
+                </li>
+                <li class="rounded-3xl bg-white border border-line p-4 flex flex-col gap-3">
+                  <div class="flex items-center gap-3">
+                    <span class="w-12 h-12 rounded-full bg-mist text-forest grid place-items-center font-extrabold">LD</span>
+                    <div class="flex-1"><p class="font-extrabold">Lakshmi Devi</p><p class="text-xs text-muted font-semibold">67 · Female · +91 94481 50290</p></div>
+                    <button class="h-9 px-3 rounded-full border border-line text-xs font-bold">Select</button>
+                  </div>
+                  <div class="flex flex-wrap gap-2">
+                    <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-mist text-forest flex items-center gap-1"><i data-lucide="droplet" class="i-sm"></i>O+</span>
+                    <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-mist text-forest">Hypertension</span>
+                  </div>
+                </li>
+                <li class="rounded-3xl bg-white border border-line p-4 flex items-center gap-3">
+                  <span class="w-12 h-12 rounded-full bg-mist text-forest grid place-items-center font-extrabold">AK</span>
+                  <div class="flex-1"><p class="font-extrabold">Arjun Kumar</p><p class="text-xs text-muted font-semibold">8 · Male · via Meena Kumar</p></div>
+                  <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-mist text-forest flex items-center gap-1"><i data-lucide="droplet" class="i-sm"></i>A+</span>
+                </li>
+              </ul>
+            </div>
+            <button onclick="openSheet(true)" class="absolute right-5 bottom-28 z-20 h-14 pl-4 pr-5 rounded-full bg-forest text-cream font-bold flex items-center gap-2 shadow-lg"><i data-lucide="user-plus"></i>New patient</button>
+
+            <!-- Bottom sheet -->
+            <div id="sheetScrim" onclick="openSheet(false)" class="absolute inset-0 z-40 bg-ink/30 opacity-0 pointer-events-none transition-opacity"></div>
+            <div id="sheet" role="dialog" aria-label="New patient" class="absolute inset-x-0 bottom-0 z-50 rounded-t-[32px] bg-white px-5 pt-3 pb-6 translate-y-full transition-transform duration-300">
+              <div class="w-10 h-1.5 rounded-full bg-line mx-auto mb-4"></div>
+              <div class="flex items-center justify-between mb-4">
+                <h3 class="text-xl font-extrabold">New patient</h3>
+                <button onclick="openSheet(false)" aria-label="Close" class="w-10 h-10 rounded-full bg-cream grid place-items-center"><i data-lucide="x"></i></button>
+              </div>
+              <div class="flex flex-col gap-3">
+                <label class="flex flex-col gap-1"><span class="text-xs font-bold text-muted">Full name</span><input class="h-12 rounded-2xl border border-line px-4 text-sm font-semibold outline-none focus:border-teal" value="Suresh Rao" /></label>
+                <div class="grid grid-cols-3 gap-2">
+                  <label class="flex flex-col gap-1"><span class="text-xs font-bold text-muted">Age</span><input class="h-12 rounded-2xl border border-line px-4 text-sm font-semibold tnum outline-none focus:border-teal" value="55" /></label>
+                  <label class="flex flex-col gap-1"><span class="text-xs font-bold text-muted">Sex</span><select class="h-12 rounded-2xl border border-line px-3 text-sm font-semibold bg-white"><option>Male</option><option>Female</option><option>Other</option></select></label>
+                  <label class="flex flex-col gap-1"><span class="text-xs font-bold text-muted">Blood</span><select class="h-12 rounded-2xl border border-line px-3 text-sm font-semibold bg-white"><option>B+</option><option>O+</option><option>A+</option></select></label>
+                </div>
+                <label class="flex flex-col gap-1"><span class="text-xs font-bold text-muted">Allergies</span><input class="h-12 rounded-2xl border border-line px-4 text-sm font-semibold outline-none focus:border-teal" placeholder="e.g. Sulfa drugs" /></label>
+                <div>
+                  <p class="text-xs font-bold text-muted mb-2">Prescription attachments <span class="tnum">(3/6)</span></p>
+                  <div class="flex gap-2">
+                    <button class="w-16 h-16 rounded-2xl bg-cream border border-line flex flex-col items-center justify-center gap-1 text-[10px] font-bold text-forest"><i data-lucide="camera"></i>Camera</button>
+                    <button class="w-16 h-16 rounded-2xl bg-cream border border-line flex flex-col items-center justify-center gap-1 text-[10px] font-bold text-forest"><i data-lucide="image"></i>Photos</button>
+                    <button class="w-16 h-16 rounded-2xl bg-cream border border-line flex flex-col items-center justify-center gap-1 text-[10px] font-bold text-forest"><i data-lucide="file-text"></i>PDF</button>
+                    <span class="w-px bg-line mx-1"></span>
+                    <span class="w-14 h-16 rounded-xl bg-mist border border-line flex flex-col p-1.5 gap-1" aria-label="Prescription photo"><span class="h-1 w-8 bg-teal/40 rounded"></span><span class="h-1 w-6 bg-teal/30 rounded"></span><span class="h-1 w-9 bg-teal/30 rounded"></span><span class="h-1 w-5 bg-teal/30 rounded"></span></span>
+                    <span class="w-14 h-16 rounded-xl bg-coralbg border border-line grid place-items-center text-[10px] font-extrabold text-coral" aria-label="PDF file">PDF</span>
+                  </div>
+                </div>
+                <button onclick="openSheet(false)" class="h-14 mt-2 rounded-full bg-forest text-cream font-bold">Save patient</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- ========== 4. RECORD ========== -->
+          <section class="screen" data-screen="record" aria-label="Voice record">
+            <div class="scroller noscroll px-5 pb-6 flex flex-col">
+              <header class="flex items-center justify-between pt-3">
+                <button onclick="stopRec();go('home')" aria-label="Back" class="w-11 h-11 rounded-full bg-white border border-line grid place-items-center"><i data-lucide="arrow-left"></i></button>
+                <span class="flex items-center gap-2 h-9 pl-1 pr-3 rounded-full bg-white border border-line text-sm font-bold"><span class="w-7 h-7 rounded-full bg-mist text-forest grid place-items-center text-[11px] font-extrabold">RG</span>Ramesh · 42M</span>
+                <button onclick="go('record');startDemo()" class="h-9 px-3 rounded-full bg-amberbg text-amber text-xs font-extrabold flex items-center gap-1"><i data-lucide="play" class="i-sm"></i>Sample</button>
+              </header>
+
+              <div class="flex justify-center mt-5">
+                <div class="flex gap-1 p-1 rounded-full bg-white border border-line text-xs font-bold overflow-x-auto noscroll" role="tablist" aria-label="Language" id="langPills">
+                  <button role="tab" aria-selected="true" class="h-9 px-3 rounded-full bg-forest text-cream flex items-center gap-1 whitespace-nowrap"><i data-lucide="languages" class="i-sm"></i>Auto-detect</button>
+                  <button role="tab" aria-selected="false" class="h-9 px-3 rounded-full whitespace-nowrap">Kannada</button>
+                  <button role="tab" aria-selected="false" class="h-9 px-3 rounded-full whitespace-nowrap">Hindi</button>
+                  <button role="tab" aria-selected="false" class="h-9 px-3 rounded-full whitespace-nowrap">English</button>
+                  <button role="tab" aria-selected="false" class="h-9 px-3 rounded-full whitespace-nowrap">+4</button>
+                </div>
+              </div>
+
+              <div class="flex-1 flex flex-col items-center justify-center gap-5">
+                <p id="recState" class="text-sm font-bold text-muted h-5" aria-live="polite">Tap the mic and hand the phone over</p>
+                <p id="timer" class="text-6xl font-extrabold tnum tracking-tight text-forest">00:00</p>
+                <div id="wave" class="h-16 flex items-center gap-[5px]" aria-hidden="true"></div>
+                <p id="liveText" class="min-h-[48px] text-center text-[15px] leading-relaxed text-ink/80 px-4 italic"></p>
+              </div>
+
+              <div class="flex flex-col items-center gap-4 pb-2">
+                <div class="relative w-[132px] h-[132px]" id="micWrap">
+                  <span class="ring"></span><span class="ring"></span><span class="ring"></span>
+                  <svg id="silenceRing" class="absolute -inset-2 w-[148px] h-[148px] -rotate-90 opacity-0 transition-opacity" viewBox="0 0 148 148" aria-hidden="true"><circle cx="74" cy="74" r="70" fill="none" stroke="#FEF3C7" stroke-width="5"/><circle id="silenceArc" cx="74" cy="74" r="70" fill="none" stroke="#B45309" stroke-width="5" stroke-linecap="round" stroke-dasharray="440" stroke-dashoffset="440"/></svg>
+                  <button id="micBtn" onclick="toggleRec()" aria-label="Start recording" class="relative w-full h-full rounded-full bg-forest text-cream grid place-items-center shadow-[0_20px_40px_-16px_rgba(13,92,80,.8)] active:scale-95 transition">
+                    <svg id="micIco" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><path d="M12 18v4"/></svg>
+                  </button>
+                </div>
+                <p class="text-sm font-semibold text-muted">Speak in any language · Stops when you pause</p>
+                <details class="w-full rounded-3xl bg-white border border-line">
+                  <summary class="h-12 px-4 flex items-center justify-between text-sm font-bold"><span class="flex items-center gap-2"><i data-lucide="keyboard" class="i-sm text-teal"></i>Type instead</span><i data-lucide="chevron-down" class="chev i-sm transition"></i></summary>
+                  <div class="px-4 pb-4"><textarea class="w-full h-20 rounded-2xl bg-cream p-3 text-sm outline-none" placeholder="Type what the patient says, in any language"></textarea></div>
+                </details>
+                <p class="text-xs text-muted flex items-center gap-1.5"><i data-lucide="lock" class="i-sm"></i>Draft saved on device · Audio cleared after transcription</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- ========== 5. PROCESSING ========== -->
+          <section class="screen" data-screen="processing" aria-label="Processing">
+            <div class="scroller noscroll px-6 flex flex-col justify-center">
+              <div class="flex flex-col gap-8 -mt-10">
+                <div>
+                  <p class="text-sm font-bold text-teal mb-2">00:14 recorded · Kanglish detected</p>
+                  <h2 class="text-3xl font-extrabold tracking-tight leading-tight text-balance">Preparing Ramesh&apos;s summary</h2>
+                </div>
+                <ol class="relative flex flex-col gap-7" id="steps">
+                  <span class="absolute left-[19px] top-6 bottom-6 w-0.5 bg-line" aria-hidden="true"></span>
+                  <li class="step relative flex items-center gap-4"><span class="dot w-10 h-10 rounded-full bg-white border-2 border-line grid place-items-center z-10 transition-all"></span><span><span class="block font-bold">Transcribing patient&apos;s speech…</span><span class="block text-xs text-muted">Kannada + English, 2 speakers</span></span></li>
+                  <li class="step relative flex items-center gap-4"><span class="dot w-10 h-10 rounded-full bg-white border-2 border-line grid place-items-center z-10 transition-all"></span><span><span class="block font-bold">Structuring 8 English clinical sections…</span><span class="block text-xs text-muted">Only what the patient said</span></span></li>
+                  <li class="step relative flex items-center gap-4"><span class="dot w-10 h-10 rounded-full bg-white border-2 border-line grid place-items-center z-10 transition-all"></span><span><span class="block font-bold">Checking red-flag safety & negation…</span><span class="block text-xs text-muted">&ldquo;chest pain illa&rdquo; → denied</span></span></li>
+                </ol>
+                <p class="rounded-2xl bg-white border border-line p-4 text-sm leading-relaxed text-muted"><span class="font-kn">&ldquo;nange mooru dinagalinda jwara ide, chest pain illa&rdquo;</span><br /><span class="text-ink font-semibold">→ Fever for 3 days. Denies chest pain.</span></p>
+              </div>
+            </div>
+          </section>
+
+          <!-- ========== 6. SUMMARY ========== -->
+          <section class="screen" data-screen="summary" aria-label="Clinical summary">
+            <div class="scroller noscroll px-4 pb-28">
+              <header class="flex items-center gap-3 pt-3 pb-3">
+                <button onclick="go('home')" aria-label="Back" class="w-11 h-11 rounded-full bg-white border border-line grid place-items-center"><i data-lucide="arrow-left"></i></button>
+                <div class="flex-1"><h2 class="text-lg font-extrabold leading-tight">Ramesh Gowda · 42M</h2><p class="text-xs text-muted font-semibold">Today 10:18 · Kanglish · 00:14</p></div>
+                <span class="text-[11px] font-bold px-2 py-1 rounded-full bg-mist text-forest">Draft</span>
+              </header>
+
+              <!-- Read-back -->
+              <div class="rounded-3xl bg-white border border-line p-3 flex flex-col gap-3">
+                <div class="flex items-center justify-between px-1">
+                  <span class="text-xs font-extrabold text-amber flex items-center gap-1.5"><i data-lucide="repeat" class="i-sm"></i>READ-BACK CHECK</span>
+                  <span class="text-[11px] text-muted font-semibold">Confirm before saving</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <button class="h-12 rounded-2xl bg-cream text-sm font-bold flex items-center justify-center gap-2"><i data-lucide="volume-2" class="i-sm text-teal"></i>Tap to hear <span class="text-muted font-semibold">ಕನ್ನಡ</span></button>
+                  <button class="h-12 rounded-2xl bg-cream text-sm font-bold flex items-center justify-center gap-2"><i data-lucide="audio-lines" class="i-sm text-teal"></i>Read aloud</button>
+                </div>
+                <button id="confirmBtn" onclick="toggleConfirm()" aria-pressed="false" class="h-12 rounded-2xl border-2 border-dashed border-line text-sm font-bold flex items-center justify-center gap-2 transition-all">
+                  <span id="confirmDot" class="w-6 h-6 rounded-full border-2 border-line grid place-items-center transition-all"></span><span id="confirmLbl">Patient confirmed?</span>
+                </button>
+              </div>
+
+              <!-- Red flag strip -->
+              <div id="redflag" class="hidden mt-3 rounded-3xl bg-coralbg p-4 flex flex-col gap-3 rise">
+                <p class="text-coral font-extrabold flex items-center gap-2"><i data-lucide="siren"></i>Emergency sign stated</p>
+                <p class="text-sm text-coral/90 font-semibold leading-relaxed">Patient said: &ldquo;chest pain since morning, sweating a lot.&rdquo; Escalate now.</p>
+                <div class="grid grid-cols-2 gap-2">
+                  <a href="tel:108" class="h-12 rounded-full bg-coral text-coralbg font-extrabold flex items-center justify-center gap-2"><i data-lucide="phone" class="i-sm"></i>Call 108</a>
+                  <a href="tel:112" class="h-12 rounded-full bg-white text-coral border border-coral/30 font-extrabold flex items-center justify-center gap-2"><i data-lucide="phone" class="i-sm"></i>Call 112</a>
+                </div>
+              </div>
+              <p id="safeNote" class="mt-3 px-1 text-xs font-semibold text-muted flex items-center gap-1.5"><i data-lucide="shield-check" class="i-sm text-teal"></i>Safety check passed · &ldquo;chest pain illa&rdquo; read as denied, not flagged</p>
+
+              <p class="mt-4 mb-2 px-1 text-xs font-bold text-muted flex items-center gap-1.5"><i data-lucide="pointer" class="i-sm"></i>Tap any card to highlight the patient&apos;s exact words</p>
+
+              <div class="grid grid-cols-2 gap-2.5" id="cards">
+                <button class="card col-span-2 text-left rounded-3xl bg-white border border-line p-4 transition-shadow trace-on">
+                  <span class="text-[11px] font-extrabold text-teal tracking-wide">1 · MAIN HEALTH CONCERN</span>
+                  <span class="block text-xl font-extrabold leading-snug mt-1">Fever for 3 days, worse at night</span>
+                  <span class="src"><div><span class="mt-3 flex gap-2 rounded-2xl bg-mist p-3 text-sm leading-relaxed"><i data-lucide="quote" class="i-sm text-teal mt-0.5"></i><span class="font-kn">&ldquo;nange <mark class="hl">mooru dinagalinda jwara ide</mark>, raatri jaasti aagatte&rdquo;</span></span></div></span>
+                </button>
+                <button class="card col-span-2 text-left rounded-3xl bg-white border border-line p-4 transition-shadow">
+                  <span class="text-[11px] font-extrabold text-teal tracking-wide">2 · SYMPTOMS</span>
+                  <span class="mt-2 flex flex-wrap gap-1.5">
+                    <span class="text-sm font-bold px-3 py-1.5 rounded-full bg-forest text-cream">Fever</span>
+                    <span class="text-sm font-bold px-3 py-1.5 rounded-full bg-forest text-cream">Mild cough</span>
+                    <span class="text-sm font-bold px-3 py-1.5 rounded-full bg-forest text-cream">Headache</span>
+                    <span class="text-sm font-semibold px-3 py-1.5 rounded-full border border-dashed border-line text-muted line-through decoration-muted/60">Chest pain · denied</span>
+                  </span>
+                  <span class="src"><div><span class="mt-3 flex gap-2 rounded-2xl bg-mist p-3 text-sm leading-relaxed"><i data-lucide="quote" class="i-sm text-teal mt-0.5"></i><span class="font-kn">&ldquo;<mark class="hl">swalpa kemmu ide</mark>, <mark class="hl">tale novu</mark> bartide, <mark class="hl">chest pain illa</mark>&rdquo;</span></span></div></span>
+                </button>
+                <button class="card text-left rounded-3xl bg-white border border-line p-4 transition-shadow">
+                  <span class="text-[11px] font-extrabold text-teal tracking-wide">3 · DURATION</span>
+                  <span class="block text-3xl font-extrabold tnum mt-1">3 <span class="text-base">days</span></span>
+                  <span class="block text-xs text-muted font-semibold">Since Wed evening</span>
+                  <span class="src"><div><span class="mt-2 block rounded-xl bg-mist p-2 text-xs font-kn">&ldquo;<mark class="hl">mooru dina</mark>&rdquo;</span></div></span>
+                </button>
+                <button class="card text-left rounded-3xl bg-white border border-line p-4 transition-shadow">
+                  <span class="text-[11px] font-extrabold text-teal tracking-wide">4 · SEVERITY</span>
+                  <span class="block text-3xl font-extrabold mt-1">Moderate</span>
+                  <span class="block text-xs text-muted font-semibold">Can work, tired by noon</span>
+                  <span class="src"><div><span class="mt-2 block rounded-xl bg-mist p-2 text-xs font-kn">&ldquo;<mark class="hl">kelsa maadbahudu</mark>, aadre sustu&rdquo;</span></div></span>
+                </button>
+                <button class="card text-left rounded-3xl bg-white border border-line p-4 transition-shadow">
+                  <span class="text-[11px] font-extrabold text-teal tracking-wide">5 · MEDICAL HISTORY</span>
+                  <span class="block text-sm font-bold mt-1.5 leading-snug">Type 2 diabetes, 4 yrs</span>
+                  <span class="src"><div><span class="mt-2 block rounded-xl bg-mist p-2 text-xs font-kn">&ldquo;<mark class="hl">sugar ide</mark>, naalku varsha&rdquo;</span></div></span>
+                </button>
+                <button class="card text-left rounded-3xl bg-white border border-line p-4 transition-shadow">
+                  <span class="text-[11px] font-extrabold text-teal tracking-wide">6 · MEDICATIONS</span>
+                  <span class="block text-sm font-bold mt-1.5 leading-snug">Metformin 500 mg · Paracetamol (self, yesterday)</span>
+                  <span class="src"><div><span class="mt-2 block rounded-xl bg-mist p-2 text-xs font-kn">&ldquo;<mark class="hl">metformin tagotini</mark>, ninne <mark class="hl">dolo</mark>&rdquo;</span></div></span>
+                </button>
+                <button class="card col-span-2 text-left rounded-3xl bg-white border border-line p-4 transition-shadow">
+                  <span class="text-[11px] font-extrabold text-teal tracking-wide">7 · ADDITIONAL OBSERVATIONS</span>
+                  <span class="block text-sm font-semibold mt-1.5 text-muted italic">Not mentioned by patient</span>
+                </button>
+                <button class="card col-span-2 text-left rounded-3xl bg-white border border-line p-4 transition-shadow">
+                  <span class="text-[11px] font-extrabold text-teal tracking-wide">8 · QUESTIONS FOR DOCTOR</span>
+                  <span class="block text-sm font-bold mt-1.5 leading-relaxed">&ldquo;Is this dengue? Do I need a blood test?&rdquo;</span>
+                  <span class="src"><div><span class="mt-2 block rounded-xl bg-mist p-2 text-xs font-kn">&ldquo;<mark class="hl">dengue aa?</mark> <mark class="hl">blood test beka?</mark>&rdquo;</span></div></span>
+                </button>
+              </div>
+
+              <!-- AI suggestions -->
+              <div class="mt-4 rounded-3xl bg-amberbg p-4 border border-amber/20">
+                <div class="flex items-center justify-between">
+                  <p class="text-sm font-extrabold text-amber flex items-center gap-1.5"><i data-lucide="sparkles" class="i-sm"></i>Possible symptoms to ask about</p>
+                  <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber text-amberbg">AI</span>
+                </div>
+                <p class="text-xs text-amber/90 font-semibold mt-1 flex items-center gap-1"><i data-lucide="shield" class="i-sm"></i>AI suggestions to confirm — never mixed into patient&apos;s words</p>
+                <div class="flex flex-wrap gap-2 mt-3" id="aiChips">
+                  <button class="h-10 px-3.5 rounded-full bg-white/80 border border-amber/25 text-sm font-bold text-amber">Body ache</button>
+                  <button class="h-10 px-3.5 rounded-full bg-white/80 border border-amber/25 text-sm font-bold text-amber">Chills</button>
+                  <button class="h-10 px-3.5 rounded-full bg-white/80 border border-amber/25 text-sm font-bold text-amber">Rash</button>
+                  <button class="h-10 px-3.5 rounded-full bg-white/80 border border-amber/25 text-sm font-bold text-amber">Eye pain</button>
+                  <button class="h-10 px-3.5 rounded-full bg-white/80 border border-amber/25 text-sm font-bold text-amber">Breathlessness</button>
+                  <button class="h-10 px-3.5 rounded-full bg-white/80 border border-amber/25 text-sm font-bold text-amber">Low urine</button>
+                </div>
+              </div>
+            </div>
+            <div class="absolute inset-x-3 bottom-4 z-20 rounded-[28px] bg-white/85 backdrop-blur-xl border border-line p-2 grid grid-cols-[1.4fr_1fr_1fr] gap-2 shadow-[0_12px_30px_-12px_rgba(23,48,43,.35)]">
+              <button onclick="go('followup')" class="h-14 rounded-[22px] bg-forest text-cream text-sm font-bold flex items-center justify-center gap-2"><i data-lucide="messages-square" class="i-sm"></i>Follow-up voice</button>
+              <button onclick="go('edit')" class="h-14 rounded-[22px] bg-cream text-sm font-bold flex items-center justify-center gap-1.5"><i data-lucide="pencil" class="i-sm"></i>Edit</button>
+              <button onclick="go('edit')" class="h-14 rounded-[22px] bg-cream text-sm font-bold flex items-center justify-center gap-1.5"><i data-lucide="share-2" class="i-sm"></i>PDF</button>
+            </div>
+          </section>
+
+          <!-- ========== 7. FOLLOW-UP ========== -->
+          <section class="screen" data-screen="followup" aria-label="Follow-up voice chat">
+            <div class="scroller noscroll px-4 pb-48" id="chatScroll">
+              <header class="flex items-center gap-3 pt-3 pb-3 sticky top-0 bg-cream z-10">
+                <button onclick="go('summary')" aria-label="Back" class="w-11 h-11 rounded-full bg-white border border-line grid place-items-center"><i data-lucide="arrow-left"></i></button>
+                <div class="flex-1"><h2 class="text-lg font-extrabold leading-tight">Follow-up</h2><p class="text-xs text-muted font-semibold">Doctor · English ⇄ Patient · ಕನ್ನಡ</p></div>
+              </header>
+              <div class="flex flex-col gap-4" id="chat">
+                <div class="self-end max-w-[80%] flex flex-col items-end gap-1">
+                  <span class="text-[11px] font-bold text-muted">Dr. Kavya · English</span>
+                  <p class="rounded-3xl rounded-br-lg bg-forest text-cream px-4 py-3 text-[15px] leading-relaxed">Do you have chills or body ache?</p>
+                </div>
+                <div class="max-w-[90%] flex flex-col gap-1">
+                  <span class="text-[11px] font-bold text-muted">For patient · ಕನ್ನಡ</span>
+                  <div class="rounded-3xl rounded-bl-lg bg-white border-2 border-mint/40 p-4 flex flex-col gap-3">
+                    <p class="font-kn text-xl font-semibold leading-relaxed text-ink">ನಿಮಗೆ ಚಳಿ ಅಥವಾ ಮೈ ಕೈ ನೋವು ಇದೆಯಾ?</p>
+                    <button onclick="playTTS(this)" class="self-start h-11 px-4 rounded-full bg-mint/15 text-forest font-bold text-sm flex items-center gap-2"><i data-lucide="volume-2" class="i-sm"></i><span>Tap to hear</span><span class="tts-wave hidden flex items-end gap-0.5 h-4"></span></button>
+                  </div>
+                </div>
+                <div class="max-w-[90%] flex flex-col gap-1">
+                  <span class="text-[11px] font-bold text-muted">Ramesh · spoke ಕನ್ನಡ</span>
+                  <div class="rounded-3xl rounded-bl-lg bg-mist px-4 py-3">
+                    <p class="font-kn text-base text-ink/80">ಹೌದು, ರಾತ್ರಿ ಚಳಿ ಬರುತ್ತೆ, ಮೈ ನೋವು ಇದೆ</p>
+                    <p class="mt-2 pt-2 border-t border-line text-[15px] font-bold leading-relaxed flex gap-2"><i data-lucide="languages" class="i-sm text-teal mt-1"></i>Yes, I get chills at night, and I have body ache.</p>
+                  </div>
+                  <span class="text-[11px] font-bold text-teal flex items-center gap-1"><i data-lucide="check" class="i-sm"></i>Chills, Body ache moved from AI suggestions → patient-stated</span>
+                </div>
+              </div>
+            </div>
+            <div class="absolute inset-x-0 bottom-0 z-20 bg-cream/90 backdrop-blur-xl border-t border-line px-4 pt-3 pb-5 flex flex-col gap-3">
+              <div class="flex gap-2">
+                <label class="flex-1 h-12 rounded-full bg-white border border-line flex items-center px-4"><span class="sr-only">Doctor question</span><input id="docQ" class="flex-1 bg-transparent outline-none text-sm" placeholder="Ask in English…" value="Any rash or pain behind the eyes?" /></label>
+                <button onclick="sendQ()" aria-label="Send question" class="w-12 h-12 rounded-full bg-forest text-cream grid place-items-center"><i data-lucide="send"></i></button>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button onclick="sendQ()" class="h-12 rounded-full bg-white border border-line text-sm font-bold flex items-center justify-center gap-2"><i data-lucide="mic" class="i-sm text-teal"></i>Doctor speaks</button>
+                <button onclick="patientAnswer()" class="h-12 rounded-full bg-mint/20 text-forest text-sm font-bold flex items-center justify-center gap-2"><i data-lucide="mic" class="i-sm"></i>Patient answers</button>
+              </div>
+              <button onclick="go('summary')" class="h-14 rounded-full bg-forest text-cream font-bold flex items-center justify-center gap-2"><i data-lucide="file-check-2" class="i-sm"></i>Finish & update same report</button>
+            </div>
+          </section>
+
+          <!-- ========== 8. EDIT + PDF ========== -->
+          <section class="screen" data-screen="edit" aria-label="Edit and PDF preview">
+            <div class="scroller noscroll px-4 pb-48">
+              <header class="flex items-center gap-3 pt-3 pb-4">
+                <button onclick="go('summary')" aria-label="Back" class="w-11 h-11 rounded-full bg-white border border-line grid place-items-center"><i data-lucide="arrow-left"></i></button>
+                <div class="flex-1"><h2 class="text-lg font-extrabold leading-tight">Review & share</h2><p class="text-xs text-muted font-semibold">Tap any line to edit</p></div>
+              </header>
+              <div class="rounded-3xl bg-white border border-line divide-y divide-line">
+                <div class="p-4"><p class="text-[11px] font-extrabold text-teal mb-1">MAIN CONCERN</p><p contenteditable="true" class="text-sm font-bold outline-none rounded-lg focus:bg-mist px-1 -mx-1">Fever for 3 days, worse at night</p></div>
+                <div class="p-4"><p class="text-[11px] font-extrabold text-teal mb-1">SYMPTOMS</p><p contenteditable="true" class="text-sm font-bold outline-none rounded-lg focus:bg-mist px-1 -mx-1">Fever, mild cough, headache, chills, body ache. Denies chest pain.</p></div>
+                <div class="p-4"><p class="text-[11px] font-extrabold text-teal mb-1">MEDICATIONS</p><p contenteditable="true" class="text-sm font-bold outline-none rounded-lg focus:bg-mist px-1 -mx-1">Metformin 500 mg; paracetamol (self-taken, yesterday)</p></div>
+              </div>
+
+              <p class="mt-5 mb-2 px-1 text-xs font-bold text-muted">PRINTABLE PREVIEW</p>
+              <div class="rounded-2xl bg-white border border-line p-4 shadow-sm text-[10px] leading-relaxed">
+                <div class="flex items-center justify-between pb-2 border-b border-line">
+                  <span class="font-extrabold text-forest text-xs">VoiceCare · OPD intake</span><span class="text-muted tnum">12 Dec 2026 · 10:18</span>
+                </div>
+                <p class="mt-2 font-bold">Ramesh Gowda · 42M · B+ · <span class="text-coral">Allergy: Penicillin</span></p>
+                <p class="mt-2 font-extrabold text-teal">PATIENT-STATED SUMMARY</p>
+                <p><b>Concern:</b> Fever × 3 days, worse at night · <b>Severity:</b> Moderate</p>
+                <p><b>Symptoms:</b> Fever, mild cough, headache, chills, body ache · denies chest pain</p>
+                <p><b>History:</b> T2DM (4 yrs) · <b>Meds:</b> Metformin 500 mg, paracetamol</p>
+                <div class="mt-2 rounded-lg bg-amberbg p-2">
+                  <p class="font-extrabold text-amber">AI SUGGESTIONS — NOT PATIENT-STATED</p>
+                  <p class="text-amber">Ask about: rash, eye pain, breathlessness, low urine</p>
+                </div>
+                <p class="mt-2 pt-2 border-t border-line text-muted italic">Communication aid — not a verified medical record.</p>
+              </div>
+            </div>
+            <div class="absolute inset-x-0 bottom-0 z-20 bg-cream/90 backdrop-blur-xl border-t border-line px-4 pt-3 pb-5 flex flex-col gap-3">
+              <div class="flex items-center justify-between gap-3 rounded-2xl bg-white border border-line px-4 py-3">
+                <span><span class="block text-sm font-extrabold">Confirm accuracy</span><span class="block text-xs text-muted">Required before sharing</span></span>
+                <button class="switch" role="switch" aria-checked="false" aria-label="Confirm accuracy" id="accToggle"></button>
+              </div>
+              <div class="grid grid-cols-[1.3fr_1fr_1.2fr] gap-2">
+                <button id="sharePdf" disabled class="h-14 rounded-full bg-forest text-cream text-sm font-bold flex items-center justify-center gap-1.5 disabled:opacity-35 transition"><i data-lucide="share-2" class="i-sm"></i>Share PDF</button>
+                <button onclick="flash(this,'Copied')" class="h-14 rounded-full bg-white border border-line text-sm font-bold flex items-center justify-center gap-1.5"><i data-lucide="copy" class="i-sm"></i><span>Copy</span></button>
+                <button onclick="markReviewed(this)" class="h-14 rounded-full bg-white border border-line text-sm font-bold flex items-center justify-center gap-1.5"><i data-lucide="circle-check" class="i-sm text-teal"></i><span>Mark reviewed</span></button>
+              </div>
+            </div>
+          </section>
+
+          <!-- ========== 9. HISTORY ========== -->
+          <section class="screen" data-screen="history" aria-label="History">
+            <div class="scroller noscroll pb-32">
+              <div class="sticky top-0 z-10 bg-cream pt-4 pb-3 px-5 flex flex-col gap-3">
+                <h2 class="text-2xl font-extrabold tracking-tight">History</h2>
+                <div class="flex gap-2">
+                  <label class="flex-1 h-11 rounded-full bg-white border border-line flex items-center gap-2 px-4 text-muted"><i data-lucide="search" class="i-sm"></i><input class="flex-1 bg-transparent outline-none text-sm text-ink placeholder:text-muted min-w-0" placeholder="Search patients" /></label>
+                  <div class="flex gap-1 p-1 rounded-full bg-white border border-line text-xs font-bold" role="tablist" aria-label="Date">
+                    <button class="h-9 px-3 rounded-full bg-forest text-cream">All</button><button class="h-9 px-2.5 rounded-full">Today</button><button class="h-9 px-2.5 rounded-full">Week</button>
+                  </div>
+                </div>
+                <div class="flex gap-2 overflow-x-auto noscroll -mx-5 px-5" role="tablist" aria-label="Symptom" id="symTabs"></div>
+              </div>
+              <ul class="px-5 flex flex-col gap-2.5" id="histList"></ul>
+            </div>
+          </section>
+
+          <!-- ========== 10. DOCTOR VIEW ========== -->
+          <section class="screen" data-screen="doctor" aria-label="Doctor view queue">
+            <div class="scroller noscroll px-5 pb-32">
+              <header class="flex items-center gap-3 pt-3 pb-4">
+                <button onclick="go('home')" aria-label="Back" class="w-11 h-11 rounded-full bg-white border border-line grid place-items-center"><i data-lucide="arrow-left"></i></button>
+                <h2 class="flex-1 text-2xl font-extrabold tracking-tight">Doctor view</h2>
+              </header>
+              <div class="rounded-3xl bg-forest text-cream p-4 grid grid-cols-3 divide-x divide-cream/15">
+                <div class="px-2"><p class="text-2xl font-extrabold tnum">9</p><p class="text-xs text-cream/70 font-semibold">Patients</p></div>
+                <div class="px-3"><p class="text-2xl font-extrabold tnum">12</p><p class="text-xs text-cream/70 font-semibold">Visits</p></div>
+                <div class="px-3"><p class="text-2xl font-extrabold tnum"><span id="revCount">9</span><span class="text-cream/50 text-base">/12</span></p><p class="text-xs text-cream/70 font-semibold">Reviewed</p></div>
+              </div>
+              <ul class="flex flex-col gap-3 mt-4">
+                <li class="q rounded-3xl bg-white border border-line p-4 flex flex-col gap-3">
+                  <div class="flex items-center gap-3">
+                    <span class="w-11 h-11 rounded-full bg-mist text-forest grid place-items-center text-sm font-extrabold">RG</span>
+                    <div class="flex-1"><p class="font-extrabold">Ramesh Gowda · 42M</p><p class="text-xs text-muted font-semibold">Returning patient</p></div>
+                    <span class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-mist text-forest tnum">2 visits</span>
+                  </div>
+                  <ol class="flex flex-col gap-2 pl-1">
+                    <li class="flex items-center gap-3 text-sm"><span class="w-2.5 h-2.5 rounded-full bg-line"></span><span class="font-semibold text-muted">Visit 1 · Cough</span><span class="ml-auto text-xs text-muted tnum">28 Nov</span></li>
+                    <li class="flex items-center gap-3 text-sm"><span class="w-2.5 h-2.5 rounded-full bg-mint"></span><span class="font-bold">Visit 2 · Fever</span><span class="ml-auto text-xs text-muted tnum">Today</span></li>
+                  </ol>
+                  <button onclick="markReviewed(this,true)" class="h-12 rounded-full bg-forest text-cream text-sm font-bold flex items-center justify-center gap-2"><i data-lucide="check" class="i-sm"></i><span>Mark reviewed</span></button>
+                </li>
+                <li class="q rounded-3xl bg-white border border-line border-l-4 border-l-coral p-4 flex flex-col gap-3">
+                  <div class="flex items-center gap-3">
+                    <span class="w-11 h-11 rounded-full bg-coralbg text-coral grid place-items-center text-sm font-extrabold">LD</span>
+                    <div class="flex-1"><p class="font-extrabold">Lakshmi Devi · 67F</p><p class="text-xs text-coral font-bold">Red flag · chest pain</p></div>
+                    <span class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-mist text-forest tnum">3 visits</span>
+                  </div>
+                  <ol class="flex flex-col gap-2 pl-1">
+                    <li class="flex items-center gap-3 text-sm"><span class="w-2.5 h-2.5 rounded-full bg-line"></span><span class="font-semibold text-muted">Visit 1 · BP check</span><span class="ml-auto text-xs text-muted tnum">02 Oct</span></li>
+                    <li class="flex items-center gap-3 text-sm"><span class="w-2.5 h-2.5 rounded-full bg-line"></span><span class="font-semibold text-muted">Visit 2 · Dizziness</span><span class="ml-auto text-xs text-muted tnum">15 Nov</span></li>
+                    <li class="flex items-center gap-3 text-sm"><span class="w-2.5 h-2.5 rounded-full bg-coral"></span><span class="font-bold">Visit 3 · Chest pain</span><span class="ml-auto text-xs text-muted tnum">Today</span></li>
+                  </ol>
+                  <button onclick="markReviewed(this,true)" class="h-12 rounded-full bg-forest text-cream text-sm font-bold flex items-center justify-center gap-2"><i data-lucide="check" class="i-sm"></i><span>Mark reviewed</span></button>
+                </li>
+                <li class="q rounded-3xl bg-white border border-line p-4 flex items-center gap-3 opacity-60">
+                  <span class="w-11 h-11 rounded-full bg-mist text-forest grid place-items-center text-sm font-extrabold">PS</span>
+                  <div class="flex-1"><p class="font-extrabold">Priya Sharma · 29F</p><p class="text-xs text-muted font-semibold">Visit 1 · Headache</p></div>
+                  <span class="text-xs font-bold text-teal flex items-center gap-1"><i data-lucide="circle-check" class="i-sm"></i>Reviewed</span>
+                </li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- ========== 11. SETTINGS ========== -->
+          <section class="screen" data-screen="settings" aria-label="Settings">
+            <div class="scroller noscroll px-5 pb-32">
+              <h2 class="text-2xl font-extrabold tracking-tight pt-4 pb-4">Settings</h2>
+
+              <p class="text-xs font-bold text-muted px-1 mb-2">APP</p>
+              <div class="rounded-3xl bg-white border border-line divide-y divide-line">
+                <div class="flex items-center gap-3 px-4 py-3.5"><i data-lucide="flask-conical" class="text-amber"></i><span class="flex-1"><span class="block text-sm font-bold">Demo mode</span><span class="block text-xs text-muted">Sample patients, nothing saved</span></span><button class="switch" role="switch" aria-checked="false" aria-label="Demo mode" id="demoToggle"></button></div>
+                <div class="flex items-center gap-3 px-4 py-3.5"><i data-lucide="languages" class="text-teal"></i><span class="flex-1 text-sm font-bold">UI language</span>
+                  <div class="flex gap-1 p-1 rounded-full bg-cream text-xs font-bold seg"><button class="h-8 px-2.5 rounded-full bg-forest text-cream">EN</button><button class="h-8 px-2.5 rounded-full">हिन्दी</button><button class="h-8 px-2.5 rounded-full font-kn">ಕನ್ನಡ</button></div></div>
+              </div>
+
+              <p class="text-xs font-bold text-muted px-1 mb-2 mt-5">ACCESSIBILITY</p>
+              <div class="rounded-3xl bg-white border border-line divide-y divide-line">
+                <div class="flex items-center gap-3 px-4 py-3.5"><i data-lucide="type" class="text-teal"></i><span class="flex-1 text-sm font-bold">Text size</span>
+                  <div class="flex gap-1 p-1 rounded-full bg-cream font-extrabold seg" id="tsSeg"><button data-ts="ts-s" class="h-8 w-9 rounded-full text-xs">A</button><button data-ts="ts-m" class="h-8 w-9 rounded-full text-sm bg-forest text-cream">A</button><button data-ts="ts-l" class="h-8 w-9 rounded-full text-base">A</button></div></div>
+                <div class="flex items-center gap-3 px-4 py-3.5"><i data-lucide="contrast" class="text-teal"></i><span class="flex-1 text-sm font-bold">High contrast</span><button class="switch" role="switch" aria-checked="false" aria-label="High contrast" data-mode="hc"></button></div>
+                <div class="flex items-center gap-3 px-4 py-3.5"><i data-lucide="leaf" class="text-teal"></i><span class="flex-1"><span class="block text-sm font-bold">Calm display</span><span class="block text-xs text-muted">Less motion, softer color</span></span><button class="switch" role="switch" aria-checked="false" aria-label="Calm display" data-mode="calm"></button></div>
+              </div>
+
+              <p class="text-xs font-bold text-muted px-1 mb-2 mt-5">SYSTEM</p>
+              <div class="rounded-3xl bg-white border border-line divide-y divide-line">
+                <div class="flex items-center gap-3 px-4 py-3.5"><i data-lucide="server" class="text-teal"></i><span class="flex-1 text-sm font-bold">AI server status</span><span class="text-xs font-bold flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-mint pulse-dot"></span>Online · <span class="tnum" id="ping">180ms</span></span></div>
+                <div class="flex items-center gap-3 px-4 py-3.5"><i data-lucide="cloud" class="text-teal"></i><span class="flex-1"><span class="block text-sm font-bold">Cloud backup & sync</span><span class="block text-xs text-muted">Last synced 10:40 · encrypted</span></span><i data-lucide="chevron-right" class="text-muted"></i></div>
+                <div class="flex items-center gap-3 px-4 py-3.5"><i data-lucide="wifi-off" class="text-teal"></i><span class="flex-1 text-sm font-bold">Simulate offline</span><button class="switch" role="switch" aria-checked="false" aria-label="Simulate offline" id="offToggle"></button></div>
+              </div>
+
+              <p class="text-xs font-bold text-muted px-1 mb-2 mt-5">FAQ</p>
+              <div class="rounded-3xl bg-white border border-line divide-y divide-line" id="faq"></div>
+              <button onclick="go('states')" class="w-full mt-4 h-12 rounded-full border border-line text-sm font-bold">View empty & offline states</button>
+            </div>
+          </section>
+
+          <!-- ========== 12. STATES ========== -->
+          <section class="screen" data-screen="states" aria-label="Edge states">
+            <div class="scroller noscroll px-5 pb-32">
+              <header class="flex items-center gap-3 pt-3 pb-4">
+                <button onclick="go('settings')" aria-label="Back" class="w-11 h-11 rounded-full bg-white border border-line grid place-items-center"><i data-lucide="arrow-left"></i></button>
+                <h2 class="flex-1 text-2xl font-extrabold tracking-tight">Edge states</h2>
+              </header>
+              <div class="rounded-3xl bg-ink text-cream p-4 flex items-start gap-3">
+                <span class="w-10 h-10 rounded-full bg-cream/10 grid place-items-center"><i data-lucide="wifi-off"></i></span>
+                <div class="flex-1"><p class="font-extrabold">You&apos;re offline</p><p class="text-sm text-cream/75 leading-relaxed mt-0.5">Keep recording — 2 drafts are safe on this phone and will process when you&apos;re back.</p></div>
+                <span class="text-[11px] font-bold px-2 py-1 rounded-full bg-cream/10 tnum">2 queued</span>
+              </div>
+              <div class="mt-4 rounded-[32px] bg-white border border-line p-6 flex flex-col items-center text-center gap-3">
+                <img src="./img/empty.png" alt="" class="w-44 h-44 rounded-3xl object-cover" />
+                <h3 class="text-xl font-extrabold">No patients yet today</h3>
+                <p class="text-sm text-muted leading-relaxed text-pretty">Your first consultation is one tap away. Or try a 14-second Kanglish sample to see how it works.</p>
+                <button onclick="go('record')" class="w-full h-14 rounded-full bg-forest text-cream font-bold flex items-center justify-center gap-2 mt-2"><i data-lucide="mic"></i>New Consultation</button>
+                <button onclick="go('record');startDemo()" class="h-11 text-sm font-bold text-amber">Try demo sample</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Offline banner (global) -->
+          <div id="offBanner" class="hidden absolute top-11 inset-x-3 z-30 mt-1 rounded-2xl bg-ink text-cream text-xs font-bold px-4 py-2.5 flex items-center gap-2 rise">
+            <i data-lucide="wifi-off" class="i-sm"></i><span class="flex-1">Offline · drafts saved on device</span><span class="text-mint">Retry</span>
+          </div>
+
+          <!-- Dock -->
+          <nav id="dock" aria-label="Main" class="absolute inset-x-4 bottom-4 z-30 rounded-full bg-white/80 backdrop-blur-xl border border-line p-1.5 flex justify-between shadow-[0_12px_30px_-12px_rgba(23,48,43,.35)] transition-all duration-300">
+            <button data-tab="home" class="dk h-12 flex-1 rounded-full flex items-center justify-center gap-1.5 text-sm font-bold text-muted"><i data-lucide="house"></i><span class="lbl">Home</span></button>
+            <button data-tab="patients" class="dk h-12 flex-1 rounded-full flex items-center justify-center gap-1.5 text-sm font-bold text-muted"><i data-lucide="users"></i><span class="lbl">Patients</span></button>
+            <button data-tab="history" class="dk h-12 flex-1 rounded-full flex items-center justify-center gap-1.5 text-sm font-bold text-muted"><i data-lucide="history"></i><span class="lbl">History</span></button>
+            <button data-tab="settings" class="dk h-12 flex-1 rounded-full flex items-center justify-center gap-1.5 text-sm font-bold text-muted"><i data-lucide="settings"></i><span class="lbl">Settings</span></button>
+          </nav>
+
+          <div id="toast" class="absolute left-1/2 -translate-x-1/2 bottom-28 z-50 px-4 py-2.5 rounded-full bg-ink text-cream text-sm font-bold opacity-0 transition-opacity pointer-events-none"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const SCREENS = [
+  ['welcome','Welcome'],['home','Home'],['patients','Patients'],['record','Record'],['processing','Processing'],
+  ['summary','Summary'],['followup','Follow-up'],['edit','Edit & PDF'],['history','History'],['doctor','Doctor view'],
+  ['settings','Settings'],['states','Empty & offline']
+];
+const DOCK = ['home','patients','history','settings','doctor','states'];
+let current = 'welcome';
+
+$('#index').innerHTML = SCREENS.map(([k,l]) => `<button data-go="${k}" class="h-9 px-3.5 rounded-full text-xs font-bold border border-line bg-white/70 transition">${l}</button>`).join('');
+$$('#index button').forEach(b => b.onclick = () => { if (b.dataset.go === 'processing') runProcessing(); else go(b.dataset.go); });
+
+function go(name) {
+  if (current === 'record' && name !== 'record' && name !== 'processing') stopRec(true);
+  current = name;
+  $$('.screen').forEach(s => s.classList.toggle('on', s.dataset.screen === name));
+  $$('#index button').forEach(b => {
+    const on = b.dataset.go === name;
+    b.className = `h-9 px-3.5 rounded-full text-xs font-bold border transition ${on ? 'bg-forest text-cream border-forest' : 'border-line bg-white/70'}`;
+  });
+  const dock = $('#dock'); const show = DOCK.includes(name);
+  dock.style.opacity = show ? 1 : 0; dock.style.transform = show ? 'none' : 'translateY(24px)'; dock.style.pointerEvents = show ? 'auto' : 'none';
+  $$('.dk').forEach(b => {
+    const on = b.dataset.tab === name || (name === 'doctor' && b.dataset.tab === 'home') || (name === 'states' && b.dataset.tab === 'settings');
+    b.classList.toggle('bg-forest', on); b.classList.toggle('text-cream', on); b.classList.toggle('text-muted', !on);
+    b.classList.toggle('flex-[1.4]', on); b.querySelector('.lbl').classList.toggle('hidden', !on);
+    b.setAttribute('aria-current', on ? 'page' : 'false');
+  });
+  const sc = $(`.screen[data-screen="${name}"] .scroller`); if (sc) sc.scrollTop = 0;
+}
+$$('.dk').forEach(b => b.onclick = () => go(b.dataset.tab));
+
+/* Scale phone to fit */
+function fit() {
+  const w = $('#stage').clientWidth; const s = Math.min(1, w / 414);
+  $('#phone').style.transform = `scale(${s})`;
+  $('#scaleWrap').style.width = 414 * s + 'px'; $('#scaleWrap').style.height = 868 * s + 'px';
+}
+addEventListener('resize', fit);
+
+/* Bottom sheet */
+function openSheet(open) {
+  $('#sheet').style.transform = open ? 'translateY(0)' : 'translateY(100%)';
+  $('#sheetScrim').style.opacity = open ? 1 : 0; $('#sheetScrim').style.pointerEvents = open ? 'auto' : 'none';
+}
+
+/* Recording */
+const wave = $('#wave'); const BARS = 30;
+wave.innerHTML = Array.from({length: BARS}, () => '<span class="bar" style="height:6px"></span>').join('');
+const bars = $$('.bar', wave);
+let recording = false, t0 = 0, raf = 0, silenceTimer = 0;
+const words = 'nange mooru dinagalinda jwara ide, raatri jaasti aagatte… swalpa kemmu ide, tale novu bartide, chest pain illa. sugar ide, metformin tagotini.'.split(' ');
+
+function setMic(rec) {
+  $('#micWrap').classList.toggle('live', rec);
+  $('#micBtn').setAttribute('aria-label', rec ? 'Stop recording' : 'Start recording');
+  $('#micBtn').classList.toggle('bg-mint', rec); $('#micBtn').classList.toggle('bg-forest', !rec);
+  $('#micIco').innerHTML = rec ? '<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/>' : '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><path d="M12 18v4"/>';
+}
+function toggleRec() { recording ? autoStop() : startRec(); }
+function startDemo() { setTimeout(() => { if (!recording) startRec(); }, 300); }
+function startRec() {
+  recording = true; t0 = performance.now(); setMic(true);
+  $('#recState').textContent = 'Listening… Kanglish detected'; $('#recState').className = 'text-sm font-bold text-teal h-5';
+  $('#liveText').textContent = '';
+  let wi = 0;
+  const loop = (now) => {
+    const el = (now - t0) / 1000;
+    const s = Math.floor(el); $('#timer').textContent = `00:${String(Math.min(s,59)).padStart(2,'0')}`;
+    const quiet = el > 6.2;
+    bars.forEach((b, i) => { const h = quiet ? 6 : 8 + Math.abs(Math.sin(now / 160 + i * .55) * Math.cos(now / 410 + i * .2)) * 54; b.style.height = h + 'px'; });
+    const target = Math.min(words.length, Math.floor(el * 3.2));
+    if (target > wi) { wi = target; $('#liveText').textContent = '“' + words.slice(Math.max(0, wi - 9), wi).join(' ') + '”'; }
+    if (quiet && !silenceTimer) beginSilence();
+    if (recording) raf = requestAnimationFrame(loop);
+  };
+  raf = requestAnimationFrame(loop);
+}
+function beginSilence() {
+  $('#recState').textContent = 'Auto-stopping on silence…'; $('#recState').className = 'text-sm font-bold text-amber h-5';
+  $('#micWrap').classList.remove('live');
+  const ring = $('#silenceRing'), arc = $('#silenceArc'); ring.style.opacity = 1;
+  arc.style.transition = 'none'; arc.style.strokeDashoffset = 440; arc.getBoundingClientRect();
+  arc.style.transition = 'stroke-dashoffset 1.8s linear'; arc.style.strokeDashoffset = 0;
+  silenceTimer = setTimeout(autoStop, 1900);
+}
+function autoStop() { stopRec(); runProcessing(); }
+function stopRec(reset) {
+  recording = false; cancelAnimationFrame(raf); clearTimeout(silenceTimer); silenceTimer = 0; setMic(false);
+  $('#silenceRing').style.opacity = 0; bars.forEach(b => b.style.height = '6px');
+  if (reset !== false) { $('#recState').textContent = 'Tap the mic and hand the phone over'; $('#recState').className = 'text-sm font-bold text-muted h-5'; }
+  if (reset === true) { $('#timer').textContent = '00:00'; $('#liveText').textContent = ''; }
+}
+
+/* Processing */
+let procTimers = [];
+const CHECK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FAF6F0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+const SPIN = '<span class="w-4 h-4 rounded-full border-2 border-mint border-t-transparent spin"></span>';
+function runProcessing() {
+  procTimers.forEach(clearTimeout); procTimers = [];
+  go('processing');
+  const steps = $$('#steps .step');
+  steps.forEach(s => { const d = $('.dot', s); d.innerHTML = ''; d.className = 'dot w-10 h-10 rounded-full bg-white border-2 border-line grid place-items-center z-10 transition-all'; s.style.opacity = .45; });
+  steps.forEach((s, i) => {
+    procTimers.push(setTimeout(() => { s.style.opacity = 1; const d = $('.dot', s); d.innerHTML = SPIN; d.classList.replace('border-line', 'border-mint'); }, 300 + i * 1100));
+    procTimers.push(setTimeout(() => { const d = $('.dot', s); d.innerHTML = CHECK; d.className = 'dot w-10 h-10 rounded-full bg-forest border-2 border-forest grid place-items-center z-10 transition-all scale-110'; setTimeout(() => d.classList.remove('scale-110'), 180); }, 1200 + i * 1100));
+  });
+  procTimers.push(setTimeout(() => { if (current === 'processing') go('summary'); }, 3900));
+}
+
+/* Traceability */
+$$('#cards .card').forEach(c => c.onclick = () => { const on = c.classList.contains('trace-on'); $$('#cards .card').forEach(x => x.classList.remove('trace-on')); if (!on && c.querySelector('.src')) c.classList.add('trace-on'); });
+
+/* Patient confirmed */
+let confirmed = false;
+function toggleConfirm() {
+  confirmed = !confirmed; const b = $('#confirmBtn'), d = $('#confirmDot');
+  b.setAttribute('aria-pressed', confirmed);
+  b.className = `h-12 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 transition-all ${confirmed ? 'bg-forest text-cream border-2 border-forest' : 'border-2 border-dashed border-line'}`;
+  d.className = `w-6 h-6 rounded-full grid place-items-center transition-all ${confirmed ? 'bg-mint scale-110' : 'border-2 border-line'}`;
+  d.innerHTML = confirmed ? CHECK.replace('#FAF6F0', '#0D5C50').replace('18','14').replace('18','14') : '';
+  $('#confirmLbl').textContent = confirmed ? 'Patient confirmed · 10:21' : 'Patient confirmed?';
+  setTimeout(() => d.classList.remove('scale-110'), 200);
+}
+
+/* AI chips — tap to ask */
+$$('#aiChips button').forEach(b => b.onclick = () => { $('#docQ').value = `Do you have ${b.textContent.toLowerCase()}?`; go('followup'); });
+
+/* Switches */
+function bindSwitch(el, fn) { el.onclick = () => { const v = el.getAttribute('aria-checked') !== 'true'; el.setAttribute('aria-checked', v); fn(v); }; }
+bindSwitch($('#rfToggle'), v => { $('#redflag').classList.toggle('hidden', !v); $('#safeNote').classList.toggle('hidden', v); go('summary'); });
+bindSwitch($('#demoToggle'), v => $('#demoBanner').classList.toggle('hidden', !v));
+bindSwitch($('#offToggle'), v => { $('#offBanner').classList.toggle('hidden', !v); toast(v ? 'Offline — recording still works' : 'Back online · 2 drafts synced'); });
+bindSwitch($('#accToggle'), v => { $('#sharePdf').disabled = !v; });
+$$('[data-mode]').forEach(s => bindSwitch(s, v => $('#phone').classList.toggle(s.dataset.mode, v)));
+$$('.seg').forEach(seg => $$('button', seg).forEach(b => b.addEventListener('click', () => {
+  $$('button', seg).forEach(x => x.classList.remove('bg-forest', 'text-cream')); b.classList.add('bg-forest', 'text-cream');
+  if (b.dataset.ts) { $('#phone').classList.remove('ts-s','ts-m','ts-l'); $('#phone').classList.add(b.dataset.ts); }
+})));
+$$('#langPills button').forEach(b => b.onclick = () => { $$('#langPills button').forEach(x => { x.classList.remove('bg-forest','text-cream'); x.setAttribute('aria-selected','false'); }); b.classList.add('bg-forest','text-cream'); b.setAttribute('aria-selected','true'); });
+
+/* Toast + small actions */
+function toast(m) { const t = $('#toast'); t.textContent = m; t.style.opacity = 1; clearTimeout(t._h); t._h = setTimeout(() => t.style.opacity = 0, 1800); }
+function flash(b, m) { const s = b.querySelector('span'); const o = s.textContent; s.textContent = m; toast('Summary copied in English'); setTimeout(() => s.textContent = o, 1400); }
+let rev = 9;
+function markReviewed(b, queue) {
+  if (b.dataset.done) return; b.dataset.done = 1;
+  b.querySelector('span').textContent = 'Reviewed';
+  b.className = 'h-12 rounded-full bg-mint/20 text-forest text-sm font-bold flex items-center justify-center gap-2' + (queue ? '' : ' h-14');
+  if (queue) { const li = b.closest('.q'); li.classList.add('reviewed-out'); rev++; $('#revCount').textContent = rev; }
+  toast('Marked reviewed');
+}
+
+/* Follow-up chat */
+function ttsWave(btn) { const w = btn.querySelector('.tts-wave'); w.innerHTML = Array.from({length: 6}, (_, i) => `<span class="w-0.5 bg-teal rounded" style="height:${4 + (i % 3) * 4}px;animation:pd .6s ${i * .08}s infinite"></span>`).join(''); }
+function playTTS(btn) {
+  ttsWave(btn); const w = btn.querySelector('.tts-wave'); w.classList.remove('hidden'); w.classList.add('flex');
+  btn.querySelector('span:not(.tts-wave)').textContent = 'Playing…';
+  setTimeout(() => { w.classList.add('hidden'); btn.querySelector('span:not(.tts-wave)').textContent = 'Tap to hear'; }, 2200);
+}
+const KN = { 'any rash or pain behind the eyes?': 'ಮೈ ಮೇಲೆ ಗುಳ್ಳೆ ಅಥವಾ ಕಣ್ಣಿನ ಹಿಂದೆ ನೋವು ಇದೆಯಾ?', 'do you have breathlessness?': 'ನಿಮಗೆ ಉಸಿರಾಟದ ತೊಂದರೆ ಇದೆಯಾ?', 'do you have rash?': 'ಮೈ ಮೇಲೆ ಗುಳ್ಳೆ ಇದೆಯಾ?' };
+function sendQ() {
+  const q = $('#docQ').value.trim(); if (!q) return;
+  const kn = KN[q.toLowerCase()] || 'ಡಾಕ್ಟರ್ ಪ್ರಶ್ನೆ: ' + q;
+  $('#chat').insertAdjacentHTML('beforeend', `
+    <div class="self-end max-w-[80%] flex flex-col items-end gap-1 rise"><span class="text-[11px] font-bold text-muted">Dr. Kavya · English</span><p class="rounded-3xl rounded-br-lg bg-forest text-cream px-4 py-3 text-[15px] leading-relaxed">${q.replace(/</g,'&lt;')}</p></div>
+    <div class="max-w-[90%] flex flex-col gap-1 rise"><span class="text-[11px] font-bold text-muted">For patient · ಕನ್ನಡ</span><div class="rounded-3xl rounded-bl-lg bg-white border-2 border-mint/40 p-4 flex flex-col gap-3"><p class="font-kn text-xl font-semibold leading-relaxed">${kn}</p><button onclick="playTTS(this)" class="self-start h-11 px-4 rounded-full bg-mint/15 text-forest font-bold text-sm flex items-center gap-2"><i data-lucide="volume-2" class="i-sm"></i><span>Tap to hear</span><span class="tts-wave hidden items-end gap-0.5 h-4"></span></button></div></div>`);
+  $('#docQ').value = ''; lucide.createIcons(); scrollChat();
+}
+function patientAnswer() {
+  $('#chat').insertAdjacentHTML('beforeend', `
+    <div class="max-w-[90%] flex flex-col gap-1 rise"><span class="text-[11px] font-bold text-muted">Ramesh · spoke ಕನ್ನಡ</span><div class="rounded-3xl rounded-bl-lg bg-mist px-4 py-3"><p class="font-kn text-base text-ink/80">ಇಲ್ಲ, ಗುಳ್ಳೆ ಇಲ್ಲ. ಕಣ್ಣು ಸ್ವಲ್ಪ ನೋವು ಇದೆ</p><p class="mt-2 pt-2 border-t border-line text-[15px] font-bold leading-relaxed">No rash. Some pain in the eyes.</p></div></div>`);
+  scrollChat();
+}
+function scrollChat() { const s = $('#chatScroll'); s.scrollTo({ top: s.scrollHeight, behavior: 'smooth' }); }
+
+/* History */
+const SYM = [['All',12],['Fever',5],['Headache',3],['Cough',4],['Cold',3],['Body ache',2],['Stomach pain',2],['Vomiting',1],['Chest pain',1],['Dizziness',2],['Breathlessness',1],['Joint pain',1]];
+const VISITS = [
+  { n:'Lakshmi Devi', m:'67F', i:'LD', t:'Today 10:31', s:['Chest pain','Dizziness'], red:true },
+  { n:'Ramesh Gowda', m:'42M', i:'RG', t:'Today 10:18', s:['Fever','Cough','Headache'] },
+  { n:'Priya Sharma', m:'29F', i:'PS', t:'Today 09:52', s:['Headache','Dizziness'] },
+  { n:'Mohammed Irfan', m:'35M', i:'MI', t:'Yesterday', s:['Fever','Body ache','Cold'] },
+  { n:'Arjun Kumar', m:'8M', i:'AK', t:'Yesterday', s:['Fever','Cough','Cold'] },
+  { n:'Selvi Murugan', m:'51F', i:'SM', t:'9 Dec', s:['Joint pain','Body ache'] },
+  { n:'Venkatesh Reddy', m:'60M', i:'VR', t:'8 Dec', s:['Breathlessness','Cough'] },
+  { n:'Fatima Begum', m:'33F', i:'FB', t:'7 Dec', s:['Stomach pain','Vomiting'] },
+];
+let sym = 'All';
+function renderHist() {
+  $('#symTabs').innerHTML = SYM.map(([k,c]) => `<button role="tab" aria-selected="${k===sym}" data-s="${k}" class="h-10 px-3.5 rounded-full whitespace-nowrap text-sm font-bold flex items-center gap-1.5 border ${k===sym ? 'bg-forest text-cream border-forest' : 'bg-white border-line'}">${k}<span class="tnum text-xs ${k===sym ? 'text-mint' : 'text-muted'}">${c}</span></button>`).join('');
+  $$('#symTabs button').forEach(b => b.onclick = () => { sym = b.dataset.s; renderHist(); });
+  const list = VISITS.filter(v => sym === 'All' || v.s.includes(sym)).sort((a,b) => (b.red?1:0) - (a.red?1:0));
+  $('#histList').innerHTML = list.length ? list.map(v => `
+    <li><button onclick="go('summary')" class="w-full text-left rounded-2xl bg-white border border-line ${v.red ? 'border-l-4 border-l-coral' : ''} p-3.5 flex items-center gap-3 rise">
+      <span class="w-10 h-10 rounded-full ${v.red ? 'bg-coralbg text-coral' : 'bg-mist text-forest'} grid place-items-center text-xs font-extrabold">${v.i}</span>
+      <span class="flex-1 min-w-0"><span class="flex items-center gap-2"><span class="text-sm font-bold">${v.n} · ${v.m}</span>${v.red ? '<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-coralbg text-coral">RED FLAG</span>' : ''}</span>
+      <span class="mt-1 flex flex-wrap gap-1">${v.s.map(x => `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${x===sym ? 'bg-forest text-cream' : 'bg-cream text-muted'}">${x}</span>`).join('')}</span></span>
+      <span class="text-[11px] text-muted font-semibold tnum whitespace-nowrap">${v.t}</span>
+    </button></li>`).join('') : '';
+}
+renderHist();
+
+/* FAQ */
+const FAQ = [
+  ['Does VoiceCare diagnose or prescribe?','Never. It only organises what the patient said into English. Clinical decisions stay with you.'],
+  ['Which languages are supported?','Kannada, Hindi, Tamil, Telugu, English — and mixed speech like Kanglish or Hinglish.'],
+  ['Where does the audio go?','Audio is cleared right after transcription. Drafts stay encrypted on this device.'],
+  ['What are the amber suggestions?','AI ideas of what to ask next. They are never added to the patient’s words unless the patient confirms.'],
+  ['When does the red-flag strip appear?','Only when an emergency sign is affirmatively stated. “chest pain illa” is read as denied.'],
+  ['Does it work offline?','Yes. Record anytime; drafts process automatically once you’re back online.'],
+];
+$('#faq').innerHTML = FAQ.map(([q,a]) => `<details class="group px-4"><summary class="py-3.5 flex items-center justify-between gap-3 text-sm font-bold">${q}<i data-lucide="chevron-down" class="chev i-sm text-muted transition"></i></summary><p class="pb-4 -mt-1 text-sm text-muted leading-relaxed">${a}</p></details>`).join('');
+
+/* Live ping */
+setInterval(() => { const p = 160 + Math.round(Math.random() * 45); $('#ping').textContent = p + 'ms'; }, 2500);
+
+lucide.createIcons();
+fit();
+go('welcome');
+</script>
+</body>
+</html>

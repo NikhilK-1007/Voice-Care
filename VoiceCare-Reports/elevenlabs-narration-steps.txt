@@ -1,0 +1,60 @@
+ELEVENLABS - REPLACE THE ENGLISH NARRATION (step by step)
+Result: the same video, same pictures, same timings, with a natural English voice instead of the robotic one.
+Only the voice changes. Nothing on screen changes, and the Tamil patient line in Feature 10 stays Tamil.
+
+SETUP
+1.  Open https://elevenlabs.io and sign up (free plan, no card).
+2.  Left sidebar: Text to Speech.
+3.  Model dropdown: Eleven Multilingual v2.
+4.  Pick ONE voice and keep it for all nine lines - for this tone the best picks are a calm British or Indian English female voice (search: "Serena", "Matilda", "Neerja", "Priya") or a calm male voice ("Daniel", "George").
+5.  Sliders, identical for every line: Stability 50%, Similarity 75%, Style 0, Speed 0.95.
+6.  If the voice panel has "Save as preset", click it once - then every line uses exactly the same sound.
+
+HOW TO DO EACH LINE
+7.  Paste the line below into the text box, click Generate, listen, download MP3 (128 kbps).
+8.  Name the download with the number in front, exactly: 01.mp3, 02.mp3 ... 09.mp3.
+9.  Do not add words, do not split a line into two files, do not read the labels in brackets.
+10. If a line comes out longer than its time limit, regenerate with Speed 0.90, or with Speed 0.85 for that line only.
+11. Put all nine files into this folder: C:\Users\TECRA X40\Desktop\VoiceCare-Reports\vo\
+
+THE NINE LINES (paste one at a time)
+
+01.mp3 - Feature 1 and 2 - time limit 22 s
+"VoiceCare turns a patient's own words into one clear English summary. It organises the complaint, and it informs the doctor. It never diagnoses. Guest mode keeps everything on this phone. Signing in adds saved visits and a cloud copy."
+
+02.mp3 - Google sign-in - time limit 6 s
+"Prefer Google? One tap, and you are in, with the same patient records."
+
+03.mp3 - Home and Patients - time limit 16 s
+"Everything the doctor needs starts from one screen: a new consultation, the last summaries, and the patient list. Each patient is added once, with age, blood group and allergies, so every later visit is already linked."
+
+04.mp3 - Attach a prescription - time limit 7 s
+"Prescriptions live with the patient. Photograph the slip, attach it to the visit, and save."
+
+05.mp3 - Consultation - time limit 10 s
+"The doctor can type, or let the patient speak. Tamil, Sinhala, English, or a mix. The summary is always written in English."
+
+06.mp3 - One English summary - time limit 4.5 s
+"One English summary, plus possible symptoms to ask about."
+
+07.mp3 - Confirm is only a check - time limit 6 s
+"Confirming marks the visit reviewed and unlocks the PDF. It is not a diagnosis."
+
+08.mp3 - History - time limit 6.5 s
+"Every visit is in the history, grouped by patient, with the summary and the review status."
+
+09.mp3 - Speak once (English line, after the Tamil sentence) - time limit 7 s
+"Tamil speech in. English summary out. The doctor reads one page."
+
+FINISHING
+12. When all nine files are in the vo folder, tell me and I run one command that lays them over the existing video at the right seconds.
+13. Or run it yourself in Git Bash:
+    cd "/c/Users/TECRA X40/AppData/Local/Temp/vcv" && bash build7-vo.sh
+14. Output goes to C:\Users\TECRA X40\Desktop\VoiceCare-Reports\VoiceCare-feature-tour-new-vo.mp4
+15. Your old files are never overwritten, so you can compare and keep whichever sounds better.
+16. Free plan requires a credit line to ElevenLabs in the YouTube description.
+
+TIPS
+- Read the punctuation as directed: full stops are pauses, so keep them.
+- Say "VoiceCare" as two words: Voice Care.
+- One voice, one set of settings, nine files - mixing voices is what makes a video sound cheap.

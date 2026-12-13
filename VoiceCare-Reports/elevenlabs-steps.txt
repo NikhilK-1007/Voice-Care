@@ -1,0 +1,31 @@
+ELEVENLABS - TAMIL PATIENT LINE, STEP BY STEP
+(Target: replace the recorded patient voice in Feature 10 of the VoiceCare tour)
+Only this one sentence becomes Tamil. All narration stays English and is not touched.
+
+1.  Open https://elevenlabs.io in Chrome and click Sign up (free plan, no card needed).
+2.  Finish sign-up with Google, then skip the onboarding questions.
+3.  In the left sidebar click "Text to Speech".
+4.  At the top, open the Model dropdown and choose "Eleven Multilingual v2" (this is the model that speaks Tamil).
+5.  Click the voice selector and search "Tamil" in the Voice Library, or pick any natural female or male voice - Multilingual v2 reads Tamil with any of them.
+6.  Set the sliders: Stability 50%, Similarity 75%, Style 0, Speed 0.9 (slower reads more like a patient).
+7.  Delete the sample text in the box and paste exactly this, in Tamil script (not romanised):
+    எனக்கு மூன்று நாட்களாக தலைவலி, வயிற்று வலி இருக்கிறது, இன்னும் எந்த மருந்தும் சாப்பிடவில்லை.
+8.  Click Generate, and wait for the waveform to appear.
+9.  Listen once. The line must last 7.5-8.5 seconds; if it is longer, set Speed to 0.85 and generate again.
+10. If a word is mispronounced, fix the spelling in the box (for example write "வயிறு வலி" instead of "வயிற்று வலி") and regenerate - do not add English words.
+11. Click the download arrow on the generated take and choose MP3 (128 kbps).
+12. Rename the file to "tamil-elevenlabs.mp3".
+13. Move it into the folder C:\Users\TECRA X40\Desktop\VoiceCare-Reports\
+14. Tell me it is there and I rebuild the video with it in one command (no re-editing, no other chapter touched).
+15. On the free plan you must credit ElevenLabs in the video description when you upload it to YouTube.
+
+IF YOU WANT TO RUN THE SWAP YOURSELF
+16. Open C:\Users\TECRA X40\AppData\Local\Temp\vcv\build-vo.sh in Notepad.
+17. Change "tamil-f.mp3" to "tamil-elevenlabs.mp3" (the file must be inside the vcv folder, not the Reports folder).
+18. Save, open Git Bash, and run: cd "/c/Users/TECRA X40/AppData/Local/Temp/vcv" && bash build-vo.sh
+19. The new video is written to C:\Users\TECRA X40\Desktop\VoiceCare-Reports\VoiceCare-feature-tour-tamil-voice.mp4
+
+NOTES
+- Free plan gives about 10,000 credits a month, roughly 10 minutes of speech, which is far more than this one line needs.
+- Paste Tamil script, never the romanised line - the romanised version is only for tools that cannot accept Tamil characters.
+- Do not use the English sentence: the whole point of Feature 10 is that the patient speaks Tamil and the app answers in English.

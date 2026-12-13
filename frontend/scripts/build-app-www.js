@@ -1,22 +1,25 @@
 /**
  * Builds the web bundle that goes inside the Android app.
  *
- * The new UI lives in www/new/ and uses paths like /new/app.css when the
- * backend serves it. Inside the app the files sit at the bundle root, so we
- * copy them to www-app/ and rewrite "/new/" to "./".
+ * Uses the full working VoiceCare app in www/ (Auth, Sign-in/Sign-out, Admin
+ * Privacy & Security Center, real Gemini AI summary, real Supabase cloud sync,
+ * real mother-tongue voice recording & follow-up translation, jsPDF export,
+ * and Emergent's Help & FAQs offline chatbot) — never the static mockup in
+ * www/new/.
  */
 const fs = require('fs');
 const path = require('path');
 
 const root = path.join(__dirname, '..');
-const srcDir = path.join(root, 'www', 'new');
+const srcDir = path.join(root, 'www');
 const outDir = path.join(root, 'www-app');
+
+const SKIP_DIRS = new Set(['new', 'chat']);
 
 function copyDir(from, to) {
   fs.mkdirSync(to, { recursive: true });
   for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
-    // Source-only files are not needed in the app bundle.
-    if (entry.name === 'input.css' || entry.name === 'tailwind.config.js') continue;
+    if (entry.isDirectory() && SKIP_DIRS.has(entry.name)) continue;
     const fromPath = path.join(from, entry.name);
     const toPath = path.join(to, entry.name);
     if (entry.isDirectory()) {
@@ -30,18 +33,4 @@ function copyDir(from, to) {
 fs.rmSync(outDir, { recursive: true, force: true });
 copyDir(srcDir, outDir);
 
-// The logo used by the welcome screen comes from the shared assets folder.
-const logo = path.join(root, 'www', 'assets', 'logo.png');
-if (fs.existsSync(logo)) {
-  fs.mkdirSync(path.join(outDir, 'img'), { recursive: true });
-  fs.copyFileSync(logo, path.join(outDir, 'img', 'logo.png'));
-}
-
-for (const file of ['index.html']) {
-  const filePath = path.join(outDir, file);
-  if (!fs.existsSync(filePath)) continue;
-  const html = fs.readFileSync(filePath, 'utf8').replace(/"\/new\//g, '"./');
-  fs.writeFileSync(filePath, html);
-}
-
-console.log('[VoiceCare] App web bundle ready in www-app/');
+console.log('[VoiceCare] Full real app bundle ready in www-app/');

@@ -312,14 +312,7 @@
   function navigate(screenName, { pushHistory = true } = {}) {
     if (!SCREENS[screenName]) return;
 
-    // Leaving the record screen cancels a loaded demo sample so it can never be
-    // mixed into a real consultation.
-    if (state.currentScreen === 'input' && screenName !== 'input' && screenName !== 'processing') {
-      state.isSampleDemo = false;
-    }
-
-    // A demo sample needs no patient record; it is never saved.
-    if (screenName === 'input' && !window.VOICECARE_STORAGE.getActivePatient() && !state.isSampleDemo) {
+    if (screenName === 'input' && !window.VOICECARE_STORAGE.getActivePatient()) {
       ensurePatientBeforeInput();
       return;
     }
@@ -404,39 +397,6 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  /** The three most recent visits on the home screen. */
-  function renderHomeRecent(history) {
-    const list = $('home-recent-list');
-    if (!list) return;
-    const recent = sortVisitsNewestFirst(history || []).slice(0, 3);
-    list.innerHTML = recent.length
-      ? recent
-          .map((entry) => {
-            const info = entryQuickInfo(entry) || {};
-            const name = String(info.name || entry.patientName || 'Unnamed patient').trim();
-            const initials = getInitials(name) || 'VC';
-            const meta = [info.age ? `${info.age} yrs` : '', info.gender || '']
-              .filter(Boolean)
-              .join(' · ');
-            const urgent = Array.isArray(entry.urgentFlags) && entry.urgentFlags.length > 0;
-            const status = urgent
-              ? '<span class="home-recent-flag">Red flag</span>'
-              : entry.reviewedAt
-                ? '<span class="home-recent-ok">Reviewed</span>'
-                : '<span class="home-recent-wait">To review</span>';
-            return `<li><button class="home-recent-item${urgent ? ' is-flag' : ''}" type="button" data-home-visit="${escapeHtml(entry.id)}">
-              <span class="home-recent-avatar">${escapeHtml(initials)}</span>
-              <span class="home-recent-main">
-                <span class="home-recent-name">${escapeHtml(name)}${meta ? ` · ${escapeHtml(meta)}` : ''}</span>
-                <span class="home-recent-meta">${escapeHtml(entryConcern(entry))} · ${escapeHtml(formatEntryDate(entry))}</span>
-              </span>
-              ${status}
-            </button></li>`;
-          })
-          .join('')
-      : '<li class="home-recent-empty">No visits yet. Start a new consultation.</li>';
-  }
-
   function renderHomeStats() {
     const history = window.VOICECARE_STORAGE.getHistory();
     const profile = window.VOICECARE_STORAGE.getProfile();
@@ -449,16 +409,6 @@
       $('home-profile-summary').textContent = `${profile.name || 'Active patient'} · ${patientCount} patients`;
     }
     $('home-history-count').textContent = `${history.length} saved visit${history.length === 1 ? '' : 's'}`;
-
-    const todayKey = new Date().toDateString();
-    const todayVisits = history.filter(
-      (item) => new Date(item.updatedAt || item.createdAt || 0).toDateString() === todayKey
-    ).length;
-    const toReview = history.filter((item) => !item.reviewedAt).length;
-    if ($('home-stat-patients')) $('home-stat-patients').textContent = String(patientCount);
-    if ($('home-stat-today')) $('home-stat-today').textContent = String(todayVisits);
-    if ($('home-stat-review')) $('home-stat-review').textContent = String(toReview);
-    renderHomeRecent(history);
 
     const doctorCount = $('home-doctor-count');
     if (doctorCount) {
@@ -761,7 +711,7 @@
     ];
 
     return rows
-      .map((row, index) => {
+      .map((row) => {
         let bodyHtml = '';
         if (row.type === 'list') {
           const items = Array.isArray(row.value) ? row.value.filter(Boolean) : [];
@@ -777,7 +727,7 @@
           <div class="record-card${row.isQuestions ? ' is-questions' : ''}${canTrace ? ' is-traceable' : ''}"${canTrace ? ` data-trace-field="${row.key}"` : ''}>
             <div class="record-head">
               <span class="record-icon"><svg class="icon icon-sm" aria-hidden="true"><use href="#${row.icon}"></use></svg></span>
-              <span class="record-title"><span class="record-num">${index + 1}</span> ${escapeHtml(row.title)}</span>
+              <span class="record-title">${escapeHtml(row.title)}</span>
               ${canTrace ? '<span class="trace-hint">Tap for source</span>' : ''}
             </div>
             ${bodyHtml}
@@ -3172,19 +3122,7 @@
       state.pendingFollowUpAnswers = [];
       navigate('input');
     });
-    $('btn-home-see-all')?.addEventListener('click', () => navigate('history'));
-    $('btn-home-doctor')?.addEventListener('click', () => navigate('doctor'));
-    $('btn-home-demo')?.addEventListener('click', () => {
-      state.currentEntry = null;
-      state.pendingFollowUpAnswers = [];
-      state.isSampleDemo = true;
-      navigate('input');
-      window.setTimeout(() => $('btn-fill-sample')?.click(), 80);
-    });
-    $('home-recent-list')?.addEventListener('click', (event) => {
-      const button = event.target.closest('[data-home-visit]');
-      if (button) openHistoryEntry(button.getAttribute('data-home-visit'));
-    });
+
     $('tile-language').addEventListener('click', () => navigate('language'));
     $('tile-profile').addEventListener('click', () => {
       state.continueToInputAfterSave = false;

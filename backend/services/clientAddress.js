@@ -1,5 +1,5 @@
 /**
- * BharatCare client address helpers
+ * VoiceCare client address helpers
  *
  * Security note: `req.ip` follows X-Forwarded-For when `trust proxy` is on.
  * A caller can put any value in that header. Use `socketAddress()` for any

@@ -182,7 +182,7 @@ function buildHealthPayload() {
   const chain = getModelChain();
   return {
     status: 'ok',
-    service: 'BharatCare Backend',
+    service: 'VoiceCare Backend',
     geminiConfigured,
     demoMode: process.env.DEMO_MODE === 'true',
     demoFallbackEnabled: process.env.ALLOW_DEMO_FALLBACK !== 'false',

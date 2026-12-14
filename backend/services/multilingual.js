@@ -1,5 +1,5 @@
 /**
- * BharatCare mixed-language intake
+ * VoiceCare mixed-language intake
  *
  * A patient can switch language in the middle of a sentence: Tamil for one
  * clause, Kannada for the next, plus an English medicine name. One translation

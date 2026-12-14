@@ -90,7 +90,7 @@ window.VOICECARE_API = {
       const friendly = new Error(
         offline
           ? 'You are offline. Your words are saved as a draft — try again when the internet returns.'
-          : 'Could not reach the BharatCare server. Check your internet connection and try again.'
+          : 'Could not reach the VoiceCare server. Check your internet connection and try again.'
       );
       friendly.retryable = true;
       throw friendly;
@@ -151,7 +151,7 @@ window.VOICECARE_API = {
 
     const json = await res.json().catch(() => ({}));
     if (!res.ok || !json.success) {
-      throw createApiError(res, json, 'Could not reach the BharatCare AI backend. Please check that the server is running.');
+      throw createApiError(res, json, 'Could not reach the VoiceCare AI backend. Please check that the server is running.');
     }
 
     return json.data;
@@ -323,7 +323,7 @@ window.VOICECARE_API = {
 
     const json = await res.json().catch(() => ({}));
     if (!res.ok || !json.success) {
-      throw createApiError(res, json, 'Could not reach BharatCare to write down the recording.');
+      throw createApiError(res, json, 'Could not reach VoiceCare to write down the recording.');
     }
 
     return json.data;

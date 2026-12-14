@@ -30,7 +30,7 @@ function listFiles(dir, base = '') {
 }
 
 if (!fs.existsSync(bundleDir)) {
-  console.error('[BharatCare] Android bundle is missing: ' + bundleDir);
+  console.error('[VoiceCare] Android bundle is missing: ' + bundleDir);
   process.exit(1);
 }
 
@@ -50,7 +50,7 @@ for (const file of source) {
 const extra = bundle.filter((file) => !sourceSet.has(file));
 
 if (!missing.length && !stale.length && !extra.length) {
-  console.log(`[BharatCare] Bundle in sync: ${source.length} files.`);
+  console.log(`[VoiceCare] Bundle in sync: ${source.length} files.`);
   process.exit(0);
 }
 

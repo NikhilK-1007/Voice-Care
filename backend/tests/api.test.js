@@ -466,5 +466,5 @@ test('a missing asset returns 404, while an app route returns the app shell', as
 
   const route = await fetch(`http://127.0.0.1:${port}/some-app-route`);
   assert.equal(route.status, 200);
-  assert.match(await route.text(), /BharatCare/);
+  assert.match(await route.text(), /VoiceCare/);
 });

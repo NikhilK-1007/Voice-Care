@@ -1,24 +1,24 @@
 {
   "version": "1.1.0",
-  "appName": "BharatCare",
+  "appName": "VoiceCare",
   "items": [
     {
       "id": "how-to-use",
-      "question": "How do I use BharatCare?",
+      "question": "How do I use VoiceCare?",
       "answer": "Here is the quick 4-step flow:\n- **1. Start:** Continue in **Guest Mode** or sign in with Email / Google.\n- **2. Add a patient:** Open **Patients** and add the patient's details (name, age, gender, allergies).\n- **3. Record or type:** Go to **Record**, tap the mic, and capture the patient's complaint in their own language.\n- **4. Review & share:** Tap **Generate Summary**, check or edit the English 8-section summary, and tap **Share PDF**.",
       "keywords": ["use", "start", "begin", "guide", "tutorial", "walkthrough", "flow", "work", "works", "first", "new", "kaise", "istemal", "chalaye"]
     },
     {
       "id": "app-features",
-      "question": "What features does BharatCare have?",
-      "answer": "BharatCare includes:\n- **In-app voice recording** in any Indian language (including Hinglish & Kanglish)\n- **English 8-section summary** plus separate AI suggestions of symptoms to ask about\n- **Follow-up chat** to ask extra questions in the patient's language with read-aloud\n- **Edit & Confirm** gate before sharing\n- **Offline PDF export** and native Android Share sheet\n- **Patient records, History & Doctor View** with symptom tabs and review queue\n- **Privacy & Security**: audio is not saved on the server, and patient cards stay on your phone",
+      "question": "What features does VoiceCare have?",
+      "answer": "VoiceCare includes:\n- **In-app voice recording** in any Indian language (including Hinglish & Kanglish)\n- **English 8-section summary** plus separate AI suggestions of symptoms to ask about\n- **Follow-up chat** to ask extra questions in the patient's language with read-aloud\n- **Edit & Confirm** gate before sharing\n- **Offline PDF export** and native Android Share sheet\n- **Patient records, History & Doctor View** with symptom tabs and review queue\n- **Privacy & Security**: audio is not saved on the server, and patient cards stay on your phone",
       "keywords": ["feature", "features", "what", "does", "include", "capability", "capabilities", "about", "overview", "options", "kya", "hai"]
     },
     {
       "id": "record-patient",
       "question": "How do I record a patient?",
       "answer": "Open **Record** and tap the big microphone. Speak normally in the patient's own words. The recording stops by itself after a short pause, or you can tap the mic again. You can also type the complaint. Then tap **Generate Summary**.",
-      "troubleshooting": "If recording does not start, make sure microphone permission is allowed for BharatCare in your phone settings and try closing other apps using the mic.",
+      "troubleshooting": "If recording does not start, make sure microphone permission is allowed for VoiceCare in your phone settings and try closing other apps using the mic.",
       "keywords": ["record", "mic", "microphone", "speak", "voice", "audio", "patient", "stop", "recording", "awaz", "bolna"]
     },
     {
@@ -45,7 +45,7 @@
     {
       "id": "data-privacy",
       "question": "Is my patient data private?",
-      "answer": "The recording is sent over HTTPS and the audio is not kept on the server. Visits stay on this phone. They go to the cloud only when you sign in with an account. Prescriptions and photos stay on this phone. BharatCare never diagnoses and never prescribes.",
+      "answer": "The recording is sent over HTTPS and the audio is not kept on the server. Visits stay on this phone. They go to the cloud only when you sign in with an account. Prescriptions and photos stay on this phone. VoiceCare never diagnoses and never prescribes.",
       "troubleshooting": "To keep everything strictly device-local, continue in Guest mode without signing in.",
       "keywords": ["privacy", "private", "data", "security", "cloud", "https", "delete", "safe", "audio", "dpdp", "surakshit"]
     },

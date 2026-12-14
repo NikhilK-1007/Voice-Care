@@ -7,9 +7,9 @@
 
 (() => {
   const SCREENS = {
-    splash: { title: 'BharatCare', topbar: false, bottomNav: false },
+    splash: { title: 'VoiceCare', topbar: false, bottomNav: false },
     auth: { title: 'Sign in', topbar: false, bottomNav: false },
-    home: { title: 'BharatCare Home', topbar: false, bottomNav: true, back: false },
+    home: { title: 'VoiceCare Home', topbar: false, bottomNav: true, back: false },
     language: { title: 'Select Language', topbar: false, bottomNav: false },
     input: { title: 'Describe Health Concern', topbar: false, bottomNav: true },
     conversation: { title: 'Follow-up conversation', topbar: true, bottomNav: false },
@@ -826,96 +826,6 @@
     }
   }
 
-  /** Language the patient spoke, from the visit or the original words. */
-  function patientLanguageFor(entry) {
-    const code = entry?.detectedLanguage || detectPatientLanguage(entry?.patientText);
-    return code && code !== 'en' ? code : '';
-  }
-
-  /**
-   * Shows the same eight-section summary in the language the patient spoke.
-   * The doctor's English summary above never changes.
-   */
-  function renderPatientSummaryPanel(entry) {
-    const panel = $('summary-patient-panel');
-    if (!panel) return;
-    const lang = patientLanguageFor(entry);
-    if (!lang) {
-      panel.classList.add('hidden');
-      return;
-    }
-    panel.classList.remove('hidden');
-    panel.dataset.lang = lang;
-    const badge = $('summary-patient-lang');
-    if (badge) badge.textContent = scriptLanguageName(lang);
-    const body = $('summary-patient-body');
-    if (body) {
-      if (entry.patientSummary) {
-        body.innerHTML = buildSummarySectionHtml(entry.patientSummary);
-      } else if (entry.patientSummaryStatus === 'loading') {
-        body.innerHTML =
-          '<p class="panel-sub">Translating the summary into the patient language…</p>';
-      } else if (entry.patientSummaryStatus === 'unavailable') {
-        body.innerHTML =
-          '<p class="panel-sub">The patient-language copy is not available right now. The English summary above is complete.</p>';
-      } else {
-        body.innerHTML =
-          '<p class="panel-sub">Tap “Show in patient language” to read the same summary in the language the patient spoke.</p>';
-      }
-    }
-    const translateBtn = $('btn-patient-summary-translate');
-    if (translateBtn) {
-      translateBtn.textContent = entry.patientSummary ? 'Translate again' : 'Show in patient language';
-    }
-  }
-
-  /** Reads the patient-language summary aloud for a patient who cannot read. */
-  function readPatientSummaryAloud(entry) {
-    const s = entry?.patientSummary;
-    if (!s) {
-      showToast('Translate the summary first.');
-      return;
-    }
-    const parts = [
-      s.mainHealthConcern,
-      Array.isArray(s.symptoms) ? s.symptoms.join(', ') : '',
-      s.duration,
-      s.severity,
-      s.currentMedications
-    ]
-      .map((value) => String(value || '').trim())
-      .filter((value) => value && !/^not mentioned by patient$/i.test(value));
-    if (!parts.length) {
-      showToast('There is nothing to read aloud yet.');
-      return;
-    }
-    speakText(parts.join('. '), entry.patientSummaryLanguage || patientLanguageFor(entry));
-  }
-
-  async function localizePatientSummary(entry = state.currentEntry) {
-    if (!entry) return;
-    const lang = patientLanguageFor(entry);
-    const english = englishSummarySections(entry);
-    if (!lang || !english) return;
-    if (entry.patientSummaryStatus === 'loading') return;
-    entry.patientSummaryStatus = 'loading';
-    renderPatientSummaryPanel(entry);
-    try {
-      const res = await window.VOICECARE_API.translateSummary({ summary: english, target: lang });
-      if (res?.translated && res.summary) {
-        entry.patientSummary = res.summary;
-        entry.patientSummaryLanguage = lang;
-        entry.patientSummaryStatus = 'done';
-        if (!entry.isDemo) saveNonDemoEntry(entry);
-      } else {
-        entry.patientSummaryStatus = 'unavailable';
-      }
-    } catch {
-      entry.patientSummaryStatus = 'unavailable';
-    }
-    if (state.currentEntry?.id === entry.id) renderPatientSummaryPanel(state.currentEntry);
-  }
-
   function renderSummaryScreen() {
     const entry = state.currentEntry;
     if (!entry) return;
@@ -952,15 +862,6 @@
          </div>`;
 
     renderReadbackPanel(entry);
-    renderPatientSummaryPanel(entry);
-    if (
-      patientLanguageFor(entry) &&
-      !entry.patientSummary &&
-      !entry.patientSummaryStatus &&
-      navigator.onLine !== false
-    ) {
-      localizePatientSummary(entry);
-    }
     const mixedNote = $('summary-mixed-note');
     if (mixedNote) {
       const langs = (Array.isArray(entry.blockLanguages) ? entry.blockLanguages : []).map(
@@ -1003,7 +904,7 @@
       .map((flag) => `<li>${escapeHtml(flag)}</li>`)
       .join('');
     $('summary-emergency-text').textContent =
-      "These are the patient's own words, repeated so they are seen first. BharatCare does not decide how serious they are.";
+      "These are the patient's own words, repeated so they are seen first. VoiceCare does not decide how serious they are.";
   }
 
   /** AI suggestions, kept visually separate from the patient's own symptoms. */
@@ -1153,6 +1054,13 @@
     if (/[\u0B00-\u0B7F]/.test(value)) return 'Odia';
     if (/[\u0600-\u06FF]/.test(value)) return 'Urdu';
     return 'Original words';
+  }
+
+  /** "Kannada + English" when the patient mixed script and English words. */
+  function answerLanguageLabel(text) {
+    const name = complaintLanguageLabel(text);
+    const mixed = hasNonLatinScript(text) && /[a-zA-Z]/.test(String(text || ''));
+    return mixed ? `${name} + English` : name;
   }
 
   /**
@@ -1499,7 +1407,16 @@
       turn.answerEnglish = '';
       turn.answerStatus = 'unavailable';
     }
+    state.scrollToLatestTurn = true;
     renderConversation();
+    // Keep the English meaning beside the answer box, where the doctor looks.
+    setConversationStatus(
+      turn.answerEnglish
+        ? `In English: ${turn.answerEnglish}`
+        : turn.answerStatus === 'unavailable' && needsAnswerTranslation(turn.answer)
+          ? 'English translation unavailable. Tap "Translate again" in the patient answer above.'
+          : ''
+    );
   }
 
   function showQuestionToPatient() {
@@ -1541,11 +1458,24 @@
       return;
     }
 
-    const last = state.conversation[state.conversation.length - 1];
+    let last = state.conversation[state.conversation.length - 1];
     if (!last || last.answer) {
-      showToast('Show the patient a question first, then add their answer.');
-      $('conversation-question').focus();
-      return;
+      // The doctor may type the question and the answer, then tap Add answer
+      // once. Use the typed question instead of stopping the flow.
+      const typedQuestion = sanitizeInput($('conversation-question').value, 300);
+      if (!typedQuestion) {
+        showToast('Type your question first, then add the answer.');
+        $('conversation-question').focus();
+        return;
+      }
+      if (state.conversation.length >= MAX_CONVERSATION_TURNS) {
+        showToast('That is enough for one consultation — end the conversation to create the summary.');
+        return;
+      }
+      last = { question: typedQuestion, questionLocal: '', answer: '', answerEnglish: '' };
+      state.conversation.push(last);
+      $('conversation-question').value = '';
+      translateQuestion(last);
     }
 
     last.answer = answer;
@@ -1553,6 +1483,7 @@
     last.answerStatus = needsAnswerTranslation(answer) ? 'loading' : 'done';
     $('conversation-answer').value = '';
     setConversationStatus('');
+    state.scrollToLatestTurn = true;
     renderConversation();
     translateAnswer(last);
   }
@@ -1567,22 +1498,22 @@
     const langLabel = scriptLanguageName(lang);
     const bubbles = [];
 
-    // What the doctor reads: the complaint in English (when translated) with the
-    // patient's own words underneath.
+    // The complaint is the patient's, so it sits on the patient side with the
+    // English translation first and the exact words underneath.
     bubbles.push(
-      `<div class="chat-row chat-row-doctor">
-         <div class="chat-bubble chat-bubble-doctor">
+      `<div class="chat-row chat-row-patient">
+         <div class="chat-bubble chat-bubble-patient">
            <span class="chat-who">Patient's complaint${english ? ' · English' : ''}</span>
            <p>${escapeHtml(english || complaint)}</p>
            ${
              english
                ? `<p class="chat-original">Original words (${escapeHtml(
-                   complaintLanguageLabel(complaint)
+                   answerLanguageLabel(complaint)
                  )}): ${escapeHtml(complaint)}</p>`
                : state.conversationTranslation === 'loading'
                  ? '<p class="chat-original">Translating the complaint…</p>'
-                 : state.conversationTranslation === 'unavailable'
-                   ? '<p class="chat-original">English translation is unavailable right now — showing the patient\'s original words.</p>'
+                                    : state.conversationTranslation === 'unavailable'
+                   ? '<p class="chat-original">English translation is unavailable right now — showing the patient\'s original words. <button class="chat-retry" type="button" data-retry-complaint="1">Translate again</button></p>'
                    : ''
            }
          </div>
@@ -1596,20 +1527,16 @@
              <div class="chat-bubble chat-bubble-doctor">
                <span class="chat-who">You asked · English</span>
                <p>${escapeHtml(turn.question)}</p>
-             </div>
-           </div>`,
-          `<div class="chat-row chat-row-patient">
-             <div class="chat-bubble chat-bubble-patient">
-               <span class="chat-who">Shown to patient${
-                 turn.questionLocal ? ` · ${escapeHtml(langLabel)}` : ''
-               }</span>
-               <p lang="${escapeHtml(lang)}">${escapeHtml(turn.questionLocal || turn.question)}</p>
                ${
-                 turn.questionStatus === 'loading'
-                   ? `<p class="chat-original">Translating to ${escapeHtml(langLabel)}…</p>`
-                   : !turn.questionLocal && lang !== 'en' && turn.questionStatus === 'unavailable'
-                     ? '<p class="chat-original">Translation unavailable — read the English question to the patient.</p>'
-                     : ''
+                 turn.questionLocal
+                   ? `<p class="chat-original" lang="${escapeHtml(lang)}">In ${escapeHtml(
+                       langLabel
+                     )}: ${escapeHtml(turn.questionLocal)}</p>`
+                   : turn.questionStatus === 'loading'
+                     ? `<p class="chat-original">Translating to ${escapeHtml(langLabel)}…</p>`
+                     : lang !== 'en' && turn.questionStatus === 'unavailable'
+                       ? '<p class="chat-original">Translation unavailable — read the English question to the patient.</p>'
+                       : ''
                }
                ${speakButton(index, 'question', turn.questionLocal ? lang : 'en')}
              </div>
@@ -1622,7 +1549,7 @@
           `<div class="chat-row chat-row-patient">
              <div class="chat-bubble chat-bubble-patient">
                <span class="chat-who">Patient answered · ${escapeHtml(
-                 complaintLanguageLabel(turn.answer)
+                 answerLanguageLabel(turn.answer)
                )}</span>
                <p>${escapeHtml(turn.answer)}</p>
                ${
@@ -1633,7 +1560,7 @@
                    : turn.answerStatus === 'loading'
                      ? '<p class="chat-original">Translating to English…</p>'
                      : turn.answerStatus === 'unavailable'
-                       ? '<p class="chat-original">English translation unavailable right now.</p>'
+                       ? `<p class="chat-original">English translation unavailable right now. <button class="chat-retry" type="button" data-retry-answer="${index}">Translate again</button></p>`
                        : ''
                }
              </div>
@@ -1661,6 +1588,12 @@
         : 'End conversation';
     }
 
+    if (state.scrollToLatestTurn) {
+      state.scrollToLatestTurn = false;
+      window.requestAnimationFrame(() => {
+        thread.lastElementChild?.scrollIntoView({ block: 'nearest' });
+      });
+    }
   }
 
   function startConversation({ patientText, isDemo = false, entry = null }) {
@@ -1890,7 +1823,7 @@
           subtitle.textContent =
             blockTranslation?.translatedBlocks > 0
               ? `Translated ${blockTranslation.translatedBlocks} of ${blockTranslation.blocks.length} language blocks into English.`
-              : 'BharatCare is structuring the complaint in English without changing its meaning.';
+              : 'VoiceCare is structuring the complaint in English without changing its meaning.';
         }
       }
       const useEnglishSource = Boolean(
@@ -3401,8 +3334,18 @@
 
     // Read a question or the complaint aloud on the phone.
     $('conversation-thread').addEventListener('click', (event) => {
-      const btn = event.target.closest('.speak-btn');
-      if (btn) speakTurn(btn);
+      const speak = event.target.closest('.speak-btn');
+      if (speak) speakTurn(speak);
+
+      const retryAnswer = event.target.closest('[data-retry-answer]');
+      if (retryAnswer) {
+        const turn = state.conversation[Number(retryAnswer.getAttribute('data-retry-answer'))];
+        if (turn) translateAnswer(turn);
+      }
+
+      if (event.target.closest('[data-retry-complaint]')) {
+        loadComplaintTranslation();
+      }
     });
 
     // Ctrl/Cmd + Enter sends the step that is filled in.
@@ -3733,13 +3676,7 @@
       drawer.classList.remove('hidden');
     });
 
-    $('btn-patient-summary-translate')?.addEventListener('click', () => {
-      localizePatientSummary();
-    });
-
-    $('btn-patient-summary-play')?.addEventListener('click', () => {
-      readPatientSummaryAloud(state.currentEntry);
-    });
+    
 
     $('btn-readback-play')?.addEventListener('click', () => {
       if (!state.readbackText) return;

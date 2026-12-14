@@ -1647,13 +1647,38 @@ a[href="tel:112"] {
   margin-top: 8px;
 }
 
+#screen-conversation .composer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
 #screen-conversation #btn-conversation-question-mic,
 #screen-conversation #btn-conversation-mic {
-  flex: 1;
+  flex: 0 1 auto;
   min-height: 44px;
+  padding: 0 14px;
   justify-content: center;
   border-radius: 999px;
   font-weight: 800;
+}
+
+#screen-conversation .chat-bubble-note {
+  color: var(--ink-2);
+}
+
+#screen-conversation .chat-retry {
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 800;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 #screen-conversation #btn-conversation-question-mic {
@@ -1669,8 +1694,10 @@ a[href="tel:112"] {
 }
 
 #screen-conversation #btn-conversation-show {
-  margin-top: 8px;
-  width: 100%;
+  margin: 0;
+  width: auto;
+  padding: 0 14px;
+  flex: 0 1 auto;
   min-height: 44px;
   border-radius: 999px;
   background: rgba(20, 184, 166, 0.14);
@@ -1968,35 +1995,6 @@ body.dark-mode .switch:checked {
 }
 
 /* ==========================================================================
-   Patient-language summary (mixed-language intake)
-   ========================================================================== */
-
-.patient-summary-panel {
-  margin-top: 16px;
-  padding: 16px;
-  border: 1.5px solid var(--accent-soft);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-}
-
-.patient-summary-panel .readback-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 10px;
-}
-
-.patient-summary-panel .record-card {
-  background: var(--surface-sunk);
-}
-
-.patient-summary-panel .record-card + .record-card {
-  margin-top: 8px;
-}
-
-/* ==========================================================================
    Responsive rules: 320px phones, tablets and desktop
    ========================================================================== */
 
@@ -2049,13 +2047,6 @@ body.dark-mode .switch:checked {
     padding: 12px;
   }
 
-  .patient-summary-panel {
-    padding: 12px;
-  }
-
-  .patient-summary-panel .readback-head {
-    flex-direction: column;
-  }
 }
 
 @media (min-width: 700px) {
@@ -2076,10 +2067,6 @@ body.dark-mode .switch:checked {
     max-width: 560px;
     margin-left: auto;
     margin-right: auto;
-  }
-
-  .patient-summary-panel {
-    padding: 20px;
   }
 }
 

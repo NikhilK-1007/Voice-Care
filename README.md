@@ -1,13 +1,14 @@
 <div align="center">
   <img src="frontend/www/assets/logo.png" alt="BharatCare Logo" width="96" height="96" />
-  <h1>🩺 BharatCare</h1>
-  <p><strong>AI-Powered Clinical Intake Assistant for Indian Doctors</strong></p>
-  <p><em>"Record the complaint. Get an English summary and symptoms to ask about."</em></p>
+  <h1>🩺 BharatCare (VoiceCare)</h1>
+  <p><strong>Voice-First Clinical Intake &amp; Multilingual Triage Assistant for Indian Clinics</strong></p>
+  <p><em>"Record the complaint in any language. Get a doctor-ready English summary, red-flag checks, and a traceable record."</em></p>
 
   ![Platform](https://img.shields.io/badge/Platform-Android%20(Capacitor)%20%7C%20Web-0F766E)
   ![Backend](https://img.shields.io/badge/Backend-Node.js%20%2B%20Express-14B8A6)
   ![AI](https://img.shields.io/badge/AI-Google%20Gemini-0D9488)
   ![Auth & DB](https://img.shields.io/badge/Auth%20%26%20DB-Supabase%20PostgreSQL-0F766E)
+  ![Security](https://img.shields.io/badge/Security-DPDP--Ready%20%7C%20RLS%20%7C%20Helmet-0D5C50)
 
   <br /><br />
   <a href="https://github.com/NikhilK-1007/Voice-Care/releases">
@@ -17,11 +18,18 @@
 
 ---
 
-## ✨ Why VoiceCare?
+## ✨ Executive Summary & Why Voice Wins
 
-In busy Indian clinics, a consultation starts with the patient explaining their complaint — often in Kannada, Hindi, or a mix of languages — while the doctor writes notes in English.
+In busy Indian OPDs, consultations begin in Kannada, Hindi, Tamil, Telugu, or code-mixed speech (Hinglish/Kanglish/Tanglish) while doctors document in English under heavy time pressure.
 
-**VoiceCare is a doctor's tool.** The clinician records what the patient says in any language, and VoiceCare turns it into a clean **English 8-section summary**, plus a short list of **possible symptoms to ask about**. It never diagnoses, never prescribes, and never mixes its suggestions into the patient's own words.
+**BharatCare (repo: `Voice-Care`) is a voice-first clinical intake assistant built for clinicians—not a consumer diagnosis bot.** The doctor records the patient's complaint once; BharatCare returns a structured **English 8-section summary**, a deterministic **triage tier** (`urgent` / `soon` / `routine`), **allergy-conflict flags**, and **AI-suggested symptoms to confirm** in a strictly separated panel.
+
+| Metric / Pillar | Commitment |
+| --- | --- |
+| **Target User** | Solo clinicians, rural/PHC doctors, OPD assistants, and multilingual hospitals in India |
+| **Why Voice Wins** | Patients speak faster and more naturally in their mother tongue than anyone can type; doctors stay eyes-on-patient instead of translating and transcribing manually |
+| **Clinical Boundary** | Never diagnoses, never prescribes, never mixes AI suggestions into patient words, surfaces **108 / 112** for urgent red flags |
+| **Zero-Key Resilience** | Runs without API keys via deterministic `clinicalExtractor.js`, offline FAQ chatbot, and device-side TTS/PDF export |
 
 ---
 
@@ -29,11 +37,12 @@ In busy Indian clinics, a consultation starts with the patient explaining their 
 
 ```mermaid
 flowchart LR
-    A["📱 Doctor's Android App - Capacitor<br/>HTML · CSS · JS · MediaRecorder"] -->|"HTTPS Audio / Text"| B["⚙️ Express Backend - Render<br/>Safety Validator · Model Chain"]
-    B -->|"REST API - Key on Server"| C["🧠 Google Gemini AI<br/>Transcribe + 8-Section JSON + Suggestions"]
-    A -->|"Email / Google OAuth + RLS"| D["🗄️ Supabase<br/>Auth & PostgreSQL Sync"]
+    A["📱 Android App (Capacitor) / Web<br/>HTML · CSS · JS · MediaRecorder"] -->|"HTTPS Audio / Text"| B["⚙️ Express Backend (Render)<br/>Helmet · Rate Limit · Circuit Breaker · PII Redactor"]
+    B -->|"REST API (Server Key Pool)"| C["🧠 Google Gemini AI<br/>Transcribe · 8-Section JSON · Follow-up"]
+    B -->|"Fallback (No AI Key)"| G["🧩 Deterministic Clinical Extractor<br/>Negation · Duration · Severity · Triage"]
+    A -->|"Email / Google OAuth + RLS"| D["🗄️ Supabase PostgreSQL<br/>Summaries · Chatbot · Audit"]
     A -->|"Offline"| E["📄 jsPDF + Native Share<br/>Doctor-Ready PDF"]
-    A -->|"On device"| F["🗂️ Patient records & prescriptions<br/>localStorage only"]
+    A -->|"On device"| F["🗂️ IndexedDB + localStorage +<br/>AES-GCM 256-bit Vault"]
 ```
 
 ---
@@ -107,66 +116,94 @@ flowchart LR
 
 ---
 
+## 🛡️ Error Handling & Fallback Matrix
+
+Designed to hold up during live, off-script consultations, poor clinic networks, and API outages:
+
+| Failure Scenario | What Happens Automatically | User Experience |
+| --- | --- | --- |
+| **Gemini key missing / revoked / quota 429** | `geminiPool.js` rotates keys with cooldown; `circuitBreaker.js` opens and skips failing provider in `<1 ms` | Falls back to `clinicalExtractor.js` (translated English or local rules) so the doctor still gets a structured summary |
+| **Gemini geo-blocked (HTTP 403) / 503 high demand** | Model chain retries fallbacks; `/api/health` exposes `lastGeminiFailure` diagnostics | Plain-language status message; app never crashes or hangs indefinitely |
+| **Slow or dropped translation provider** | Hedged pair (Gemini + Google Translate endpoint; MyMemory disabled in prod unless enabled) | Returns original patient words with `translated: false` instead of inventing a translation |
+| **No internet / clinic Wi-Fi drops** | Offline banner, draft complaint preservation, local records in IndexedDB/`localStorage`, offline `jsPDF`, offline `faqChat.js` | Core patient review, PDF export, and FAQ help continue without network |
+| **Audio recording failure / mic denied** | Error caught cleanly; falls back to device dictation / manual text entry | Clear prompt to switch to typing or grant microphone permission |
+| **Malformed / oversized payload** | Strict JSON body-size limits, age/phone checks, `safetyValidator.js` schema enforcement | Predictable `4xx` response with no stack-trace leakage |
+| **Cloud read fails on `/api/visits`** | Caller-token-scoped fallback endpoint with RLS intact | Seamless read recovery or explicit error state |
+| **AI prompt injection / adversarial input** | PII tokenized pre-LLM via `piiRedactor.js`; deterministic `108 / 112` red-flag check runs independent of LLM | Red flags still trigger; AI output cannot inject diagnoses or override safety guardrails |
+
+---
+
 ## 📁 Project Folder Structure
 
 ```text
 Voice-Care/
 ├── backend/
-│   ├── package.json              # Express, CORS, Helmet, dotenv, rate-limit
-│   ├── .env.example              # Environment variable template (copy to .env)
-│   ├── server.js                 # Express server, middleware & static frontend hosting
+│   ├── package.json                    # Express, CORS, Helmet, dotenv, express-rate-limit
+│   ├── .env.example                    # Environment variable template (copy to .env)
+│   ├── server.js                       # Express server, middleware & static frontend hosting
+│   ├── middleware/
+│   │   └── requireAdmin.js             # Supabase Auth + ADMIN_USER_IDS allowlist gate
 │   ├── routes/
-│   │   ├── summary.js            # POST /api/summarize, /api/regenerate & /api/summarize/batch
-│   │   ├── followup.js           # POST /api/follow-up & /api/consultation/questions
-│   │   ├── translate.js          # POST /api/translate (complaint -> English for the doctor)
-│   │   ├── transcribe.js         # POST /api/transcribe (base64 audio -> text via provider adapter)
-│   │   └── visits.js             # GET /api/visits & /api/visits/stats (cloud read with the caller's token)
+│   │   ├── summary.js                  # POST /api/summarize, /api/regenerate & /api/summarize/batch
+│   │   ├── followup.js                 # POST /api/follow-up & /api/consultation/questions
+│   │   ├── translate.js                # POST /api/translate (complaint / Q&A)
+│   │   ├── transcribe.js               # POST /api/transcribe (audio -> text via provider adapter)
+│   │   ├── visits.js                   # GET /api/visits & /api/visits/stats (caller token + RLS)
+│   │   ├── chat.js                     # Assistant / chatbot API route
+│   │   └── privacy.js                  # Privacy & Security Center endpoints (audit, outbreak, FHIR)
 │   ├── services/
-│   │   ├── geminiPool.js         # Key rotation, 429 cooldown & bounded FIFO concurrency queue
-│   │   ├── geminiService.js      # Gemini model chain, English pass, suggestions, demo fallback
-│   │   ├── clinicalExtractor.js  # Rule-based symptom, negation, duration & severity extractor (no AI key needed)
-│   │   ├── symptomTags.js        # Fixed 12-symptom list, negation-aware tag mapping (EN/HI/KN)
-│   │   ├── safetyValidator.js    # Schema enforcement, script detection, 108/112 checks
+│   │   ├── geminiPool.js               # Key rotation, 429 cooldown & bounded FIFO concurrency queue
+│   │   ├── geminiService.js            # Gemini model chain, English pass, suggestions, fallback
+│   │   ├── circuitBreaker.js           # CLOSED -> OPEN -> HALF_OPEN per-provider state machine
+│   │   ├── clientAddress.js            # Client IP resolution helper
+│   │   ├── clinicalExtractor.js        # Rule-based symptom, negation, duration & severity extractor
+│   │   ├── triageEngine.js             # Deterministic negation-aware urgent/soon/routine & allergy flags
+│   │   ├── symptomTags.js              # Fixed 12-symptom list, negation-aware tag mapping (EN/HI/KN)
+│   │   ├── safetyValidator.js          # Schema enforcement, script detection, 108/112 checks
+│   │   ├── piiRedactor.js              # Verhoeff Aadhaar, phone, name, email, age, address tokenization
+│   │   ├── privacyEngine.js            # DPDP consent, SHA-256 hash-chained audit log, k-anon/DP noise
+│   │   ├── fhirExporter.js             # ABDM-ready FHIR R4 DocumentBundle exporter
 │   │   └── providers/
-│   │       ├── gemini.js         # Default Gemini speech-to-text provider
-│   │       └── wisprflow.js      # Unverified Wispr Flow adapter stub (disabled by default)
-│   └── tests/
-│       ├── api.test.js           # Core safety & API tests
-│       ├── json-body-limit.test.js # Body size & parser boundary tests
-│       ├── concurrency-and-queue.test.js # Key rotation, bounded queue, rate-limit & batch tests
-│       ├── clinical-extractor.test.js    # Negation, duration, severity & demo-fallback safety tests
-│       ├── symptom-tags.test.js          # Fixed tag list, denied symptoms, three scripts
-│       ├── symptom-tabs.test.js          # Tab counts, urgent order, search, date filter
-│       └── visits-api.test.js            # Server visits API: auth, mapping, filters, errors
+│   │       ├── gemini.js               # Default Gemini speech-to-text provider
+│   │       └── wisprflow.js            # Unverified Wispr Flow adapter stub (disabled by default)
+│   └── tests/                          # Unit, safety, concurrency, red-team & admin auth tests
+│       ├── admin-auth.test.js
+│       ├── api.test.js
+│       ├── chat.test.js / chat-http.test.js
+│       ├── circuit-breaker.test.js
+│       ├── clinical-extractor.test.js
+│       ├── concurrency-and-queue.test.js
+│       ├── json-body-limit.test.js
+│       ├── privacy-security-redteam.test.js
+│       ├── symptom-tabs.test.js / symptom-tags.test.js
+│       ├── sync-logic.test.js
+│       ├── visits-api.test.js
+│       └── voice-gate.test.js
 ├── frontend/
-│   ├── package.json              # Capacitor 6 Android + plugins + jsPDF
-│   ├── capacitor.config.json     # Capacitor config (appId: in.voicecare.app)
+│   ├── package.json                    # Capacitor 6 Android + plugins + jsPDF
+│   ├── capacitor.config.json           # Capacitor config (appId: in.voicecare.app)
 │   ├── scripts/
-│   │   └── copy-vendor.js        # Copies jsPDF to www/vendor/ for offline PDFs
-│   ├── android/                  # Native Capacitor Android project
+│   │   ├── build-app-www.js            # Copies full real www/ app into www-app/ (excludes www/new/)
+│   │   ├── check-bundle.js             # Prevents shipping stale bundle into APK
+│   │   └── copy-vendor.js              # Copies jsPDF to www/vendor/ for offline PDFs
+│   ├── android/                        # Native Capacitor Android project (allowBackup="false")
 │   └── www/
-│       ├── index.html            # Mobile screens: home, intake, patients, history, doctor view…
-│       ├── assets/               # App launcher logo (logo.svg, logo.png) & splash-mark.svg
-│       ├── css/styles.css        # Warm cream, forest-teal & saffron accessible UI system
-│       └── js/
-│           ├── config.js         # Backend API_BASE_URL & Supabase client config
-│           ├── i18n.js           # English, Hindi & Kannada UI translations
-│           ├── voice.js          # In-app MediaRecorder voice capture
-│           ├── api.js            # Fetch wrappers (X-Client-Id, Retry-After, /summarize, /transcribe)
-│           ├── symptomTabs.js    # History tabs: patient counts, urgent-first order, filters
-│           ├── syncLogic.js      # Pure row/version rules & upload retry list
-│           ├── voiceGate.js      # Pure hands-free stop rules
-│           ├── supabase.js       # Email + Google OAuth + PostgreSQL cloud sync
-│           ├── storage.js        # Patients, IndexedDB media (prescriptions/photos) & history
-│           ├── pdf.js            # Offline jsPDF generation & Capacitor Share
-│           └── app.js            # Navigation & screen controllers
-├── supabase/schema.sql           # summaries table + RLS policies
-├── docs/SUPABASE-SETUP.md        # Step-by-step database setup
-├── PHASE1.md / PHASE2-3.md       # Build notes and demo script
-├── Dockerfile                    # Lightweight Node 20 Alpine container image
-├── docker-compose.yml            # One-command startup (no secret keys required)
+│       ├── index.html                  # Mobile screens: home, intake, patients, history, doctor view…
+│       ├── assets/                     # App launcher logo & splash mark
+│       ├── css/                        # styles.css, redesign-v2.css, faqChat.css
+│       └── js/                         # api, app, autocorrect, config, faqChat, i18n, pdf,
+│                                       # privacyVault, redesign-v2, storage, supabase, symptomTabs,
+│                                       # syncLogic, tutorial, username, voice, voiceGate
+├── mobile-site/                        # Companion web/edge site (worker.js + public/)
+├── supabase/
+│   ├── schema.sql                      # summaries table + RLS policies
+│   └── migrations/20261213_chatbot.sql # Chatbot migration
+├── .github/workflows/                  # backend-tests.yml & security.yml (gitleaks, audit, tests)
+├── .gitleaks.toml                      # Secret-scanning config
+├── Dockerfile                          # Node 20 Alpine container image
+├── docker-compose.yml                  # One-command startup (no secret keys required)
 ├── .dockerignore
-├── .env.example                  # Root environment variable template (no keys required)
+├── .env.example                        # Root environment variable template (no keys required)
 └── README.md
 ```
 
@@ -190,7 +227,7 @@ Open **`http://localhost:3000`** once started (or pass an optional key: `GEMINI_
 cd backend
 npm install
 npm start     # Starts immediately at http://localhost:3000 (no .env required)
-npm test      # Runs automated validation, safety, concurrency, circuit-breaker, red-team & admin tests (75 tests)
+npm test      # Runs automated validation, safety, concurrency, circuit-breaker, red-team & admin tests (96 tests)
 npm run eval  # Clinical extractor accuracy on 14 labelled cases (no AI key needed)
 ```
 *(On Windows PowerShell, use `npm.cmd` if `npm.ps1` is blocked by execution policy.)*
@@ -235,11 +272,7 @@ cd android
 export JAVA_HOME="$LOCALAPPDATA/VoiceCareTools/jdk21"
 ./gradlew.bat assembleDebug
 ```
-`npm run cap:sync` builds the app web bundle into `frontend/www-app` from
-`frontend/www/new` (see `scripts/build-app-www.js`), then copies it into the
-Android project. The app shows the new UI, so the APK screens use sample data
-only and do not call the backend. The old UI is still served by the backend at
-`/index.html`.
+`npm run cap:sync` runs `frontend/scripts/build-app-www.js`, which copies the full live app from `frontend/www/` into `frontend/www-app/` (explicitly excluding `frontend/www/new/`), verifies freshness via `npm run check:bundle`, and syncs it into the Android project. The APK includes real Auth, Gemini AI summaries, Supabase sync, voice recording/translation, PDF export, Privacy & Security Center, and the offline Help & FAQs chatbot.
 
 The built APK is generated at `frontend/android/app/build/outputs/apk/debug/VoiceCare.apk`.
 It is a debug build signed with the local debug key, so Android asks you to allow
@@ -274,3 +307,20 @@ adb install -r path/to/VoiceCare.apk
 - ✅ **Possible symptoms** are the single, clearly-labelled exception: they are shown apart from the patient's words, described as AI suggestions to confirm, and never folded into the summary or treated as findings.
 - ✅ **Always** labels summaries as communication aids—not verified medical records.
 - 🚨 **Always** surfaces India emergency numbers (**108 / 112**) when urgent red-flag words appear in what the patient said.
+
+---
+
+## 🔒 CyberOps, Risks & Known Limitations
+
+For security reviewers, enterprise evaluators, and hackathon judges inspecting this repository:
+
+| Risk / Attack Surface | Current Control | What Reviewers Should Verify / Watch |
+| --- | --- | --- |
+| **Auth & Admin Endpoints** | `backend/middleware/requireAdmin.js` verifies Supabase token against `ADMIN_USER_IDS` | Confirm no unauthenticated admin/privacy routes, test `ADMIN_USER_IDS` misconfig (empty env must fail closed) |
+| **Rate Limiting & DoS** | `express-rate-limit` (per `X-Client-Id` + IP + global ceiling), bounded FIFO queue, JSON body limits | Check `trust proxy` configuration and spoofed `X-Forwarded-For` / `X-Client-Id` bypasses |
+| **CORS & Security Headers** | Helmet headers, `Cache-Control: no-store` on patient responses, `ALLOWED_ORIGINS` env var | Replace `ALLOWED_ORIGINS=*` in production with explicit origins |
+| **PHI Storage & Client Security** | IndexedDB/`localStorage`, optional AES-GCM encrypted vault, `android:allowBackup="false"`, `piiRedactor.js` | Verify XSS resistance (`innerHTML` / PDF export), vault key handling, and no PHI logged server-side |
+| **Database & RLS** | Supabase RLS (`auth.uid() = user_id`) on `public.summaries`; `visits.js` forwards caller token | Audit `supabase/migrations/20261213_chatbot.sql` and all RPC/table policies |
+| **AI / LLM Safety** | Server-side API key pool, deterministic `triageEngine.js` & `108/112` red flags, `safetyValidator.js` | Test indirect/direct prompt injection, hallucinated fields, and unbounded token/audio abuse |
+| **Edge Worker & Containers** | `mobile-site/worker.js`, `Dockerfile`, `docker-compose.yml`, `.github/workflows/security.yml`, `.gitleaks.toml` | Verify non-root container user, pinned actions, `worker.js` origin/SSRF checks, and clean secret hygiene |
+| **Clinical & Adoption Risks** | Demo fallback, offline mode, doctor confirm gate, source traceability | Noisy clinic acoustics, rare regional dialects, medical-liability disclaimers, and ABDM certification roadmap |

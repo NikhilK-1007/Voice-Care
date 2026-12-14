@@ -125,7 +125,8 @@ function findAffirmativeMatch(text, patterns) {
 function classifyTriage(text, options = {}) {
   const source = String(text || '');
   const reasons = [];
-  const ageNum = Number(options.age);
+  const hasAge = options.age !== null && options.age !== undefined && String(options.age).trim() !== '';
+  const ageNum = hasAge ? Number(options.age) : NaN;
 
   // Infant high-fever rule (age < 2 + fever)
   if (Number.isFinite(ageNum) && ageNum >= 0 && ageNum < 2) {

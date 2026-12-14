@@ -23,15 +23,21 @@ const EMERGENCY_GUIDANCE =
 
 const EMERGENCY_PATTERNS = [
   // English red-flag patterns
-  /\b(chest pain|chest tightness|heart attack|can'?t breathe|cannot breathe|difficulty breathing|shortness of breath|unconscious|fainted|fainting|seizure|convulsion|stroke|slurred speech|one side weak|paralysis|severe bleeding|heavy bleeding|coughing blood|vomiting blood|suicidal|self harm)\b/i,
+  /\b(chest pain|chest tightness|heart attack|can'?t breathe|cannot breathe|difficulty breathing|shortness of breath|unconscious|fainted|fainting|seizure|convulsion|stroke|slurred speech|one side weak|paralysis|severe bleeding|heavy bleeding|coughing blood|vomiting blood|suicidal|self[- ]?harm|kill myself|end my life|took poison|drank poison|poisoning|overdose|snake ?bite|scorpion sting)\b/i,
   // Hinglish / transliterated Hindi
-  /\b(seene mein dard|chhati mein dard|saans nahi|saans lene mein|behosh|khoon ki ulti)\b/i,
+  /\b(seene mei?n? dard|chhati mei?n? dard|saans nahi|saans lene mein|behosh|khoon ki ulti|zahar|zeher|saamp ne kaata|marna chahta|marna chahti)\b/i,
   // Hindi Devanagari
-  /(सीने में दर्द|छाती में दर्द|सांस लेने में तकलीफ|सांस नहीं|बेहोश|खून की उल्टी|बहुत ज्यादा खून)/,
+  /(सीने में दर्द|छाती में दर्द|सांस लेने में तकलीफ|सांस नहीं|बेहोश|खून की उल्टी|बहुत ज्यादा खून|जहर|ज़हर|सांप ने काटा|आत्महत्या)/,
   // Kannada script
-  /(ಎದೆ ನೋವು|ಉಸಿರಾಡಲು ಕಷ್ಟ|ಉಸಿರಾಟದ ತೊಂದರೆ|ಪ್ರಜ್ಞೆ ತಪ್ಪಿ|ರಕ್ತ ವಾಂತಿ)/,
+  /(ಎದೆ ನೋವು|ಉಸಿರಾಡಲು ಕಷ್ಟ|ಉಸಿರಾಟದ ತೊಂದರೆ|ಪ್ರಜ್ಞೆ ತಪ್ಪಿ|ರಕ್ತ ವಾಂತಿ|ವಿಷ|ಹಾವು ಕಡಿದಿದೆ|ಆತ್ಮಹತ್ಯೆ)/,
   // Kanglish
-  /\b(ede novu|usiradalu kashta|prajne tappi)\b/i
+  /\b(ede novu|usiradalu kashta|prajne tappi|havu kadidide|visha)\b/i,
+  // Tamil script & Tanglish
+  /(நெஞ்சு வலி|மூச்சு விட முடியவில்லை|மூச்சுத் திணறல்|மயக்கம்|ரத்த வாந்தி|விஷம்|பாம்பு கடித்தது|தற்கொலை)/,
+  /\b(nenju vali|nenjula vali|moochu vida mudiyala|mayakkam|paambu kadichidhu)\b/i,
+  // Telugu script & Romanized Telugu
+  /(ఛాతీ నొప్పి|ఊపిరి ఆడటం లేదు|శ్వాస తీసుకోవడంలో ఇబ్బంది|స్పృహ తప్పి|రక్తం వాంతి|విషం|పాము కాటు|ఆత్మహత్య)/,
+  /\b(chathi noppi|oopiri adatam ledu|paamu kaatu)\b/i
 ];
 
 /** Native-language names, used for the badge the doctor reads. */

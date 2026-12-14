@@ -12,7 +12,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Kannada:wght@500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/styles.css?v=20" />
-  <link rel="stylesheet" href="css/redesign-v2.css?v=25" />
+  <link rel="stylesheet" href="css/redesign-v2.css?v=26" />
+  <link rel="stylesheet" href="css/ui-2026.css?v=2" />
   <link rel="stylesheet" href="css/faqChat.css?v=2" />
 </head>
 <body class="text-large">
@@ -354,6 +355,41 @@
           </button>
         </div>
 
+
+        <div class="home-stats" role="list" aria-label="Today at a glance">
+          <div class="home-stat" role="listitem">
+            <svg class="icon" aria-hidden="true"><use href="#i-user"></use></svg>
+            <p class="home-stat-value" id="home-stat-patients">0</p>
+            <p class="home-stat-label">Patients</p>
+          </div>
+          <div class="home-stat" role="listitem">
+            <svg class="icon" aria-hidden="true"><use href="#i-calendar"></use></svg>
+            <p class="home-stat-value" id="home-stat-today">0</p>
+            <p class="home-stat-label">Today</p>
+          </div>
+          <div class="home-stat" role="listitem">
+            <svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg>
+            <p class="home-stat-value" id="home-stat-review">0</p>
+            <p class="home-stat-label">To review</p>
+          </div>
+        </div>
+
+        <div class="home-recent-head">
+          <h3 class="home-recent-title">Recent visits</h3>
+          <button id="btn-home-see-all" class="home-link" type="button">See all</button>
+        </div>
+        <ul class="home-recent-list" id="home-recent-list" aria-label="Recent visits"></ul>
+
+        <div class="home-actions">
+          <button id="btn-home-doctor" class="btn btn-secondary" type="button">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-shield"></use></svg>
+            Doctor view
+          </button>
+          <button id="btn-home-demo" class="btn btn-soft-gold" type="button">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-sparkles"></use></svg>
+            Try demo sample
+          </button>
+        </div>
 
         <p class="section-label">Quick access</p>
 
@@ -745,6 +781,7 @@
         <div id="summary-ai-pane" class="summary-dual">
           <div class="summary-lang-block summary-lang-english">
             <p class="summary-lang-label">Summary for the doctor · English</p>
+            <p id="summary-mixed-note" class="panel-sub hidden" style="margin: 0 0 8px;"></p>
             <div id="summary-english-container"></div>
             <div id="summary-readback-panel" class="readback-panel hidden">
               <div class="readback-head">
@@ -763,6 +800,27 @@
                 <button id="btn-patient-confirm" class="btn btn-primary btn-sm" type="button">
                   <svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"></use></svg>
                   <span id="btn-patient-confirm-label">Patient confirmed</span>
+                </button>
+              </div>
+            </div>
+            <div id="summary-patient-panel" class="patient-summary-panel hidden">
+              <div class="readback-head">
+                <div>
+                  <p class="summary-lang-label" style="margin: 0;">For the patient</p>
+                  <p class="panel-sub" style="margin: 2px 0 0;">
+                    The same summary in the language the patient spoke. Not a diagnosis.
+                  </p>
+                </div>
+                <span id="summary-patient-lang" class="pill-teal">Patient language</span>
+              </div>
+              <div id="summary-patient-body"></div>
+              <div class="btn-row" style="margin-top: 10px;">
+                <button id="btn-patient-summary-play" class="btn btn-secondary btn-sm" type="button">
+                  <svg class="icon icon-sm" aria-hidden="true"><use href="#i-speaker"></use></svg>
+                  Read aloud
+                </button>
+                <button id="btn-patient-summary-translate" class="btn btn-quiet btn-sm" type="button">
+                  Show in patient language
                 </button>
               </div>
             </div>
@@ -1393,12 +1451,12 @@
   <script src="js/syncLogic.js"></script>
   <script src="js/symptomTabs.js"></script>
   <script src="js/supabase.js"></script>
-  <script src="js/api.js?v=2"></script>
+  <script src="js/api.js?v=3"></script>
   <script src="js/autocorrect.js"></script>
   <script src="js/voiceGate.js"></script>
   <script src="js/voice.js?v=17"></script>
   <script src="js/pdf.js?v=2"></script>
-  <script src="js/app.js?v=25"></script>
+  <script src="js/app.js?v=27"></script>
   <script src="js/redesign-v2.js?v=19"></script>
   <script src="js/tutorial.js?v=22"></script>
   <script src="js/privacyVault.js?v=23"></script>

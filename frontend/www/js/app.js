@@ -312,7 +312,14 @@
   function navigate(screenName, { pushHistory = true } = {}) {
     if (!SCREENS[screenName]) return;
 
-    if (screenName === 'input' && !window.VOICECARE_STORAGE.getActivePatient()) {
+    // Leaving the record screen cancels a loaded demo sample so it can never be
+    // mixed into a real consultation.
+    if (state.currentScreen === 'input' && screenName !== 'input' && screenName !== 'processing') {
+      state.isSampleDemo = false;
+    }
+
+    // A demo sample needs no patient record; it is never saved.
+    if (screenName === 'input' && !window.VOICECARE_STORAGE.getActivePatient() && !state.isSampleDemo) {
       ensurePatientBeforeInput();
       return;
     }
@@ -397,6 +404,39 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  /** The three most recent visits on the home screen. */
+  function renderHomeRecent(history) {
+    const list = $('home-recent-list');
+    if (!list) return;
+    const recent = sortVisitsNewestFirst(history || []).slice(0, 3);
+    list.innerHTML = recent.length
+      ? recent
+          .map((entry) => {
+            const info = entryQuickInfo(entry) || {};
+            const name = String(info.name || entry.patientName || 'Unnamed patient').trim();
+            const initials = getInitials(name) || 'VC';
+            const meta = [info.age ? `${info.age} yrs` : '', info.gender || '']
+              .filter(Boolean)
+              .join(' · ');
+            const urgent = Array.isArray(entry.urgentFlags) && entry.urgentFlags.length > 0;
+            const status = urgent
+              ? '<span class="home-recent-flag">Red flag</span>'
+              : entry.reviewedAt
+                ? '<span class="home-recent-ok">Reviewed</span>'
+                : '<span class="home-recent-wait">To review</span>';
+            return `<li><button class="home-recent-item${urgent ? ' is-flag' : ''}" type="button" data-home-visit="${escapeHtml(entry.id)}">
+              <span class="home-recent-avatar">${escapeHtml(initials)}</span>
+              <span class="home-recent-main">
+                <span class="home-recent-name">${escapeHtml(name)}${meta ? ` · ${escapeHtml(meta)}` : ''}</span>
+                <span class="home-recent-meta">${escapeHtml(entryConcern(entry))} · ${escapeHtml(formatEntryDate(entry))}</span>
+              </span>
+              ${status}
+            </button></li>`;
+          })
+          .join('')
+      : '<li class="home-recent-empty">No visits yet. Start a new consultation.</li>';
+  }
+
   function renderHomeStats() {
     const history = window.VOICECARE_STORAGE.getHistory();
     const profile = window.VOICECARE_STORAGE.getProfile();
@@ -409,6 +449,16 @@
       $('home-profile-summary').textContent = `${profile.name || 'Active patient'} · ${patientCount} patients`;
     }
     $('home-history-count').textContent = `${history.length} saved visit${history.length === 1 ? '' : 's'}`;
+
+    const todayKey = new Date().toDateString();
+    const todayVisits = history.filter(
+      (item) => new Date(item.updatedAt || item.createdAt || 0).toDateString() === todayKey
+    ).length;
+    const toReview = history.filter((item) => !item.reviewedAt).length;
+    if ($('home-stat-patients')) $('home-stat-patients').textContent = String(patientCount);
+    if ($('home-stat-today')) $('home-stat-today').textContent = String(todayVisits);
+    if ($('home-stat-review')) $('home-stat-review').textContent = String(toReview);
+    renderHomeRecent(history);
 
     const doctorCount = $('home-doctor-count');
     if (doctorCount) {
@@ -711,7 +761,7 @@
     ];
 
     return rows
-      .map((row) => {
+      .map((row, index) => {
         let bodyHtml = '';
         if (row.type === 'list') {
           const items = Array.isArray(row.value) ? row.value.filter(Boolean) : [];
@@ -727,7 +777,7 @@
           <div class="record-card${row.isQuestions ? ' is-questions' : ''}${canTrace ? ' is-traceable' : ''}"${canTrace ? ` data-trace-field="${row.key}"` : ''}>
             <div class="record-head">
               <span class="record-icon"><svg class="icon icon-sm" aria-hidden="true"><use href="#${row.icon}"></use></svg></span>
-              <span class="record-title">${escapeHtml(row.title)}</span>
+              <span class="record-title"><span class="record-num">${index + 1}</span> ${escapeHtml(row.title)}</span>
               ${canTrace ? '<span class="trace-hint">Tap for source</span>' : ''}
             </div>
             ${bodyHtml}
@@ -826,6 +876,96 @@
     }
   }
 
+  /** Language the patient spoke, from the visit or the original words. */
+  function patientLanguageFor(entry) {
+    const code = entry?.detectedLanguage || detectPatientLanguage(entry?.patientText);
+    return code && code !== 'en' ? code : '';
+  }
+
+  /**
+   * Shows the same eight-section summary in the language the patient spoke.
+   * The doctor's English summary above never changes.
+   */
+  function renderPatientSummaryPanel(entry) {
+    const panel = $('summary-patient-panel');
+    if (!panel) return;
+    const lang = patientLanguageFor(entry);
+    if (!lang) {
+      panel.classList.add('hidden');
+      return;
+    }
+    panel.classList.remove('hidden');
+    panel.dataset.lang = lang;
+    const badge = $('summary-patient-lang');
+    if (badge) badge.textContent = scriptLanguageName(lang);
+    const body = $('summary-patient-body');
+    if (body) {
+      if (entry.patientSummary) {
+        body.innerHTML = buildSummarySectionHtml(entry.patientSummary);
+      } else if (entry.patientSummaryStatus === 'loading') {
+        body.innerHTML =
+          '<p class="panel-sub">Translating the summary into the patient language…</p>';
+      } else if (entry.patientSummaryStatus === 'unavailable') {
+        body.innerHTML =
+          '<p class="panel-sub">The patient-language copy is not available right now. The English summary above is complete.</p>';
+      } else {
+        body.innerHTML =
+          '<p class="panel-sub">Tap “Show in patient language” to read the same summary in the language the patient spoke.</p>';
+      }
+    }
+    const translateBtn = $('btn-patient-summary-translate');
+    if (translateBtn) {
+      translateBtn.textContent = entry.patientSummary ? 'Translate again' : 'Show in patient language';
+    }
+  }
+
+  /** Reads the patient-language summary aloud for a patient who cannot read. */
+  function readPatientSummaryAloud(entry) {
+    const s = entry?.patientSummary;
+    if (!s) {
+      showToast('Translate the summary first.');
+      return;
+    }
+    const parts = [
+      s.mainHealthConcern,
+      Array.isArray(s.symptoms) ? s.symptoms.join(', ') : '',
+      s.duration,
+      s.severity,
+      s.currentMedications
+    ]
+      .map((value) => String(value || '').trim())
+      .filter((value) => value && !/^not mentioned by patient$/i.test(value));
+    if (!parts.length) {
+      showToast('There is nothing to read aloud yet.');
+      return;
+    }
+    speakText(parts.join('. '), entry.patientSummaryLanguage || patientLanguageFor(entry));
+  }
+
+  async function localizePatientSummary(entry = state.currentEntry) {
+    if (!entry) return;
+    const lang = patientLanguageFor(entry);
+    const english = englishSummarySections(entry);
+    if (!lang || !english) return;
+    if (entry.patientSummaryStatus === 'loading') return;
+    entry.patientSummaryStatus = 'loading';
+    renderPatientSummaryPanel(entry);
+    try {
+      const res = await window.VOICECARE_API.translateSummary({ summary: english, target: lang });
+      if (res?.translated && res.summary) {
+        entry.patientSummary = res.summary;
+        entry.patientSummaryLanguage = lang;
+        entry.patientSummaryStatus = 'done';
+        if (!entry.isDemo) saveNonDemoEntry(entry);
+      } else {
+        entry.patientSummaryStatus = 'unavailable';
+      }
+    } catch {
+      entry.patientSummaryStatus = 'unavailable';
+    }
+    if (state.currentEntry?.id === entry.id) renderPatientSummaryPanel(state.currentEntry);
+  }
+
   function renderSummaryScreen() {
     const entry = state.currentEntry;
     if (!entry) return;
@@ -862,6 +1002,26 @@
          </div>`;
 
     renderReadbackPanel(entry);
+    renderPatientSummaryPanel(entry);
+    if (
+      patientLanguageFor(entry) &&
+      !entry.patientSummary &&
+      !entry.patientSummaryStatus &&
+      navigator.onLine !== false
+    ) {
+      localizePatientSummary(entry);
+    }
+    const mixedNote = $('summary-mixed-note');
+    if (mixedNote) {
+      const langs = (Array.isArray(entry.blockLanguages) ? entry.blockLanguages : []).map(
+        (code) => scriptLanguageName(code)
+      );
+      mixedNote.textContent =
+        langs.length > 1
+          ? `Patient switched languages: ${langs.join(', ')}. Each block was translated to English separately.`
+          : '';
+      mixedNote.classList.toggle('hidden', langs.length < 2);
+    }
     renderPossibleSymptoms(entry);
 
     renderQuickInfoStrip(entry);
@@ -1005,7 +1165,10 @@
       .filter(
         (turn) => turn && String(turn.question || '').trim() && String(turn.answer || '').trim()
       )
-      .map((turn, index) => `Q${index + 1}: ${turn.question}\nA${index + 1}: ${turn.answer}`)
+      .map(
+        (turn, index) =>
+          `Q${index + 1}: ${turn.question}\nA${index + 1}: ${turn.answerEnglish || turn.answer}`
+      )
       .join('\n');
   }
 
@@ -1106,6 +1269,24 @@
     if (/[\u0B00-\u0B7F]/.test(value)) return 'or';
     if (/[\u0600-\u06FF]/.test(value)) return 'ur';
     return 'en';
+  }
+
+  /** True when the text has at least one Indian-language character. */
+  function hasNonLatinScript(text) {
+    return /[\u0600-\u06FF\u0900-\u0DFF]/.test(String(text || ''));
+  }
+
+  // Unambiguous romanized Indian words (Kanglish, Hinglish, Tanglish). Phone
+  // dictation sometimes writes whole sentences in Latin letters, and those must
+  // reach the block translator too.
+  const ROMANIZED_HINT_RE =
+    /\b(bukhar|bukhaar|dard|khansi|sardi|ulti|jwara|nanage|nange|novu|dinagalinda|enakku|enaku|irukku|kaichal|thalai|vayiru|illai|jvaram|noppi|ledu)\b/gi;
+
+  function needsMixedTranslation(text) {
+    const value = String(text || '');
+    if (hasNonLatinScript(value)) return true;
+    const hits = new Set((value.match(ROMANIZED_HINT_RE) || []).map((word) => word.toLowerCase()));
+    return hits.size >= 2;
   }
 
   function scriptLanguageName(code) {
@@ -1738,11 +1919,46 @@
     const t2 = setTimeout(() => step3.classList.add('is-active'), 950);
 
     try {
+      // Mixed-language intake: translate every spoken block into English
+      // first, then write the summary from that English text. The patient's
+      // original words stay on the visit for the "Patient's words" tab.
+      let blockTranslation = null;
+      if (needsMixedTranslation(patientText) || needsMixedTranslation(extraNotes)) {
+        const subtitle = $('processing-subtitle');
+        if (subtitle) subtitle.textContent = 'Translating each language block into English…';
+        try {
+          blockTranslation = await window.VOICECARE_API.translateBlocks({
+            text: [patientText, extraNotes].filter(Boolean).join('\n\n'),
+            signal: controller.signal
+          });
+        } catch (error) {
+          if (error?.name === 'AbortError') return;
+          blockTranslation = null;
+        }
+        if (requestId !== state.activeRequestId) return;
+        if (subtitle) {
+          subtitle.textContent =
+            blockTranslation?.translatedBlocks > 0
+              ? `Translated ${blockTranslation.translatedBlocks} of ${blockTranslation.blocks.length} language blocks into English.`
+              : 'BharatCare is structuring the complaint in English without changing its meaning.';
+        }
+      }
+      const useEnglishSource = Boolean(
+        blockTranslation &&
+          blockTranslation.translatedBlocks > 0 &&
+          String(blockTranslation.englishText || '').trim()
+      );
+      const summarySourceText = useEnglishSource ? blockTranslation.englishText : patientText;
+      const summarySourceLanguage = useEnglishSource ? 'en' : state.language;
+      const summaryExtraNotes = useEnglishSource ? '' : extraNotes;
+      const summaryAnswers = useEnglishSource ? [] : answers;
+      const detectedBlockLanguage = useEnglishSource ? blockTranslation?.languages?.[0] || '' : '';
+
       const result = await window.VOICECARE_API.generateSummary({
-        patientText,
-        language: state.language,
-        extraNotes,
-        followUpAnswers: answers,
+        patientText: summarySourceText,
+        language: summarySourceLanguage,
+        extraNotes: summaryExtraNotes,
+        followUpAnswers: summaryAnswers,
         demoMode: Boolean(isDemo),
         endpoint,
         signal: controller.signal
@@ -1761,13 +1977,18 @@
         patientName: demoMode ? 'Demo sample' : state.user?.name || '',
         patientText,
         // Ties the visit to a patient record so later corrections show here (never for demo samples).
-        patientId: demoMode ? null : window.VOICECARE_STORAGE.getActivePatientId(),
+        // Preserve the original patient link when regenerating or adding follow-up answers.
+        patientId: demoMode
+          ? null
+          : state.currentEntry?.patientId || window.VOICECARE_STORAGE.getActivePatientId(),
         isDemo: demoMode,
         language: state.language,
         // Follow the words the patient actually used, not the menu language: a
         // patient can type Hindi while the app itself is in English.
-        detectedLanguage: result.metadata?.detectedLanguage || state.language,
-        languageLabel: result.metadata?.detectedLanguageLabel || langObj.nativeName,
+        detectedLanguage: detectedBlockLanguage || result.metadata?.detectedLanguage || state.language,
+        languageLabel: detectedBlockLanguage
+          ? scriptLanguageName(detectedBlockLanguage)
+          : result.metadata?.detectedLanguageLabel || langObj.nativeName,
         summary: result.summary,
         englishSummary: result.englishSummary,
         urgentFlags: Array.isArray(result.urgentFlags) ? result.urgentFlags : [],
@@ -1779,8 +2000,14 @@
         followUpAnswers: answers,
         // Snapshot the quick-info card so an old summary keeps the details it
         // was created with, even if the patient edits the card later.
-        quickInfo: demoMode ? null : window.VOICECARE_STORAGE.getProfile(),
+        quickInfo: demoMode
+          ? null
+          : state.currentEntry?.quickInfo || window.VOICECARE_STORAGE.getProfile(),
         metadata: result.metadata,
+        // Mixed-language evidence: the English source and each block's language.
+        englishText: useEnglishSource ? blockTranslation.englishText : '',
+        blockLanguages: blockTranslation?.languages || [],
+        translatedBlockCount: blockTranslation?.translatedBlocks || 0,
         confirmed: false,
         synced: false,
         createdAt: state.currentEntry?.createdAt || now,
@@ -2945,6 +3172,19 @@
       state.pendingFollowUpAnswers = [];
       navigate('input');
     });
+    $('btn-home-see-all')?.addEventListener('click', () => navigate('history'));
+    $('btn-home-doctor')?.addEventListener('click', () => navigate('doctor'));
+    $('btn-home-demo')?.addEventListener('click', () => {
+      state.currentEntry = null;
+      state.pendingFollowUpAnswers = [];
+      state.isSampleDemo = true;
+      navigate('input');
+      window.setTimeout(() => $('btn-fill-sample')?.click(), 80);
+    });
+    $('home-recent-list')?.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-home-visit]');
+      if (button) openHistoryEntry(button.getAttribute('data-home-visit'));
+    });
     $('tile-language').addEventListener('click', () => navigate('language'));
     $('tile-profile').addEventListener('click', () => {
       state.continueToInputAfterSave = false;
@@ -3553,6 +3793,14 @@
         english[field]
       )}</div>`;
       drawer.classList.remove('hidden');
+    });
+
+    $('btn-patient-summary-translate')?.addEventListener('click', () => {
+      localizePatientSummary();
+    });
+
+    $('btn-patient-summary-play')?.addEventListener('click', () => {
+      readPatientSummaryAloud(state.currentEntry);
     });
 
     $('btn-readback-play')?.addEventListener('click', () => {

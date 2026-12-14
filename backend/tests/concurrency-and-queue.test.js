@@ -100,9 +100,12 @@ test('Gemini key rotation puts 429 key in cooldown, rotates to next key, and nev
     geminiPool.clearCooldowns();
 
     const calledUrls = [];
-    globalThis.fetch = async (url) => {
+    const calledKeys = [];
+    globalThis.fetch = async (url, init = {}) => {
       calledUrls.push(String(url));
-      if (String(url).includes(secretKey1)) {
+      const apiKey = init?.headers?.['x-goog-api-key'] || '';
+      calledKeys.push(apiKey);
+      if (apiKey === secretKey1) {
         return new Response(JSON.stringify({ error: { message: 'Quota exceeded' } }), {
           status: 429,
           headers: { 'Retry-After': '10' }
@@ -147,8 +150,10 @@ test('Gemini key rotation puts 429 key in cooldown, rotates to next key, and nev
 
     assert.equal(result.metadata.source, 'gemini');
     assert.equal(result.summary.mainHealthConcern, 'Fever');
-    assert.ok(calledUrls.some((u) => u.includes(secretKey1)));
-    assert.ok(calledUrls.some((u) => u.includes(secretKey2)));
+    assert.ok(calledKeys.includes(secretKey1));
+    assert.ok(calledKeys.includes(secretKey2));
+    // API keys must never be leaked in URL query strings
+    assert.equal(calledUrls.some((u) => u.includes(secretKey1) || u.includes(secretKey2)), false);
     assert.equal(geminiPool.getMetrics().keysInCooldown, 1);
 
     // Ensure secret keys never appear in warnings or returned object
@@ -170,7 +175,8 @@ test('HTTP rate limiting keys by X-Client-Id, enforces global ceiling, and retur
   process.env.ALLOW_DEMO_FALLBACK = 'true';
   process.env.ALLOW_REMOTE_TRANSLATION = 'false';
   process.env.API_RATE_LIMIT = '2';
-  process.env.GLOBAL_RATE_LIMIT = '5';
+  process.env.IP_RATE_LIMIT = '5';
+  process.env.GLOBAL_RATE_LIMIT = '6';
 
   const server = http.createServer(app);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -223,6 +229,8 @@ test('POST /api/summarize/batch isolates partial failures, enforces caps, and pr
   const envSnap = snapshotEnv();
   delete process.env.GEMINI_API_KEY;
   delete process.env.GEMINI_API_KEYS;
+  process.env.IP_RATE_LIMIT = '100';
+  process.env.GLOBAL_RATE_LIMIT = '200';
   process.env.ALLOW_DEMO_FALLBACK = 'true';
   process.env.ALLOW_REMOTE_TRANSLATION = 'false';
   process.env.API_RATE_LIMIT = '100';
@@ -320,9 +328,15 @@ test('Clinical STT autocorrect fixes homophones safely without false positives',
   assert.equal(res1.changed, true);
   assert.equal(res1.text, 'I have fever and chest pain since 2 days');
 
-  const res2 = autocorrect.correctTranscript('I have dry coffee and feel week');
-  assert.equal(res2.changed, true);
-  assert.equal(res2.text, 'I have dry cough and feel weak');
+    // Risky rules ("coffee -> cough", "week -> weak", "fiver -> fever") must stay untouched
+    // so autocorrect never invents symptoms the patient did not say.
+    const res2 = autocorrect.correctTranscript('I had coffee and feel week');
+    assert.equal(res2.changed, false);
+    assert.equal(res2.text, 'I had coffee and feel week');
+
+    const resFiver = autocorrect.correctTranscript('I have fiver');
+    assert.equal(resFiver.changed, false);
+    assert.equal(resFiver.text, 'I have fiver');
 
   // Must not corrupt normal non-symptom words ("drank coffee", "next week")
   const res3 = autocorrect.correctTranscript('I drank coffee next week');

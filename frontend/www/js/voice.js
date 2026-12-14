@@ -42,7 +42,7 @@ window.VOICECARE_VOICE = (() => {
   const GATE = window.VOICECARE_VOICE_GATE || {
     SPEECH_RMS: 0.02,
     MIN_SPEECH_FRAMES: 6,
-    SILENCE_AFTER_MS: 1800,
+    SILENCE_AFTER_MS: 4000,
     isSpeechFrame: () => false,
     shouldAutoStop: () => false
   };
@@ -117,6 +117,34 @@ window.VOICECARE_VOICE = (() => {
         'Text already exists. Do you want to continue and replace it?'
       )
     };
+  }
+
+  let lastFailedBlob = null;
+
+  function clearFailedBlob() {
+    lastFailedBlob = null;
+    const oldBtn = document.getElementById('vc-voice-retry-btn');
+    if (oldBtn) oldBtn.remove();
+  }
+
+  function showRetryButton() {
+    const status = $(controlFor(targetId).statusId);
+    if (!status || !lastFailedBlob) return;
+    const existing = document.getElementById('vc-voice-retry-btn');
+    if (existing) existing.remove();
+    const btn = document.createElement('button');
+    btn.id = 'vc-voice-retry-btn';
+    btn.type = 'button';
+    btn.className = 'btn btn-secondary btn-sm';
+    btn.style.marginLeft = '8px';
+    btn.textContent = 'Retry';
+    btn.addEventListener('click', () => {
+      if (!busy && lastFailedBlob) {
+        const blobToRetry = lastFailedBlob;
+        upload(blobToRetry);
+      }
+    });
+    status.appendChild(btn);
   }
 
   function setStatus(text, isError = false) {
@@ -291,7 +319,8 @@ window.VOICECARE_VOICE = (() => {
         );
       }
     }
-    box.value = finalChunk;
+    const existing = String(box.value || '').trim();
+    box.value = existing && finalChunk.trim() ? `${existing} ${finalChunk.trim()}` : finalChunk;
     box.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
@@ -447,6 +476,7 @@ window.VOICECARE_VOICE = (() => {
         return;
       }
       appendTranscript(text);
+      clearFailedBlob();
       setStatus(controlFor(targetId).doneText || strings().done);
     } catch (error) {
       const message = String(error?.message || '');
@@ -455,15 +485,23 @@ window.VOICECARE_VOICE = (() => {
       // errors) as reasons to fall back to the phone's own dictation.
       const isClientError = status >= 400 && status < 500 && status !== 429;
       const serverFailure = !isClientError && !/insecure connection/i.test(message);
+      if (serverFailure) {
+        // Keep the clip in memory (never on disk) so the doctor can retry on weak Wi-Fi.
+        lastFailedBlob = blob;
+      } else {
+        clearFailedBlob();
+      }
       if (serverFailure && deviceSpeechCtor()) {
         serverSpeechCooldownUntil = Date.now() + SERVER_SPEECH_COOLDOWN_MS;
         const isTimeout = status === 504 || /timed? ?out|too long/i.test(message);
         setStatus(isTimeout ? strings().deviceTimeout : strings().deviceReady, true);
+        showRetryButton();
       } else {
         setStatus(message || strings().failed, true);
+        if (serverFailure) showRetryButton();
       }
     } finally {
-      // Immediately clear raw audio data from memory after transcription
+      // Immediately clear base64 payload from memory after transcription attempt
       audioBase64 = '';
       chunks = [];
       setBusy(false);
@@ -472,6 +510,7 @@ window.VOICECARE_VOICE = (() => {
 
   async function start() {
     if (busy || recorder || recognition) return;
+    clearFailedBlob();
 
     // After a server-side failure, use the phone's own dictation for a short
     // cooldown so the user doesn't ping-pong back into a failing endpoint.
@@ -599,6 +638,7 @@ window.VOICECARE_VOICE = (() => {
 
   /** Drops the current recording without transcribing (used when leaving the screen). */
   function abort() {
+    clearFailedBlob();
     if (recognition) {
       recognition.onresult = null;
       recognition.onend = null;

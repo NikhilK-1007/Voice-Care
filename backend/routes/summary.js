@@ -86,7 +86,11 @@ async function summarizeValidatedItem({
   const restored = redaction.totalRedacted > 0 ? reinsertTokens(summary, redaction.tokenMap) : summary;
   const triage = classifyTriage(validation.text, {
     age: patientAge,
-    emergencyWarning: Boolean(restored?.emergencyWarning?.detected || restored?.emergencyWarning?.triggered)
+    emergencyWarning: Boolean(
+      restored?.metadata?.emergencyWarning?.detected ||
+      restored?.emergencyWarning?.detected ||
+      restored?.emergencyWarning?.triggered
+    )
   });
   const allergyFlags = checkAllergyConflicts(patientAllergies, validation.text);
 
@@ -120,14 +124,26 @@ function sendErrorResponse(res, error, fallbackMessage) {
  */
 async function handleSummarize(req, res) {
   try {
-    const { patientText, language = 'en', extraNotes = '', followUpAnswers, demoMode } = req.body || {};
+    const {
+      patientText,
+      language = 'en',
+      extraNotes = '',
+      followUpAnswers,
+      demoMode,
+      patientAge = null,
+      patientAllergies = '',
+      knownName = ''
+    } = req.body || {};
 
     const result = await summarizeValidatedItem({
       patientText,
       language,
       extraNotes,
       followUpAnswers,
-      demoMode
+      demoMode,
+      patientAge,
+      patientAllergies,
+      knownName
     });
 
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');

@@ -14,7 +14,8 @@
 
 const express = require('express');
 const { validatePatientInput, detectScriptLanguage } = require('../services/safetyValidator');
-const { translateText } = require('../services/geminiService');
+const { translateText, translateSummaryToLanguage } = require('../services/geminiService');
+const { translateBlocksToEnglish } = require('../services/multilingual');
 
 const router = express.Router();
 
@@ -108,6 +109,98 @@ router.post('/translate', async (req, res) => {
       success: true,
       data: { text: original, translated: false, source: 'unavailable', target: safeTarget }
     });
+  }
+});
+
+const SUMMARY_FIELDS = [
+  'mainHealthConcern',
+  'symptoms',
+  'duration',
+  'severity',
+  'relevantMedicalHistory',
+  'currentMedications',
+  'additionalObservations',
+  'questionsToAskDoctor'
+];
+
+/** Keeps only the eight known sections, with bounded strings. */
+function sanitizeSections(raw) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  const clean = {};
+  for (const key of SUMMARY_FIELDS) {
+    const value = source[key];
+    if (Array.isArray(value)) {
+      clean[key] = value
+        .slice(0, 10)
+        .map((item) => String(item ?? '').trim().slice(0, 300))
+        .filter(Boolean);
+    } else if (typeof value === 'string') {
+      clean[key] = value.trim().slice(0, 600);
+    } else {
+      clean[key] = '';
+    }
+  }
+  return clean;
+}
+
+/**
+ * POST /api/translate/blocks
+ *   Body: { text }
+ *   Splits a mixed-language complaint into blocks, translates each block, and
+ *   returns the English blocks in the original order. Used before the summary
+ *   so a Tamil sentence followed by a Kannada sentence both reach the model in
+ *   English.
+ */
+router.post('/translate/blocks', async (req, res) => {
+  const validation = validatePatientInput(req.body?.text);
+  if (!validation.valid) {
+    return res.status(400).json({ success: false, error: validation.error });
+  }
+
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  try {
+    const data = await translateBlocksToEnglish(validation.text);
+    return res.json({ success: true, data });
+  } catch (error) {
+    console.error('[VoiceCare API] Block translation error:', error.message);
+    return res.json({
+      success: true,
+      data: {
+        sourceText: validation.text,
+        englishText: validation.text,
+        blocks: [],
+        languages: [],
+        mixed: false,
+        translatedBlocks: 0
+      }
+    });
+  }
+});
+
+/**
+ * POST /api/translate/summary
+ *   Body: { summary, target }
+ *   Shows the finished English summary to the patient in their own language.
+ *   On failure the English sections come back unchanged, flagged translated:false.
+ */
+router.post('/translate/summary', async (req, res) => {
+  const sections = sanitizeSections(req.body?.summary);
+  const target = sanitizeTarget(req.body?.target);
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+
+  if (target === 'en') {
+    return res.json({ success: true, data: { summary: sections, translated: false, target } });
+  }
+
+  try {
+    const translated = await translateSummaryToLanguage(sections, target);
+    if (!translated) {
+      return res.json({ success: true, data: { summary: sections, translated: false, target } });
+    }
+    return res.json({ success: true, data: { summary: translated, translated: true, target } });
+  } catch (error) {
+    console.error('[VoiceCare API] Summary localisation error:', error.message);
+    return res.json({ success: true, data: { summary: sections, translated: false, target } });
   }
 });
 

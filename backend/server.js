@@ -160,8 +160,21 @@ const transcribeLimiter = rateLimit({
   handler: createRateLimitHandler('Too many voice recordings from this device. Please wait a moment and try again.')
 });
 
-app.use('/api', globalLimiter);
+// Per-IP limiter runs BEFORE the global ceiling so a single attacker rotating
+// spoofed X-Client-Id headers cannot exhaust the global bucket and lock out other doctors.
+const ipLimiter = rateLimit({
+  windowMs: RATE_LIMIT_WINDOW_MS,
+  max: () => Number(process.env.IP_RATE_LIMIT) || Number(process.env.API_RATE_LIMIT) || 60,
+  keyGenerator: (req) => `ip:${req.ip || 'unknown'}`,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) => req.path === '/health' || req.path === '/status',
+  handler: createRateLimitHandler('Too many requests from this network. Please wait a moment and try again.')
+});
+
+app.use('/api', ipLimiter);
 app.use('/api', apiLimiter);
+app.use('/api', globalLimiter);
 app.use('/api/transcribe', transcribeLimiter);
 
 function buildHealthPayload() {

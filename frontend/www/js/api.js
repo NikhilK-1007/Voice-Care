@@ -247,6 +247,61 @@ window.VOICECARE_API = {
   },
 
   /**
+   * Splits a mixed-language complaint into blocks and translates each block
+   * into English. Resolves to { englishText, blocks, languages, mixed,
+   * translatedBlocks }; blocks keeps the patient's words and the English text.
+   */
+  async translateBlocks({ text, signal }) {
+    const baseUrl = window.VOICECARE_CONFIG.getApiBaseUrl();
+    const res = await this.fetchWithTimeout(
+      `${baseUrl}/api/translate/blocks`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json'
+        },
+        body: JSON.stringify({ text }),
+        signal
+      },
+      30000
+    );
+
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json.success) {
+      throw new Error(json.error || 'Could not translate the recorded words.');
+    }
+    return json.data;
+  },
+
+  /**
+   * Shows the finished English summary in the patient's own language.
+   * Resolves to { summary, translated, target }.
+   */
+  async translateSummary({ summary, target, signal }) {
+    const baseUrl = window.VOICECARE_CONFIG.getApiBaseUrl();
+    const res = await this.fetchWithTimeout(
+      `${baseUrl}/api/translate/summary`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json'
+        },
+        body: JSON.stringify({ summary, target }),
+        signal
+      },
+      30000
+    );
+
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json.success) {
+      throw new Error(json.error || 'Could not show the summary in the patient language.');
+    }
+    return json.data;
+  },
+
+  /**
    * Sends a recorded voice clip to the backend for speech-to-text.
    * Resolves to { text, model }; `text` is empty when nothing was said.
    */

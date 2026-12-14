@@ -9,7 +9,7 @@
   const RULES = [
     // Unambiguous STT homophones & misspellings
     { pattern: /\bbeaver\b/gi, replace: 'fever', label: 'beaver → fever' },
-    { pattern: /\b(feaver|fevar|fiver)\b/gi, replace: 'fever', label: 'fever' },
+    { pattern: /\b(feaver|fevar)\b/gi, replace: 'fever', label: 'fever' },
     { pattern: /\b(hedache|headick|head ache)\b/gi, replace: 'headache', label: 'headache' },
     { pattern: /\b(dizzyness|dizines|dizzines)\b/gi, replace: 'dizziness', label: 'dizziness' },
     { pattern: /\b(diarhea|dyaria|diarrhoea)\b/gi, replace: 'diarrhea', label: 'diarrhea' },
@@ -32,20 +32,11 @@
     { pattern: /\bbeepy\b/gi, replace: 'BP', label: 'beepy → BP' },
 
     // Context-aware homophones (only replaced in clear symptom phrasing)
-    {
-      pattern: /\b(have|had|with|since|dry|wet|bad|mild|severe|chronic)\s+coffee\b/gi,
-      replace: '$1 cough',
-      label: 'coffee → cough'
-    },
+    // NOTE: Removed risky "coffee -> cough" and "week -> weak" rules that can invent symptoms.
     {
       pattern: /\b(chest|head|back|stomach|knee|body|joint|throat|ear|neck|leg|arm|severe|mild|sharp|dull)\s+pane\b/gi,
       replace: '$1 pain',
       label: 'pane → pain'
-    },
-    {
-      pattern: /\b(feel|feeling|very|quite|too)\s+week\b/gi,
-      replace: '$1 weak',
-      label: 'week → weak'
     }
   ];
 
